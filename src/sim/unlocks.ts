@@ -9,7 +9,6 @@ export interface UnlockDef {
 }
 
 export const UNLOCK_CATALOG: UnlockDef[] = [
-  { id: 'tower:tesla', kind: 'tower' },
   { id: 'tower:sniper', kind: 'tower' },
   { id: 'tower:furnace', kind: 'tower' },
   { id: 'tower:beacon', kind: 'tower' },
@@ -37,21 +36,21 @@ export const UNLOCK_CATALOG: UnlockDef[] = [
   { id: 'achievement:bossEarlyKill', kind: 'achievement' },
   { id: 'achievement:endless30', kind: 'achievement' },
   { id: 'mode:dailySeed', kind: 'mode' },
-]; // 共 28 个
+]; // 共 27 个（2026-12-24 电弧塔改首局可用，不再占解锁位）
 
 /** 前 15 局保证表（7.2 前 10 局写死 + 遗物⑥⑦⑧与第三张事件卡分散到 12/14/15 局）。 */
 const RUN_MILESTONES: Record<number, string[]> = {
-  1: ['tower:tesla'],
+  1: ['tower:sniper'],
   2: ['mode:dailySeed', 'relic:relicGold'],
   3: ['skill:arcStrike'],
-  4: ['tower:sniper'],
-  5: ['tower:furnace'],
+  4: ['tower:furnace'],
+  5: ['tower:beacon'],
   6: ['event:blackMarket', 'relic:relicInterest'],
-  7: ['tower:beacon'],
-  8: ['relic:relicGate'],
+  7: ['relic:relicGate'],
+  8: ['relic:relicSell'],
   9: ['event:doubleShift', 'relic:relicCooldown'],
-  10: ['relic:relicSell'],
-  12: ['event:kingsGaze', 'relic:relicCore'],
+  10: ['relic:relicCore'],
+  12: ['event:kingsGaze'],
   14: ['relic:relicSpec'],
   15: ['relic:relicSlow'],
 };
@@ -147,8 +146,7 @@ export function deriveRunAvailability(unlocks: string[]): {
   relics: string[];
 } {
   const has = (id: string) => unlocks.includes(id);
-  const towers: ReturnType<typeof deriveRunAvailability>['unlockedTowers'] = ['rivet', 'mortar', 'cryo'];
-  if (has('tower:tesla')) towers.push('tesla');
+  const towers: ReturnType<typeof deriveRunAvailability>['unlockedTowers'] = ['rivet', 'mortar', 'cryo', 'tesla'];
   if (has('tower:sniper')) towers.push('sniper');
   if (has('tower:furnace')) towers.push('furnace');
   if (has('tower:beacon')) towers.push('beacon');

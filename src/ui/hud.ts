@@ -8,7 +8,7 @@ import {
 } from '../view/contract';
 import { v } from '../view/strings';
 import type { AudioEngine } from './audio';
-import { MAPS, overchargeCost, pathCells } from '../sim';
+import { MAPS, isHeatCell, overchargeCost, pathCells } from '../sim';
 
 export interface HudDeps {
   dispatch(action: PlayerAction): SimEvent[];
@@ -48,6 +48,7 @@ export class Hud {
   private hintStage = 0;
   private codexTab = 'towers';
   private lastGold = -1;
+  private overflowHintWave = -1;
 
   constructor(private deps: HudDeps) {
     $('build-close').addEventListener('click', () => this.closeSheets());
@@ -190,7 +191,7 @@ export class Hud {
     const s = this.deps.getState();
     if (!s || !this.selectedCell) return;
     const [col, row] = this.selectedCell;
-    $('build-title').textContent = v('buildHere');
+    $('build-title').textContent = v('buildHere') + (isHeatCell(col, row) ? ` · 🔥 ${v('heatZone')}` : '');
     const unlocked = this.deps.unlockedTowers();
     const runs = this.deps.completedRuns();
     const wrap = $('build-cards');
@@ -284,7 +285,7 @@ export class Hud {
     }
     const ocStacks = tower.overcharge ?? 0;
     const ocCost = overchargeCost(ocStacks);
-    mkBtn(`${v('overchargeBtn', { n: ocCost })}<small>${v('overchargeDesc', { n: ocStacks * 15 })}</small>`,
+    mkBtn(`${v('overchargeBtn', { n: ocCost })}<small>${v('overchargeDesc', { n: ocStacks * 20 })}</small>`,
       'ghost', () => {
         const ev = this.deps.dispatch({ type: 'overcharge', towerId: tower.id });
         if (ev.some((e) => e.type === 'towerOvercharged')) this.renderTowerSheet();
@@ -303,6 +304,11 @@ export class Hud {
       $('hud-gold').textContent = `${Math.floor(s.gold)}`;
       if ($('build-sheet').classList.contains('on')) this.renderBuildSheet();
       if ($('tower-sheet').classList.contains('on')) this.renderTowerSheet();
+    }
+    if (s.gold >= 650 && s.wave >= 8 && this.overflowHintWave !== s.wave
+      && (s.phase === 'prep' || s.phase === 'combat')) {
+      this.overflowHintWave = s.wave;
+      this.showHint(v('goldOverflowHint'), 3600);
     }
     $('hud-lives').textContent = `${s.coreHp}`;
     $('hud-wave').textContent = t('wave', { n: s.wave });
@@ -328,7 +334,7 @@ export class Hud {
       const open = s.gates[g];
       el.classList.toggle('open', open);
       const cd = s.gates.cooldownLeft > 0 ? ` ${Math.ceil(s.gates.cooldownLeft)}s` : '';
-      el.innerHTML = `${g} ${open ? '🟢' : '🔒'}${cd}<small>${open ? v('gateOpen') : v('gateClosed')} · +55%</small>`;
+      el.innerHTML = `${g} ${open ? '🟢' : '🔒'}${cd}<small>${open ? v('gateOpen') : v('gateClosed')} · +40%</small>`;
       el.classList.toggle('urge', !open && s.wave >= 3 && s.towers.length >= 2
         && !(s.gatesDisabled?.[g]));
     }
@@ -464,7 +470,7 @@ export class Hud {
     $('story-body').textContent = L(act.body);
     $('story-banner').classList.add('on');
     window.clearTimeout(this.storyTimer);
-    this.storyTimer = window.setTimeout(() => this.hideStory(), 7000);
+    this.storyTimer = window.setTimeout(() => this.hideStory(), 4200); // 2026-12-24 短时消失不挡路径
   }
   private hideStory(): void { $('story-banner').classList.remove('on'); }
 

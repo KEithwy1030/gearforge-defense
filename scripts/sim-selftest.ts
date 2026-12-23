@@ -31,7 +31,7 @@ function botConfig(): RunConfig {
   const starter = process.env.STARTER === '1';
   return {
     mapId: 'sCurve', difficulty: 'normal',
-    unlockedTowers: starter ? ['rivet', 'mortar', 'cryo'] : [...ALL_TOWERS],
+    unlockedTowers: starter ? ['rivet', 'mortar', 'cryo', 'tesla'] : [...ALL_TOWERS],
     unlockedSkills: starter ? ['overload'] : ['overload', 'arcStrike'],
     relicId: null, eventPool: [...BASE_EVENT_POOL], balance: BALANCE, quietEvents: true,
   };
@@ -95,8 +95,8 @@ function unitTests(): void {
   const ocId = ocSim.state.towers[0].id;
   const goldBeforeOc = ocSim.state.gold;
   ocSim.dispatch({ type: 'overcharge', towerId: ocId });
-  check('overcharge costs 80 first stack',
-    ocSim.state.towers[0].overcharge === 1 && ocSim.state.gold === goldBeforeOc - 80,
+  check('overcharge costs 55 first stack',
+    ocSim.state.towers[0].overcharge === 1 && ocSim.state.gold === goldBeforeOc - 55,
     `gold ${goldBeforeOc}->${ocSim.state.gold}`);
 
   // 迫击炮打不到飞行（自定义波次：第一波全无人机，只建迫击炮应全漏）
@@ -131,7 +131,7 @@ function unitTests(): void {
       stats: evSim.state.stats,
     },
   );
-  check('unlock tesla after run 1', outcome.newUnlocks.includes('tower:tesla'));
+  check('unlock sniper after run 1 (tesla is starter)', outcome.newUnlocks.includes('tower:sniper'));
   check('next unlock preview present', outcome.nextUnlockPreview !== null);
 }
 
@@ -179,6 +179,9 @@ interface BotResult {
   endGold: number;
   interestTotal: number;
   gatesOpened: number;
+  coreAtWave10: number | null; // 到达第10波布防期时核心血（翻盘压迫感）
+  waspLeaks: number;
+  eventsChosen: string[];
 }
 
 type BotKind = 'random' | 'greedy' | 'serious';
@@ -318,13 +321,14 @@ function runBot(kind: BotKind, seed: number): BotResult {
   const rng = new Rng((seed ^ 0x9e3779b9) >>> 0);
   const plan = kind === 'serious'
     ? seriousPlan(rng).filter((st) => process.env.STARTER !== '1'
-      || ['rivet', 'mortar', 'cryo'].includes(st.kind))
+      || ['rivet', 'mortar', 'cryo', 'tesla'].includes(st.kind))
     : [];
   let planIdx = 0;
   const gateAWave = 6 + rng.int(3); // 6–8 波开 A 门（引导后认真玩家）
   const gateBWave = 11 + rng.int(4); // 11–14 波开 B 门
   const earlyWait = 3 + rng.next() * 4; // 布防等 3–7 秒再提前开波
   let prepStartTick = 0;
+  let coreAtWave10: number | null = null;
   let lastPhase = sim.state.phase;
   let lastWave = sim.state.wave;
   const maxTicks = 30 * 60 * 25;
@@ -360,13 +364,13 @@ function runBot(kind: BotKind, seed: number): BotResult {
     }
     // 计划外富余金币（>450）：先升级最便宜的可升塔，否则给最强塔买过载（sink），避免闲置溢出
     let guard = 0;
-    while (sim.state.gold > 280 && guard++ < 6) {
+    while (sim.state.gold > 200 && guard++ < 10) {
       const upgradable = sim.state.towers
         .filter((t) => t.level < 3)
         .sort((a, b) => BALANCE.towers[a.kind].levels[a.level as 1 | 2].cost
           - BALANCE.towers[b.kind].levels[b.level as 1 | 2].cost);
       if (upgradable.length > 0
-        && sim.state.gold - BALANCE.towers[upgradable[0].kind].levels[upgradable[0].level as 1 | 2].cost >= 150) {
+        && sim.state.gold - BALANCE.towers[upgradable[0].kind].levels[upgradable[0].level as 1 | 2].cost >= 80) {
         act({ type: 'upgrade', towerId: upgradable[0].id });
         continue;
       }
@@ -471,6 +475,7 @@ function runBot(kind: BotKind, seed: number): BotResult {
   while (sim.state.tick < maxTicks) {
     const s = sim.state;
     if (s.phase === 'won' || s.phase === 'lost') break;
+    if (coreAtWave10 === null && s.wave >= 10) coreAtWave10 = s.coreHp;
     if (s.phase !== lastPhase || s.wave !== lastWave) {
       if (s.phase === 'prep') prepStartTick = s.tick;
       lastPhase = s.phase;
@@ -503,6 +508,9 @@ function runBot(kind: BotKind, seed: number): BotResult {
     endGold: Math.round(s.gold),
     interestTotal: Math.round(s.stats.goldFromInterest),
     gatesOpened: s.stats.gatesOpened,
+    coreAtWave10,
+    waspLeaks: s.stats.leakedKinds.wasp ?? 0,
+    eventsChosen: s.stats.eventsChosen,
   };
 }
 
@@ -554,8 +562,8 @@ function main(): void {
     + ` | 利息总中位 ${Math.round(median(serious.map((r) => r.interestTotal)))}`,
   );
 
-  const randomWin = results.random.filter((r) => r.won).length / N;
-  const seriousWin = serious.filter((r) => r.won).length / N;
+  const randomWin = results.random.length ? results.random.filter((r) => r.won).length / results.random.length : 0;
+  const seriousWin = serious.length ? serious.filter((r) => r.won).length / serious.length : 0;
   const seriousWins = serious.filter((r) => r.won);
   const winMinutes = seriousWins.length ? median(seriousWins.map((r) => r.minutes)) : 0;
   const allMinutes = median(serious.map((r) => r.minutes));
@@ -571,7 +579,30 @@ function main(): void {
   assertLine('通关时长中位 9–13min（设计 11min）', winMinutes >= 9 && winMinutes <= 13,
     `${winMinutes.toFixed(1)}min`);
   assertLine('翻盘输出倍率 ≥2x（设计 2.5–3.5x 同簇）', median(ratios) >= 2, `${median(ratios).toFixed(2)}x`);
-  assertLine('第10波小Boss击杀率 ≥60%（到达者）', jugKillRate >= 0.6, pct(jugKillRate));
+  assertLine('第10波小Boss击杀率 ≥80%（到达者）', jugKillRate >= 0.8, pct(jugKillRate));
+
+  if (serious.length) {
+    const core10 = serious.map((r) => r.coreAtWave10).filter((x): x is number => x !== null);
+    const losses = serious.filter((r) => !r.won);
+    const deathDist: Record<number, number> = {};
+    for (const r of losses) deathDist[r.wave] = (deathDist[r.wave] ?? 0) + 1;
+    const maxDeathShare = losses.length ? Math.max(...Object.values(deathDist)) / losses.length : 0;
+    const lostGold = losses.map((r) => r.endGold);
+    const coreHist: Record<number, number> = {};
+    for (const c of core10) coreHist[c] = (coreHist[c] ?? 0) + 1;
+    const evCount: Record<string, number> = {};
+    for (const r of serious) for (const e of r.eventsChosen) evCount[e] = (evCount[e] ?? 0) + 1;
+    console.log(`事件选择分布 ${JSON.stringify(evCount)}`);
+    console.log(
+      `认真细项：10波核心血中位 ${median(core10)}（n=${core10.length}）分布 ${JSON.stringify(coreHist)}`
+      + ` | 死波分布 ${JSON.stringify(deathDist)} 单波最高占比 ${pct(maxDeathShare)}`
+      + ` | 死时金币中位 ${Math.round(median(lostGold))}`
+      + ` | 黄蜂漏怪中位 ${median(serious.map((r) => r.waspLeaks))}`,
+    );
+    assertLine('10波核心血中位 12–18（翻盘压迫感）', median(core10) >= 12 && median(core10) <= 18, `${median(core10)}`);
+    assertLine('单波集中死亡 ≤35%', maxDeathShare <= 0.35, pct(maxDeathShare));
+    assertLine('死时剩余金币中位 <400', median(lostGold) < 400, `${Math.round(median(lostGold))}`);
+  }
 
   if (process.env.SIM_JSON) {
     const fs = require('fs') as typeof import('fs');

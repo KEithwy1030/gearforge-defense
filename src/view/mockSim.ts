@@ -783,7 +783,7 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
               t.level = (t.level + 1) as 2 | 3;
               events.push({ type: 'towerUpgraded', towerId: t.id, kind: t.kind, goldAfter: state.gold });
             } else state.gold += 80;
-            state.coreHp -= 2; stats.coreDamageTaken += 2;
+            state.coreHp -= 3; stats.coreDamageTaken += 3;
             break;
           }
           case 'overchargedGrid': {
@@ -802,7 +802,7 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
             break;
           }
           case 'heartgearResonance':
-            state.coreHp = Math.min(25, state.coreHp + 5);
+            state.coreHp = Math.min(25, state.coreHp + 3);
             state.coreHpMax = Math.max(state.coreHpMax, state.coreHp);
             nextWaveExtraRunners = 6;
             break;
@@ -844,7 +844,7 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
       case 'overcharge': {
         const t = towers.find((x) => x.id === action.towerId);
         if (!t) return reject(action, 'invalid');
-        const cost = Math.round(80 * Math.pow(1.7, t.overcharge ?? 0));
+        const cost = Math.round(55 * Math.pow(1.55, t.overcharge ?? 0));
         if (state.gold < cost) return reject(action, 'gold');
         state.gold -= cost; t.invested += cost;
         t.overcharge = (t.overcharge ?? 0) + 1;

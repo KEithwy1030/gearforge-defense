@@ -9,7 +9,7 @@ import {
 } from '../view/contract';
 import { createGameSim } from '../view/adapter';
 import type { AudioEngine } from '../ui/audio';
-import { MAPS, pathCells } from '../sim';
+import { MAPS, isHeatCell, pathCells } from '../sim';
 
 export interface SceneHooks {
   onLoadProgress(p: number): void;
@@ -21,7 +21,8 @@ export interface SceneHooks {
   onCoinArrive(): void;
 }
 
-const TOWER_ASSETS = ['tower-cannon', 'tower-mortar', 'tower-frost', 'tower-arc', 'tower-sniper', 'tower-aura'];
+// 首屏只载起始 4 塔 + 前期 3 敌（2026-12-24 冷加载再压），其余懒加载
+const TOWER_ASSETS = ['tower-cannon', 'tower-mortar', 'tower-frost', 'tower-arc'];
 const ENEMY_ASSETS = ['enemy-scrap', 'enemy-wheel', 'enemy-tank', 'enemy-drone', 'enemy-splitter', 'enemy-repair', 'enemy-shield', 'enemy-bomber'];
 const SINGLE_ASSETS = [
   'build-pad', 'path-tile', 'bg-ground', 'decor-gears', 'decor-pipe', 'decor-crates', 'decor-lamp',
@@ -30,13 +31,15 @@ const SINGLE_ASSETS = [
 // 非首屏资产懒加载：Boss 第 10 波、无人机第 7 波、维修蛛第 11 波、专精叠加件 4 级才用。
 const DEFERRED_SHEETS: [string, number][] = [
   ['boss-golem', 256], ['enemy-drone', 128], ['enemy-repair', 128],
+  ['enemy-splitter', 128], ['enemy-shield', 128], ['enemy-bomber', 128],
+  ['tower-sniper', 128], ['tower-aura', 128],
 ];
 const DEFERRED_IMAGES = [
   'upgrade-halo', 'upgrade-twinbarrel', 'upgrade-crystals', 'upgrade-banner',
   'fx-shell', 'fx-arc', 'fx-ice', 'fx-explosion', 'fx-mortar-bomb', 'fx-tracer',
   'fx-aura-ring', 'fx-frost-ring',
 ];
-const FIRST_ENEMY_ASSETS = ENEMY_ASSETS.filter((a) => a !== 'enemy-drone' && a !== 'enemy-repair');
+const FIRST_ENEMY_ASSETS = ['enemy-scrap', 'enemy-wheel', 'enemy-tank'];
 const SPEC_OVERLAY: Record<TowerKind, string> = {
   rivet: 'upgrade-twinbarrel', mortar: 'upgrade-banner', cryo: 'upgrade-crystals',
   tesla: 'upgrade-crystals', sniper: 'upgrade-twinbarrel', furnace: 'upgrade-halo', beacon: 'upgrade-banner',
@@ -214,7 +217,7 @@ export class GameScene extends Phaser.Scene {
       if (!this.textures.exists(key)) this.load.image(key, `assets/${key}.png`);
     }
     this.load.once('complete', () => {
-      for (const a of ['enemy-drone', 'enemy-repair']) {
+      for (const a of ['enemy-drone', 'enemy-repair', 'enemy-splitter', 'enemy-shield', 'enemy-bomber']) {
         if (this.textures.exists(a) && !this.anims.exists(`${a}-walk`)) {
           this.anims.create({ key: `${a}-walk`, frames: this.anims.generateFrameNumbers(a, { start: 0, end: 3 }), frameRate: 8, repeat: -1 });
         }
@@ -276,13 +279,19 @@ export class GameScene extends Phaser.Scene {
     const bake = this.add.container(0, 0);
     const bw = (this.portrait ? ROWS : COLS) * this.cell;
     const bh = (this.portrait ? COLS : ROWS) * this.cell;
-    const boardBg = this.add.rectangle(bw / 2, bh / 2, bw + 10, bh + 10, 0x1d1610, 0.92)
+    const boardBg = this.add.rectangle(bw / 2, bh / 2, bw + 10, bh + 10, 0x241a12, 0.94)
       .setStrokeStyle(2, 0xd9a441, 0.5);
     bake.add(boardBg);
+    // 内圈装饰光效（2026-12-24：治内圈暗而空）——两团暖光烘进静态层
+    const glow = this.add.graphics();
+    glow.fillStyle(0xffb36b, 0.1).fillEllipse(this.px(6.5, 2.5), this.py(6.5, 2.5), this.cell * 7.5, this.cell * 2.4);
+    glow.fillStyle(0xff9a5e, 0.12).fillEllipse(this.px(5.5, 5.5), this.py(5.5, 5.5), this.cell * 7.5, this.cell * 2.4);
+    glow.fillStyle(0xffd75d, 0.07).fillEllipse(this.px(10.5, 5.5), this.py(10.5, 5.5), this.cell * 4.5, this.cell * 2.2);
+    bake.add(glow);
     for (const key2 of pathCells(this.currentMap)) {
       const [c, r] = key2.split(',').map(Number);
       bake.add(this.add.image(this.px(c, r), this.py(c, r), 'path-tile')
-        .setDisplaySize(this.cell, this.cell).setTint(0x7d6c58));
+        .setDisplaySize(this.cell, this.cell).setTint(0x9a8468));
     }
     (['A', 'B'] as const).filter((g) => MAPS[this.currentMap].gates[g]).forEach((g) => {
       const open = gates?.[g] ?? false;
@@ -297,7 +306,7 @@ export class GameScene extends Phaser.Scene {
         .setDisplaySize(this.cell * 1.15, this.cell * 1.15)
         .setAlpha(open ? 0.35 : 1).setTint(open ? 0x7dffb2 : 0xffffff));
       bake.add(this.add.text(this.px((c0 + c1) / 2, (r0 + r1) / 2), this.py((c0 + c1) / 2, (r0 + r1) / 2) - this.cell * 0.62,
-        open ? `${g} +55%` : `${g} \u{1F512}`, {
+        open ? `${g} +40%` : `${g} \u{1F512}`, {
           fontFamily: '"Noto Sans SC",sans-serif', fontSize: `${Math.max(11, this.cell * 0.26)}px`,
           fontStyle: '900', color: open ? '#7dffb2' : '#ffd75d', stroke: '#14100c', strokeThickness: 3,
         }).setOrigin(0.5));
@@ -311,13 +320,24 @@ export class GameScene extends Phaser.Scene {
         if (!isBuildable(c, r) || obstacleSet.has(`${c},${r}`)) continue;
         if (pathCells(this.currentMap).has(`${c},${r}`)) continue;
         bake.add(this.add.image(this.px(c, r), this.py(c, r), 'build-pad')
-          .setDisplaySize(this.cell * 0.92, this.cell * 0.92).setAlpha(0.16));
+          .setDisplaySize(this.cell * 0.92, this.cell * 0.92).setAlpha(0.26));
+        if (isHeatCell(c, r)) {
+          // 中段热区地块（+20% 伤害）：橙色描边提示，分散第一走廊火力
+          const hg = this.add.graphics();
+          hg.fillStyle(0xff7a3c, 0.16).fillRoundedRect(
+            (this.portrait ? r : c) * this.cell + 3, (this.portrait ? c : r) * this.cell + 3,
+            this.cell - 6, this.cell - 6, 8);
+          hg.lineStyle(2, 0xff9a5e, 0.55).strokeRoundedRect(
+            (this.portrait ? r : c) * this.cell + 3, (this.portrait ? c : r) * this.cell + 3,
+            this.cell - 6, this.cell - 6, 8);
+          bake.add(hg);
+        }
       }
     }
     const decorAssets = ['decor-gears', 'decor-pipe', 'decor-crates', 'decor-lamp'];
     obstacleCells.forEach(([c, r], i) => {
       bake.add(this.add.image(this.px(c, r), this.py(c, r) + this.cell * 0.3, decorAssets[i % 4])
-        .setOrigin(0.5, 1).setDisplaySize(this.cell * 1.0, this.cell * 1.0).setAlpha(0.5).setTint(0x9a8a76));
+        .setOrigin(0.5, 1).setDisplaySize(this.cell * 1.05, this.cell * 1.05).setAlpha(0.72).setTint(0xc4b096));
     });
     const entry = MAPS[this.currentMap].routes[0][1] ?? { x: 0, y: 1 };
     bake.add(this.add.image(this.px(Math.max(0, entry.x), entry.y) - this.cell * 0.35, this.py(Math.max(0, entry.x), entry.y) + this.cell * 0.3, 'decor-pipe')
@@ -349,7 +369,7 @@ export class GameScene extends Phaser.Scene {
   // ---------- 预览（标题屏战场） ----------
   private buildPreview(): void {
     const spots: [TowerKind, number, number][] = [
-      ['rivet', 5, 2], ['mortar', 8, 3], ['cryo', 4, 6], ['tesla', 9, 5], ['beacon', 2, 2], ['sniper', 11, 6],
+      ['rivet', 5, 2], ['mortar', 8, 3], ['cryo', 4, 6], ['tesla', 9, 5], ['tesla', 2, 2], ['rivet', 11, 6],
     ];
     for (const [kind, c, r] of spots) {
       const s = this.add.sprite(this.px(c, r), this.py(c, r) + this.cell * 0.34, towerDisplay(kind).asset)
@@ -358,7 +378,7 @@ export class GameScene extends Phaser.Scene {
       this.towerC.add(s);
       this.previewTowers.push(s);
     }
-    const kinds: EnemyKind[] = ['scrapper', 'runner', 'scrapper', 'plated', 'splitter', 'runner', 'aegis', 'bomber'];
+    const kinds: EnemyKind[] = ['scrapper', 'runner', 'scrapper', 'plated', 'runner', 'scrapper', 'plated', 'runner'];
     kinds.forEach((kind, i) => {
       const asset = ENEMIES[kind].asset;
       const s = this.add.sprite(0, 0, asset).setOrigin(0.5, 1);
@@ -530,7 +550,7 @@ export class GameScene extends Phaser.Scene {
         }
         d -= segs[i];
       }
-      const size = ENEMIES[e.kind].size * (this.cell / 64) * 1.15;
+      const size = ENEMIES[e.kind].size * (this.cell / 64) * 1.32;
       e.sprite.setPosition(this.px(x, y), this.py(x, y) + this.cell * 0.34 + Math.sin(time / 180 + e.t * 40) * 2)
         .setDisplaySize(size, size);
     }
@@ -906,7 +926,7 @@ export class GameScene extends Phaser.Scene {
       const tx = this.px(e.x, e.y), ty = this.py(e.x, e.y);
       v.c.x += (tx - v.c.x) * lerpK;
       v.c.y += (ty - v.c.y) * lerpK;
-      const baseSize = ENEMIES[e.kind].size * (this.cell / 64) * 1.12 * (e.elite ? 1.45 : 1);
+      const baseSize = ENEMIES[e.kind].size * (this.cell / 64) * 1.3 * (e.elite ? 1.45 : 1); // 2026-12-24 敌人放大提亮
       const bob = e.flying ? Math.sin(time / 160 + e.id * 2) * this.cell * 0.07 - this.cell * 0.22 : 0;
       v.sprite.setDisplaySize(baseSize, baseSize).setY(this.cell * 0.34 + bob);
       // 朝向：与上一位置差分
@@ -921,9 +941,11 @@ export class GameScene extends Phaser.Scene {
       // 底影 + 红色敌意圈（与路径/装饰拉开，竖屏小格也可读）；精英金圈 + 护盾圈叠加
       v.ring.clear();
       v.ring.fillStyle(0x000000, 0.45)
-        .fillEllipse(0, this.cell * 0.34, this.cell * 0.78, this.cell * 0.3);
-      v.ring.lineStyle(Math.max(2, this.cell * 0.055), 0xff5a47, 0.9)
-        .strokeEllipse(0, this.cell * 0.34, this.cell * 0.82, this.cell * 0.34);
+        .fillEllipse(0, this.cell * 0.34, this.cell * 0.9, this.cell * 0.34);
+      v.ring.fillStyle(0xff5a47, 0.14)
+        .fillEllipse(0, this.cell * 0.34, this.cell * 0.96, this.cell * 0.4);
+      v.ring.lineStyle(Math.max(2.5, this.cell * 0.07), 0xff6a55, 0.95)
+        .strokeEllipse(0, this.cell * 0.34, this.cell * 0.94, this.cell * 0.38);
       if (e.elite) {
         v.ring.lineStyle(3, 0xffd75d, 0.9).strokeCircle(0, 0, this.cell * 0.52);
       }

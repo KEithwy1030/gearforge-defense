@@ -2,8 +2,8 @@
 // 不碰 Phaser/DOM/localStorage，不用 Math.random/Date.now。
 // 数值全部来自 RunConfig.balance（默认 DEFAULT_BALANCE，源头 DESIGN.md）。
 import {
-  BASE_EVENT_POOL, DEFAULT_BALANCE, DT, EVENT_WAVES, GRID_COLS, GRID_ROWS, MAPS,
-  OVERCHARGE_DMG_PER_STACK, overchargeCost, pathCells,
+  ANTI_AIR_MULT, BASE_EVENT_POOL, DEFAULT_BALANCE, DT, EVENT_WAVES, GRID_COLS, GRID_ROWS,
+  EARLY_PRESSURE, HEAT_DMG_MULT, MAPS, OVERCHARGE_DMG_PER_STACK, isHeatCell, overchargeCost, pathCells,
 } from './balance';
 import { Rng } from './rng';
 import type {
@@ -101,7 +101,8 @@ export function estimateFieldDps(state: Readonly<SimState>, balance: BalanceTabl
     if (s.damage <= 0 || s.fireRate <= 0) continue;
     const aura = auraFor(state.towers, balance, t);
     let dps = s.damage * s.fireRate * (1 + aura.fireRatePct) * (1 + aura.damagePct)
-      * (1 + OVERCHARGE_DMG_PER_STACK * (t.overcharge ?? 0));
+      * (1 + OVERCHARGE_DMG_PER_STACK * (t.overcharge ?? 0))
+      * (isHeatCell(t.col, t.row) ? HEAT_DMG_MULT : 1);
     if (t.kind === 'rivet' && t.level === 4 && t.spec === 'A') dps *= 2; // 双管双目标按总输出计
     if (t.kind === 'rivet' && t.level === 4 && t.spec === 'B') dps *= 1.4; // 暴击期望
     if (t.kind === 'mortar' && t.level === 4 && t.spec === 'A') dps *= 4; // 集束 4 枚
@@ -224,15 +225,16 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
   };
 
   // ---------- 公式（DESIGN 4.2） ----------
-  const hpMult = (w: number) => Math.pow(balance.hpBase, w - 1) * diff.hpMult;
+  const hpMult = (w: number) => Math.pow(balance.hpBase, w - 1) * diff.hpMult
+    * (w <= EARLY_PRESSURE.length ? EARLY_PRESSURE[w - 1] : 1);
   const bountyMult = (w: number) => (1 + balance.bountyRatePerWave * (w - 1)) * diff.bountyMult;
   const speedMult = (w: number) => 1 + Math.min(balance.speedCap, balance.speedRatePerWave * (w - 1));
 
   function interestTerms(): { rate: number; cap: number } {
     const compound = towers.some((t) => t.kind === 'furnace' && t.level === 4 && t.spec === 'A');
     return {
-      rate: compound ? 0.06 : balance.interestRate,
-      cap: (compound ? 30 : balance.interestCap) + (relic === 'relicInterest' ? 15 : 0),
+      rate: compound ? 0.04 : balance.interestRate,
+      cap: (compound ? 20 : balance.interestCap) + (relic === 'relicInterest' ? 15 : 0),
     };
   }
 
@@ -418,7 +420,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       state.stats.bossPhaseReached = Math.max(state.stats.bossPhaseReached, phase);
       if (phase === 2) {
         // 获得护盾 800（基础值，随 hpMult 缩放，DESIGN 4.2）
-        e.shieldMax = 800 * hpMult(e.spawnWave);
+        e.shieldMax = 150 * hpMult(e.spawnWave); // 2026-12-24 锈王二阶段盾下调
         e.shield = e.shieldMax;
       }
       pendingEvents.push({ type: 'bossPhase', phase: phase as 1 | 2 | 3 });
@@ -639,7 +641,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
           state.gold = round2(state.gold + 80); // 无可升塔时折金币（设计未写死，兜底）
           state.stats.goldFromEvents += 80;
         }
-        state.coreHp = Math.max(1, state.coreHp - 2); // 代价不直接致死
+        state.coreHp = Math.max(1, state.coreHp - 3); // 代价不直接致死（2026-12-24 学徒代价-3）
         break;
       }
       case 'overchargedGrid': {
@@ -667,7 +669,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         break;
       }
       case 'heartgearResonance':
-        state.coreHp = Math.min(25, state.coreHp + 5);
+        state.coreHp = Math.min(25, state.coreHp + 3); // 2026-12-24 事件回血下调
         state.coreHpMax = Math.max(state.coreHpMax, state.coreHp);
         mods.nextWaveExtraRunners += 6;
         break;
@@ -943,7 +945,8 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     if (enemies.length === 0) return;
     const aura = auraCached(t);
     const range = s.range * (1 + aura.rangePct);
-    const dmgMult = (1 + aura.damagePct) * (1 + OVERCHARGE_DMG_PER_STACK * t.overcharge);
+    const dmgMult = (1 + aura.damagePct) * (1 + OVERCHARGE_DMG_PER_STACK * t.overcharge)
+      * (isHeatCell(t.col, t.row) ? HEAT_DMG_MULT : 1);
     const groundOnly = t.kind === 'mortar';
     const targets = rankTargets(t, range, groundOnly);
     if (targets.length === 0) {
@@ -966,7 +969,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         for (const e of shots) {
           addProjectile({
             kind: t.kind, fromTowerId: t.id, x: t.col, y: t.row,
-            damage: s.damage * dmgMult * (crit ? 3 : 1),
+            damage: s.damage * dmgMult * (crit ? 3 : 1) * (e.flying ? (ANTI_AIR_MULT.rivet ?? 1) : 1),
             targetEnemyId: e.id, targetX: e.x, targetY: e.y,
             speed: 14, pierceArmor: specB, spec: t.spec, crit,
           });
@@ -1015,7 +1018,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
           hit.add(current.id);
           chainPoints.push({ x: current.x, y: current.y });
           if (jump > 0) firedIds.push(current.id);
-          damageEnemy(current, dmg);
+          damageEnemy(current, dmg * (current.flying ? (ANTI_AIR_MULT.tesla ?? 1) : 1));
           if (t.level === 4 && t.spec === 'B') {
             current.staticStacks++;
             current.staticLeft = 4;
@@ -1180,10 +1183,10 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         if (e.dead) continue;
       }
       if (e.kind === 'mender') {
-        const heal = 12 * hpMult(e.spawnWave) * DT;
+        const heal = 7 * hpMult(e.spawnWave) * DT; // 2026-12-24：治疗量下调，治16波断崖
         for (const ally of enemies) {
           if (ally === e || ally.dead || isBoss(ally.kind)) continue;
-          if (dist(ally.x, ally.y, e.x, e.y) <= 1.5) {
+          if (dist(ally.x, ally.y, e.x, e.y) <= 1.2) {
             ally.hp = Math.min(ally.hpMax, ally.hp + heal);
           }
         }

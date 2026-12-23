@@ -834,6 +834,15 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
         events.push({ type: 'runLost', wave: state.wave, stats });
         return events;
       }
+      case 'overchargeAll': {
+        const stacks = state.globalOvercharge ?? 0;
+        const cost = Math.round(100 * Math.pow(1.55, stacks));
+        if (state.gold < cost) return reject(action, 'gold');
+        state.gold -= cost;
+        state.globalOvercharge = stacks + 1;
+        events.push({ type: 'globalOvercharged', stacks: state.globalOvercharge });
+        return events;
+      }
       case 'grantAirdrop': {
         if (airdropUsed) return reject(action, 'used');
         airdropUsed = true;

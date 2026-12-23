@@ -78,6 +78,8 @@ export interface SimState {
   gatesDisabled?: { A: boolean; B: boolean };
   prepUnlimited?: boolean;
   overloadLeft?: number;
+  resonanceLeft?: number;
+  globalOvercharge?: number;
   arcStrikeUnlocked?: boolean;
 }
 
@@ -95,7 +97,8 @@ export type PlayerAction =
   | { type: 'acceptRevive' } | { type: 'declineRevive' }
   /** 画面层扩展：补给空投发奖（DESIGN 10.2，契约 PlayerAction 未含此动作） */
   | { type: 'grantAirdrop' }
-  | { type: 'overcharge'; towerId: number };
+  | { type: 'overcharge'; towerId: number }
+  | { type: 'overchargeAll' };
 
 export type SimEvent =
   | { type: 'waveStarted'; wave: number; earlyCallBonus: number; interestPaid: number }
@@ -119,7 +122,9 @@ export type SimEvent =
   | { type: 'chain'; points: { x: number; y: number }[] }
   | { type: 'splash'; x: number; y: number; radius: number; kind: TowerKind }
   | { type: 'airdropGranted'; gold: number }
-  | { type: 'towerOvercharged'; towerId: number; stacks: number };
+  | { type: 'towerOvercharged'; towerId: number; stacks: number }
+  | { type: 'globalOvercharged'; stacks: number }
+  | { type: 'resonance'; towerId: number; kind: TowerKind };
 
 export interface Sim {
   readonly state: Readonly<SimState>;
@@ -139,7 +144,7 @@ export const GATE_CELLS: Record<'A' | 'B', [number, number][]> = {
 export const OBSTACLES: [number, number][] = [
   [0, 0], [5, 0], [12, 0], [1, 3], [12, 3], [0, 5], [1, 8], [6, 8], [12, 8], [13, 2],
 ];
-export const RECOMMENDED_SPOTS: [number, number][] = [[5, 2], [8, 3]];
+export const RECOMMENDED_SPOTS: [number, number][] = [[9, 3], [9, 2]]; // 2026-12-24 翻盘轮：弯道双走廊，迫击炮+铆钉推荐首建位
 
 export function pathCellSet(): Set<string> {
   const s = new Set<string>();
@@ -177,28 +182,28 @@ export const TOWERS: TowerDisplay[] = [
   { kind: 'rivet', asset: 'tower-cannon', costs: [50, 40, 70, 120, 120], range: [2.6, 2.7, 2.8, 2.8], unlockRun: 0,
     name: { en: 'Rivet Gunner', zh: '铆钉枪' }, desc: { en: 'Cheap fast shots. +40% vs flyers.', zh: '便宜快射，对飞行单位 +40%。' },
     specA: { en: 'Twin Barrels', zh: '双管' }, specB: { en: 'Piercing Rounds', zh: '穿甲弹' },
-    specADesc: { en: 'Hits two targets at once.', zh: '同时打两个目标。' },
-    specBDesc: { en: 'Ignores armor, 20% crit ×3.', zh: '无视护甲，20% 暴击×3。' } },
-  { kind: 'mortar', asset: 'tower-mortar', costs: [90, 70, 110, 160, 160], range: [3.4, 3.5, 3.6, 3.6], unlockRun: 0,
+    specADesc: { en: 'Hits two targets — swarm clear.', zh: '同时打两个目标，清群。' },
+    specBDesc: { en: 'Ignores armor, 20% crit ×3 — anti-armor.', zh: '无视护甲，20% 暴击×3，打重甲。' } },
+  { kind: 'mortar', asset: 'tower-mortar', costs: [100, 70, 110, 160, 160], range: [3.4, 3.5, 3.6, 3.6], unlockRun: 0,
     name: { en: 'Mortar', zh: '迫击炮' }, desc: { en: 'Splash damage. Cannot hit flyers.', zh: '溅射伤害，打不到飞行单位。' },
     specA: { en: 'Cluster Shells', zh: '集束弹' }, specB: { en: 'Concussion', zh: '震荡弹' },
-    specADesc: { en: 'Four sub-shells, huge coverage.', zh: '四枚子弹散布，覆盖翻倍。' },
-    specBDesc: { en: 'Hits stun for 0.8s.', zh: '命中眩晕 0.8 秒。' } },
+    specADesc: { en: 'Four sub-shells — swarm coverage.', zh: '四枚子弹散布，清群覆盖。' },
+    specBDesc: { en: 'Hits stun for 1.0s — control when behind.', zh: '命中眩晕 1.0 秒，落后保命。' } },
   { kind: 'cryo', asset: 'tower-frost', costs: [60, 50, 80, 140, 140], range: [2.4, 2.5, 2.6, 2.6], unlockRun: 0,
-    name: { en: 'Cryo Coil', zh: '冰冻线圈' }, desc: { en: 'Slows enemies in range.', zh: '减速射程内敌人。' },
+    name: { en: 'Cryo Coil', zh: '冰冻线圈' }, desc: { en: 'Slows +10% damage taken.', zh: '减速并使敌人多受 10% 伤害。' },
     specA: { en: 'Absolute Zero', zh: '绝对零度' }, specB: { en: 'Frostbite Mark', zh: '霜爆标记' },
-    specADesc: { en: 'Every 4th shot freezes.', zh: '每第 4 发冻结目标。' },
-    specBDesc: { en: 'Slowed enemies take +25% damage.', zh: '被减速者受所有伤害 +25%。' } },
+    specADesc: { en: 'Every 3rd shot freezes — hold the line.', zh: '每第 3 发冻结，落后保命。' },
+    specBDesc: { en: 'Slowed enemies take +35% damage.', zh: '被减速者受所有伤害 +35%，放大队友。' } },
   { kind: 'tesla', asset: 'tower-arc', costs: [100, 80, 130, 180, 180], range: [2.7, 2.8, 2.9, 2.9], unlockRun: 0,
     name: { en: 'Tesla Arc', zh: '电弧塔' }, desc: { en: 'Lightning chains. +60% vs flyers (anti-air).', zh: '闪电连锁，对飞行单位 +60%（防空）。' },
     specA: { en: 'Superconductor', zh: '超导' }, specB: { en: 'Static Burst', zh: '静电爆裂' },
-    specADesc: { en: 'Chains up to 9 targets.', zh: '连锁多达 9 跳。' },
-    specBDesc: { en: '5 static stacks explode.', zh: '叠 5 层静电引爆。' } },
+    specADesc: { en: 'Chains up to 8 targets — anti-air swarm clear.', zh: '连锁多达 8 跳，防空清群。' },
+    specBDesc: { en: '5 static stacks explode for 120.', zh: '叠 5 层静电引爆 120，打堆叠精英。' } },
   { kind: 'sniper', asset: 'tower-sniper', costs: [110, 90, 150, 200, 200], range: [4.6, 4.9, 5.2, 5.2], unlockRun: 1,
-    name: { en: 'Rail Sniper', zh: '磁轨狙击' }, desc: { en: 'Huge range, huge shots.', zh: '超远射程，单发极高。' },
+    name: { en: 'Rail Sniper', zh: '磁轨狙击' }, desc: { en: 'Huge range. Every 4th shot crits ×2.5.', zh: '超远射程，每第 4 发暴击 ×2.5。' },
     specA: { en: 'Piercing Rail', zh: '穿透轨' }, specB: { en: 'Executioner', zh: '处决' },
     specADesc: { en: 'Pierces a whole line.', zh: '贯穿直线全部敌人。' },
-    specBDesc: { en: 'Executes enemies below 25% HP.', zh: '处决生命低于 25% 的敌人。' } },
+    specBDesc: { en: 'Executes below 30% HP; +450 vs bosses.', zh: '处决 30% 以下敌人，对 Boss 额外 +450。' } },
   { kind: 'furnace', asset: 'tower-aura', costs: [80, 70, 110, 150, 150], range: [0, 0, 0, 0], unlockRun: 4,
     name: { en: 'Furnace', zh: '熔炉' }, desc: { en: 'Pays gold after every wave. Max 3.', zh: '每波结束产出金币，上限 3 座。' },
     specA: { en: 'Compound Furnace', zh: '复利熔炉' }, specB: { en: 'Slag Cannon', zh: '熔渣炮' },

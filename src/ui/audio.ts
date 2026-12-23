@@ -8,7 +8,7 @@
 export type SfxName =
   | 'shoot' | 'explosion' | 'coin' | 'upgrade' | 'ui'
   | 'place' | 'leak' | 'wave' | 'victory' | 'defeat'
-  | 'boss' | 'skill' | 'gate' | 'error';
+  | 'boss' | 'skill' | 'gate' | 'error' | 'overload' | 'resonance';
 
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
@@ -439,6 +439,25 @@ export class AudioEngine {
         this.tone({ type: 'square', from: 196, to: 147, dur: 0.4, gain: 0.1, filterFreq: 1100, partials: 0.3 });
         this.tone({ type: 'sine', from: 392, dur: 0.3, gain: 0.1, delay: 0.32, humanize: 0.006, send: 0.4 });
         break;
+      case 'overload': {
+        // 全塔超载：音阶爬升（D 小调五声上行）+ 蒸汽噪声 swell
+        if (!this.gate(name, 200)) return;
+        [0, 3, 5, 7, 10, 12, 15, 19, 24].forEach((semi, i) => {
+          this.tone({ type: 'triangle', from: midiHz(62 + semi), dur: 0.34, gain: 0.11, delay: i * 0.09, humanize: 0.006, send: 0.45, echo: 0.3 });
+          this.tone({ type: 'square', from: midiHz(50 + semi), dur: 0.2, gain: 0.035, delay: i * 0.09, filterFreq: 2400 });
+        });
+        this.noise({ dur: 1.1, gain: 0.12, filterFreq: 900, filterTo: 5200, send: 0.3 });
+        break;
+      }
+      case 'resonance': {
+        // 工坊共鸣：钟声琶音上行 + 低音根音
+        if (!this.gate(name, 200)) return;
+        this.tone({ type: 'sine', from: midiHz(38), dur: 1.4, gain: 0.22, partials: 0.3, send: 0.6 });
+        [12, 15, 19, 24, 27, 31].forEach((semi, i) => {
+          this.tone({ type: 'triangle', from: midiHz(62 + semi), dur: 0.7, gain: 0.1, delay: 0.08 + i * 0.11, humanize: 0.006, send: 0.6, echo: 0.4 });
+        });
+        break;
+      }
       case 'error':
         if (!this.gate(name, 120)) return;
         this.tone({ type: 'square', from: 220, to: 185, dur: 0.14, gain: 0.08, filterFreq: 1400 });

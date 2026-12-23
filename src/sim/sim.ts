@@ -3,7 +3,8 @@
 // 数值全部来自 RunConfig.balance（默认 DEFAULT_BALANCE，源头 DESIGN.md）。
 import {
   ANTI_AIR_MULT, BASE_EVENT_POOL, DEFAULT_BALANCE, DT, EVENT_WAVES, GRID_COLS, GRID_ROWS,
-  EARLY_PRESSURE, HEAT_DMG_MULT, MAPS, OVERCHARGE_DMG_PER_STACK, isHeatCell, overchargeCost, pathCells,
+  EARLY_PRESSURE, GLOBAL_OVERCHARGE_DMG_PER_STACK, HEAT_DMG_MULT, MAPS, OVERCHARGE_DMG_PER_STACK,
+  RESONANCE_DAMAGE_MULT, RESONANCE_SECONDS, globalOverchargeCost, isHeatCell, overchargeCost, pathCells,
 } from './balance';
 import { Rng } from './rng';
 import type {
@@ -27,6 +28,7 @@ interface IEnemy extends EnemyState {
   baseSpeed: number;
   armor: number;
   vulnLeft: number; // 霜爆易伤剩余
+  vulnPct: number; // 当前易伤比例（基础霜冻 0.10 / 专精B 0.35）
   staticStacks: number;
   staticLeft: number;
   sinceDamaged: number; // 护盾回复计时
@@ -52,7 +54,7 @@ interface IProjectile extends ProjectileState {
   slowPct: number;
   slowSeconds: number;
   freezeSeconds: number;
-  applyVuln: boolean;
+  vulnPct: number; // 命中附加易伤比例（0=无）
   groundOnly: boolean;
   crit: boolean;
 }
@@ -77,7 +79,8 @@ function emptyStats(): RunStats {
     gatesOpened: 0, eventsChosen: [],
     wavesCleared: 0, highestWaveReached: 1,
     juggernautKilled: false, bossKilled: false, bossKillPathProgress: null, bossPhaseReached: 0,
-    revived: false, damageDealt: 0, damageByWave: {}, combatSecondsByWave: {}, fieldDpsByWave: {},
+    revived: false, damageDealt: 0, damageByKind: {}, specPicks: {},
+    damageByWave: {}, combatSecondsByWave: {}, fieldDpsByWave: {},
     goldEarned: 0, gateBonusTotal: 0, interestTotal: 0, earlyBonusTotal: 0,
     coreDamageTaken: 0, durationTicks: 0, leakedKinds: {}, bossKillProgress: 1,
   };
@@ -102,7 +105,9 @@ export function estimateFieldDps(state: Readonly<SimState>, balance: BalanceTabl
     const aura = auraFor(state.towers, balance, t);
     let dps = s.damage * s.fireRate * (1 + aura.fireRatePct) * (1 + aura.damagePct)
       * (1 + OVERCHARGE_DMG_PER_STACK * (t.overcharge ?? 0))
+      * (1 + GLOBAL_OVERCHARGE_DMG_PER_STACK * (state.globalOvercharge ?? 0))
       * (isHeatCell(t.col, t.row) ? HEAT_DMG_MULT : 1);
+    if (t.kind === 'sniper') dps *= 1.375; // 每 4 发暴击 ×2.5 的期望
     if (t.kind === 'rivet' && t.level === 4 && t.spec === 'A') dps *= 2; // 双管双目标按总输出计
     if (t.kind === 'rivet' && t.level === 4 && t.spec === 'B') dps *= 1.4; // 暴击期望
     if (t.kind === 'mortar' && t.level === 4 && t.spec === 'A') dps *= 4; // 集束 4 枚
@@ -181,6 +186,8 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     gatesDisabled: { A: false, B: false },
     skillCooldowns: { overload: 0, arcStrike: 0 },
     overloadLeft: 0,
+    resonanceLeft: 0,
+    globalOvercharge: 0,
     towers: [],
     enemies: [],
     projectiles: [],
@@ -357,7 +364,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       bossPhase: kind === 'rustKing' ? 1 : 0,
       route, seg, distAlong, totalLength, baseSpeed,
       armor: (eb.armor ?? 0) + (affix === 'armored' ? 6 : 0),
-      vulnLeft: 0, staticStacks: 0, staticLeft: 0, sinceDamaged: 99,
+      vulnLeft: 0, vulnPct: 0, staticStacks: 0, staticLeft: 0, sinceDamaged: 99,
       summonTimer: 4, bossSummonTimer: 6, bossDisableTimer: 5,
       infightDps: mods.curWaveInfight && !opts.at ? hpMax * 0.015 : 0,
       dead: false, leaked: false, spawnWave: wave,
@@ -374,16 +381,17 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     ignoreShield?: boolean; // 内讧自伤
     ignoreArmor?: boolean;
     crit?: boolean;
+    source?: TowerKind | 'skill'; // 伤害归因（构筑多样性验证）
   }
 
   /** 返回实际造成的伤害（护盾吸收也计入）。死亡在 processDeaths 统一结算。 */
   function damageEnemy(e: IEnemy, raw: number, opts: DamageOpts = {}): number {
     if (e.dead || e.leaked || raw <= 0) return 0;
-    let dmg = raw * (e.vulnLeft > 0 ? 1.25 : 1); // 霜爆标记易伤
-    if (opts.execute && !isBoss(e.kind) && !e.elite && e.hp < e.hpMax * 0.25) {
-      dmg = e.hp + e.shield; // 直接处决
+    let dmg = raw * (e.vulnLeft > 0 ? 1 + e.vulnPct : 1); // 霜冻易伤（基础+10%/专精B+35%）
+    if (opts.execute && !isBoss(e.kind) && !e.elite && e.hp < e.hpMax * 0.3) {
+      dmg = e.hp + e.shield; // 直接处决（30% 以下）
     } else if (opts.execute && (isBoss(e.kind) || e.elite)) {
-      dmg += 300;
+      dmg += 450;
     }
     if (!opts.pierceArmor && !opts.ignoreArmor && e.armor > 0) dmg = Math.max(1, dmg - e.armor);
     e.sinceDamaged = 0;
@@ -399,6 +407,9 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       e.hp -= dmg;
     }
     state.stats.damageDealt += dealt;
+    if (opts.source) {
+      state.stats.damageByKind[opts.source] = (state.stats.damageByKind[opts.source] ?? 0) + dealt;
+    }
     if (!quiet && dealt >= 1) {
       pendingEvents.push({
         type: 'damage', enemyId: e.id, x: e.x, y: e.y,
@@ -438,14 +449,17 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     }
   }
 
-  function applySlow(e: IEnemy, pct: number, seconds: number, vuln: boolean): void {
+  function applySlow(e: IEnemy, pct: number, seconds: number, vulnPct: number): void {
     let eff = pct + (relic === 'relicSlow' ? 0.1 : 0);
     if (e.kind === 'juggernaut') eff = Math.min(eff, 0.2); // 减速至多 20%
     if (e.kind === 'rustKing' && e.bossPhase === 3) eff = 0; // 三阶段免疫减速
     if (eff <= 0) return;
     if (eff >= e.slowPct || e.slowLeft <= 0) e.slowPct = eff; // 取最强一档不叠加
     e.slowLeft = Math.max(e.slowLeft, seconds); // 持续时间刷新
-    if (vuln) e.vulnLeft = Math.max(e.vulnLeft, seconds);
+    if (vulnPct > 0) {
+      e.vulnLeft = Math.max(e.vulnLeft, seconds);
+      e.vulnPct = Math.max(e.vulnPct, vulnPct);
+    }
   }
 
   /** 结算所有已死亡敌人：赏金/分裂/自爆/技能冷却。循环到无新死亡（爆炸不伤敌，无连锁）。 */
@@ -590,7 +604,8 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       if (t.kind !== 'furnace') continue;
       const s = towerStats(balance, t);
       furnacePaid += (s.payout ?? 0) * mods.furnacePayoutMult
-        * (1 + OVERCHARGE_DMG_PER_STACK * t.overcharge);
+        * (1 + OVERCHARGE_DMG_PER_STACK * t.overcharge)
+        * (1 + GLOBAL_OVERCHARGE_DMG_PER_STACK * state.globalOvercharge);
     }
     state.gold = round2(state.gold + clearBonus + furnacePaid);
     state.stats.goldFromClearBonus = round2(state.stats.goldFromClearBonus + clearBonus);
@@ -756,10 +771,18 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         if (mods.nextSpecFree) mods.nextSpecFree = false;
         mods.firstSpecUsed = true;
         state.stats.specsChosen++;
+        const picks = state.stats.specPicks[t.kind] ?? { A: 0, B: 0 };
+        picks[action.spec]++;
+        state.stats.specPicks[t.kind] = picks;
         state.stats.maxSpecsSimultaneous = Math.max(
           state.stats.maxSpecsSimultaneous, towers.filter((x) => x.level === 4).length,
         );
         events.push({ type: 'specChosen', towerId: t.id, kind: t.kind, spec: action.spec });
+        if (state.stats.specsChosen === 1) {
+          // 工坊共鸣：第一座专精完成 = 构筑爆发点，全塔 +50% 伤害 15 秒（战斗计时）
+          state.resonanceLeft = RESONANCE_SECONDS;
+          events.push({ type: 'resonance', towerId: t.id, kind: t.kind });
+        }
         return events;
       }
       case 'sell': {
@@ -823,7 +846,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         events.push({ type: 'skillUsed', skill: 'arcStrike', x: action.x, y: action.y });
         for (const e of [...enemies]) {
           if (dist(e.x, e.y, action.x, action.y) <= sk.radius) {
-            damageEnemy(e, dmg);
+            damageEnemy(e, dmg, { source: 'skill' });
             applyStun(e, sk.stunSeconds, events);
           }
         }
@@ -873,6 +896,15 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         t.invested += cost;
         t.overcharge++;
         events.push({ type: 'towerOvercharged', towerId: t.id, stacks: t.overcharge });
+        return events;
+      }
+      case 'overchargeAll': {
+        if (!inBuildPhase) return reject(action, 'not in build phase');
+        const cost = globalOverchargeCost(state.globalOvercharge);
+        if (state.gold < cost) return reject(action, 'not enough gold');
+        state.gold = round2(state.gold - cost);
+        state.globalOvercharge++;
+        events.push({ type: 'globalOvercharged', stacks: state.globalOvercharge });
         return events;
       }
       case 'grantAirdrop': {
@@ -934,7 +966,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       id: nextId++, targetEnemyId: null, targetX: p.x, targetY: p.y,
       splashRadius: 0, spec: null, speed: 12, flightLeft: 0, flightTotal: 0,
       fromX: p.x, fromY: p.y, stunSeconds: 0, pierceArmor: false,
-      slowPct: 0, slowSeconds: 0, freezeSeconds: 0, applyVuln: false, groundOnly: false, crit: false,
+      slowPct: 0, slowSeconds: 0, freezeSeconds: 0, vulnPct: 0, groundOnly: false, crit: false,
       ...p,
     } as IProjectile);
   }
@@ -946,6 +978,8 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     const aura = auraCached(t);
     const range = s.range * (1 + aura.rangePct);
     const dmgMult = (1 + aura.damagePct) * (1 + OVERCHARGE_DMG_PER_STACK * t.overcharge)
+      * (1 + GLOBAL_OVERCHARGE_DMG_PER_STACK * state.globalOvercharge)
+      * (state.resonanceLeft > 0 ? RESONANCE_DAMAGE_MULT : 1)
       * (isHeatCell(t.col, t.row) ? HEAT_DMG_MULT : 1);
     const groundOnly = t.kind === 'mortar';
     const targets = rankTargets(t, range, groundOnly);
@@ -979,13 +1013,13 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       }
       case 'cryo': {
         const specA = t.level === 4 && t.spec === 'A';
-        const freeze = specA && t.shotCount % 4 === 0 ? 1.2 : 0;
+        const freeze = specA && t.shotCount % 3 === 0 ? 1.2 : 0;
         addProjectile({
           kind: t.kind, fromTowerId: t.id, x: t.col, y: t.row,
           damage: s.damage * dmgMult,
           targetEnemyId: target.id, targetX: target.x, targetY: target.y,
           speed: 11, slowPct: s.slowPct ?? 0, slowSeconds: s.slowSeconds ?? 0,
-          freezeSeconds: freeze, applyVuln: t.level === 4 && t.spec === 'B', spec: t.spec,
+          freezeSeconds: freeze, vulnPct: t.level === 4 && t.spec === 'B' ? 0.35 : 0.1, spec: t.spec,
         });
         break;
       }
@@ -1002,7 +1036,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
             damage: s.damage * dmgMult,
             targetX: lx + ox, targetY: ly + oy,
             splashRadius: s.splashRadius ?? 0, flightLeft: 1.0, flightTotal: 1.0,
-            stunSeconds: t.level === 4 && t.spec === 'B' ? 0.8 : 0,
+            stunSeconds: t.level === 4 && t.spec === 'B' ? 1.0 : 0,
             groundOnly: true, spec: t.spec,
           });
         }
@@ -1018,7 +1052,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
           hit.add(current.id);
           chainPoints.push({ x: current.x, y: current.y });
           if (jump > 0) firedIds.push(current.id);
-          damageEnemy(current, dmg * (current.flying ? (ANTI_AIR_MULT.tesla ?? 1) : 1));
+          damageEnemy(current, dmg * (current.flying ? (ANTI_AIR_MULT.tesla ?? 1) : 1), { source: 'tesla' });
           if (t.level === 4 && t.spec === 'B') {
             current.staticStacks++;
             current.staticLeft = 4;
@@ -1027,7 +1061,9 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
               const cx = current.x;
               const cy = current.y;
               for (const e of [...enemies]) {
-                if (!e.dead && dist(e.x, e.y, cx, cy) <= 1.5) damageEnemy(e, 150 * dmgMult);
+                if (!e.dead && dist(e.x, e.y, cx, cy) <= 1.5) {
+                  damageEnemy(e, 120 * dmgMult, { source: 'tesla' });
+                }
               }
             }
           }
@@ -1046,6 +1082,8 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         break;
       }
       case 'sniper': {
+        const sniperCrit = t.shotCount % 4 === 0; // 每 4 发暴击 ×2.5（确定性计数）
+        const sniperDmg = s.damage * dmgMult * (sniperCrit ? 2.5 : 1);
         if (t.level === 4 && t.spec === 'A') {
           // 穿透轨：贯穿直线全部敌人，每穿一个伤害 ×0.8
           const dx = target.x - t.col;
@@ -1064,16 +1102,16 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
             })
             .filter((r) => r.along >= 0 && r.along <= range && r.perp <= 0.45)
             .sort((a, b) => a.along - b.along || a.e.id - b.e.id);
-          let dmg = s.damage * dmgMult;
+          let dmg = sniperDmg;
           firedIds.length = 0;
           for (const r of inLine) {
-            damageEnemy(r.e, dmg);
+            damageEnemy(r.e, dmg, { source: 'sniper', crit: sniperCrit });
             firedIds.push(r.e.id);
-            dmg *= 0.8;
+            dmg *= 0.85;
           }
         } else {
-          damageEnemy(target, s.damage * dmgMult, {
-            execute: t.level === 4 && t.spec === 'B',
+          damageEnemy(target, sniperDmg, {
+            execute: t.level === 4 && t.spec === 'B', source: 'sniper', crit: sniperCrit,
           });
         }
         break;
@@ -1105,15 +1143,15 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       for (const e of [...enemies]) {
         if (e.dead || (p.groundOnly && e.flying)) continue;
         if (dist(e.x, e.y, p.targetX, p.targetY) <= p.splashRadius) {
-          damageEnemy(e, p.damage, { pierceArmor: p.pierceArmor });
+          damageEnemy(e, p.damage, { pierceArmor: p.pierceArmor, source: p.kind });
           if (p.stunSeconds > 0) applyStun(e, p.stunSeconds, events);
         }
       }
     } else if (p.targetEnemyId !== null) {
       const e = enemies.find((x) => x.id === p.targetEnemyId);
       if (e && !e.dead) {
-        damageEnemy(e, p.damage, { pierceArmor: p.pierceArmor, crit: p.crit });
-        if (p.slowPct > 0) applySlow(e, p.slowPct, p.slowSeconds, p.applyVuln);
+        damageEnemy(e, p.damage, { pierceArmor: p.pierceArmor, crit: p.crit, source: p.kind });
+        if (p.slowPct > 0) applySlow(e, p.slowPct, p.slowSeconds, p.vulnPct);
         if (p.freezeSeconds > 0) applyStun(e, p.freezeSeconds, events);
       }
     }
@@ -1148,6 +1186,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     }
 
     // ---- combat ----
+    state.resonanceLeft = Math.max(0, state.resonanceLeft - DT); // 共鸣只在战斗计时，布防期选专精不浪费
     const w = state.wave;
     state.stats.combatSecondsByWave[w] = (state.stats.combatSecondsByWave[w] ?? 0) + DT;
 
@@ -1169,6 +1208,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       if (e.slowLeft <= 0) e.slowPct = 0;
       e.stunLeft = Math.max(0, e.stunLeft - DT);
       e.vulnLeft = Math.max(0, e.vulnLeft - DT);
+      if (e.vulnLeft <= 0) e.vulnPct = 0;
       e.sinceDamaged += DT;
       if (e.staticLeft > 0) {
         e.staticLeft -= DT;
@@ -1276,10 +1316,10 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       if (t.kind !== 'beacon' || t.level !== 4 || t.spec !== 'B' || t.disabledLeft > 0) continue;
       t.pulseTimer -= DT;
       if (t.pulseTimer <= 0) {
-        t.pulseTimer += 8;
+        t.pulseTimer += 7;
         const radius = towerStats(balance, t).auraRadius ?? 3;
         for (const e of enemies) {
-          if (!e.dead && dist(e.x, e.y, t.col, t.row) <= radius) applyStun(e, 0.6, events);
+          if (!e.dead && dist(e.x, e.y, t.col, t.row) <= radius) applyStun(e, 0.9, events);
         }
         state.skillCooldowns.overload = Math.max(0, state.skillCooldowns.overload - 2);
         state.skillCooldowns.arcStrike = Math.max(0, state.skillCooldowns.arcStrike - 2);

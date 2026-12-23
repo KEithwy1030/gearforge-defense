@@ -80,6 +80,14 @@
   .skill-btn.ready{border-color:var(--brass-hi);box-shadow:0 0 14px rgba(255,215,93,.55)}
   .skill-btn.aiming{border-color:var(--danger);box-shadow:0 0 16px rgba(255,90,71,.8)}
   .skill-btn.locked{opacity:.45}
+  #global-oc-btn{border-radius:18px;width:72px}
+  #global-oc-btn .oc-icon{display:block;font-size:20px;line-height:1.1;margin-top:5px}
+  #global-oc-btn .oc-cost{color:var(--brass-hi);font-weight:900;font-size:11px}
+  #global-oc-btn.cant{opacity:.55}
+  #global-oc-btn.urge{animation:ocPulse 1s ease-in-out infinite;border-color:var(--brass-hi)}
+  @keyframes ocPulse{50%{box-shadow:0 0 22px rgba(255,215,93,.95);transform:scale(1.09)}}
+  .build-card.recommended{border-color:var(--brass-hi);box-shadow:0 0 14px rgba(255,215,93,.6)}
+  .build-card .rec-tag{color:var(--brass-hi);font-weight:900;font-size:11px}
   .sheet{position:absolute;left:50%;transform:translate(-50%,120%);bottom:0;width:min(780px,100vw);
     background:var(--panel);border:1px solid var(--panel-line);border-bottom:none;border-radius:18px 18px 0 0;
     padding:12px 14px calc(14px + env(safe-area-inset-bottom));transition:transform .22s;pointer-events:auto;z-index:15}
@@ -216,6 +224,10 @@
       <button id="skill-overload-btn" class="skill-btn">
         <img src="assets/icon-skill-overdrive.png" alt="" /><span id="skill-overload-name">Overload</span>
         <span class="cd"></span>
+      </button>
+      <button id="global-oc-btn" class="skill-btn" title="All-Tower Overcharge: +15% damage to every tower, repeatable">
+        <span class="oc-icon">⚙️</span><span id="global-oc-name">All-Tower +15%</span>
+        <span id="global-oc-cost" class="oc-cost">100g</span>
       </button>
       <button id="skill-arc-btn" class="skill-btn">
         <img src="assets/icon-skill-meteor.png" alt="" /><span id="skill-arc-name">Arc Strike</span>

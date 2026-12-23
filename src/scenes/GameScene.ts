@@ -751,6 +751,30 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'towerSold': this.audio.playSfx('coin'); break;
+        case 'resonance': {
+          // 工坊共鸣演出：全屏闪光 + 每座塔星火齿轮 + 共鸣塔大光环
+          this.audio.playSfx('resonance');
+          this.cameras.main.flash(340, 255, 225, 140, false);
+          const rt = state.towers.find((x) => x.id === ev.towerId);
+          if (rt) this.explosionFx(this.px(rt.col, rt.row), this.py(rt.col, rt.row), 2.2, 'upgrade-halo');
+          for (const t of state.towers) {
+            this.burst('star', this.px(t.col, t.row), this.py(t.col, t.row) - this.cell * 0.3, 20);
+            this.burst('gear', this.px(t.col, t.row), this.py(t.col, t.row), 8);
+          }
+          const bw2 = (this.portrait ? ROWS : COLS) * this.cell;
+          const bh2 = (this.portrait ? COLS : ROWS) * this.cell;
+          for (let i = 0; i < 5; i++) {
+            this.time.delayedCall(i * 160, () => {
+              this.burst('star', Math.random() * bw2, Math.random() * bh2 * 0.7, 30);
+            });
+          }
+          break;
+        }
+        case 'globalOvercharged': {
+          this.audio.playSfx('upgrade');
+          for (const t of state.towers) this.burst('amber', this.px(t.col, t.row), this.py(t.col, t.row) - this.cell * 0.3, 8);
+          break;
+        }
         case 'gateToggled': {
           this.audio.playSfx('gate');
           this.gateStateKey = ''; this.drawStatic(true);
@@ -759,10 +783,24 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'skillUsed': {
-          this.audio.playSfx('skill');
           if (ev.skill === 'overload') {
-            for (const t of state.towers) this.burst('smoke', this.px(t.col, t.row), this.py(t.col, t.row) - this.cell * 0.3, 5);
+            // 全塔超载演出：闪光+震屏+每塔星火+全屏粒子雨
+            this.audio.playSfx('overload');
+            this.cameras.main.flash(260, 255, 190, 80, false);
+            this.cameras.main.shake(220, 0.003);
+            for (const t of state.towers) {
+              this.burst('star', this.px(t.col, t.row), this.py(t.col, t.row) - this.cell * 0.3, 16);
+              this.burst('amber', this.px(t.col, t.row), this.py(t.col, t.row), 10);
+            }
+            const bw = (this.portrait ? ROWS : COLS) * this.cell;
+            const bh = (this.portrait ? COLS : ROWS) * this.cell;
+            for (let i = 0; i < 7; i++) {
+              this.time.delayedCall(i * 130, () => {
+                this.burst(i % 2 ? 'star' : 'amber', Math.random() * bw, Math.random() * bh * 0.8, 26);
+              });
+            }
           } else if (ev.x !== undefined && ev.y !== undefined) {
+            this.audio.playSfx('skill');
             this.chainFx([{ x: ev.x, y: ev.y - 4 }, { x: ev.x, y: ev.y }]);
             this.cameras.main.shake(180, 0.004);
           }
@@ -996,6 +1034,10 @@ export class GameScene extends Phaser.Scene {
       const size = (kind === 'mortar' ? 36 : kind === 'sniper' ? 48 : kind === 'cryo' ? 32 : 28) * (this.cell / 64);
       const arcScale = kind === 'mortar' ? 1 + Math.sin(Math.min(1, Math.hypot(p.targetX - p.x, p.targetY - p.y) / 4) * Math.PI) * 0.5 : 1;
       img.setDisplaySize(size * arcScale, size * arcScale);
+      // 过载/共鸣期间弹道拖尾
+      if (((state.overloadLeft ?? 0) > 0 || (state.resonanceLeft ?? 0) > 0) && Math.random() < 0.75) {
+        this.burst((state.overloadLeft ?? 0) > 0 ? 'amber' : 'star', px, py, 1);
+      }
     }
     for (const [id, img] of [...this.projViews]) {
       if (!seenP.has(id)) { img.destroy(); this.projViews.delete(id); }

@@ -8,7 +8,7 @@ import {
 } from '../view/contract';
 import { v } from '../view/strings';
 import type { AudioEngine } from './audio';
-import { MAPS, isHeatCell, overchargeCost, pathCells } from '../sim';
+import { MAPS, globalOverchargeCost, isHeatCell, overchargeCost, pathCells } from '../sim';
 
 export interface HudDeps {
   dispatch(action: PlayerAction): SimEvent[];
@@ -62,6 +62,10 @@ export class Hud {
     $('skill-overload-btn').addEventListener('click', () => {
       this.deps.audio.unlock();
       this.deps.dispatch({ type: 'useOverload' });
+    });
+    $('global-oc-btn').addEventListener('click', () => {
+      this.deps.audio.unlock();
+      this.deps.dispatch({ type: 'overchargeAll' });
     });
     $('skill-arc-btn').addEventListener('click', () => {
       this.deps.audio.unlock();
@@ -196,15 +200,19 @@ export class Hud {
     const runs = this.deps.completedRuns();
     const wrap = $('build-cards');
     wrap.innerHTML = '';
+    // 首建引导：0 塔推荐迫击炮（溅射清群），已有迫击炮未有铆钉推荐铆钉（防空补位）
+    const recommended: TowerKind | null = s.towers.length === 0 ? 'mortar'
+      : s.towers.length === 1 && s.towers[0].kind === 'mortar' ? 'rivet' : null;
     for (const td of TOWERS) {
       const isUnlocked = unlocked.includes(td.kind);
       const cost = td.costs[0];
       const cant = s.gold < cost;
       const card = document.createElement('button');
-      card.className = `build-card${cant ? ' cant' : ''}${isUnlocked ? '' : ' locked-card'}`;
+      card.className = `build-card${cant ? ' cant' : ''}${isUnlocked ? '' : ' locked-card'}${td.kind === recommended ? ' recommended' : ''}`;
       card.dataset.kind = td.kind;
       card.innerHTML = `
         <img src="assets/${td.asset}.png" alt="" style="object-position:left;object-fit:none;width:52px;height:52px" />
+        ${td.kind === recommended ? `<div class="rec-tag">${esc(v('recommendedTag'))}</div>` : ''}
         <div class="nm">${esc(L(td.name))}</div>
         <div class="cost">${isUnlocked ? `🪙 ${cost}` : '🔒'}</div>
         <div class="ds">${esc(isUnlocked ? L(td.desc) : v('lockedAfterRuns', { n: td.unlockRun }))}</div>`;
@@ -305,7 +313,7 @@ export class Hud {
       if ($('build-sheet').classList.contains('on')) this.renderBuildSheet();
       if ($('tower-sheet').classList.contains('on')) this.renderTowerSheet();
     }
-    if (s.gold >= 650 && s.wave >= 8 && this.overflowHintWave !== s.wave
+    if (s.gold >= 500 && this.overflowHintWave !== s.wave
       && (s.phase === 'prep' || s.phase === 'combat')) {
       this.overflowHintWave = s.wave;
       this.showHint(v('goldOverflowHint'), 3600);
@@ -347,6 +355,14 @@ export class Hud {
     $('airdrop-btn').title = v('airdropTitle');
     $('skill-overload-name').textContent = v('overload');
     $('skill-arc-name').textContent = v('arcShort');
+    const ocStacks = s.globalOvercharge ?? 0;
+    const ocCost = globalOverchargeCost(ocStacks);
+    $('global-oc-name').textContent = v('globalOcName');
+    $('global-oc-cost').textContent = v('globalOcCost', { n: ocCost, n2: ocStacks });
+    const ocBtn = $('global-oc-btn');
+    ocBtn.classList.toggle('cant', s.gold < ocCost);
+    ocBtn.classList.toggle('urge', s.gold >= 500 && s.gold >= ocCost
+      && (s.phase === 'prep' || s.phase === 'combat'));
     // Boss 血条
     const boss = s.enemies.find((e) => e.kind === 'juggernaut' || e.kind === 'rustKing');
     const bar = $('boss-bar');
@@ -422,6 +438,8 @@ export class Hud {
             $('skill-arc-btn').classList.remove('aiming');
           }
           break;
+        case 'resonance': this.banner(v('resonanceActive')); break;
+        case 'globalOvercharged': this.deps.toast(v('globalOcBought', { n: ev.stacks })); break;
         case 'eventOffered': this.showEventChoice(ev.options); break;
         case 'reviveOffered': this.showRevive(); break;
         case 'revived': this.deps.toast(v('revivedMsg')); break;

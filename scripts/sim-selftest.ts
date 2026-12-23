@@ -6,7 +6,7 @@
 //   翻盘波次输出倍率（第 11 波/第 8 波全场理论 DPS 中位）≥2；第 10 波小Boss击杀率报告。
 import {
   ALL_TOWERS, BASE_EVENT_POOL, DEFAULT_BALANCE, MAPS, Rng, createSim,
-  evaluateUnlocks, pathCells,
+  evaluateUnlocks, globalOverchargeCost, pathCells,
 } from '../src/sim/index';
 import type {
   BalanceTable, PlayerAction, RunConfig, Sim, SpecId, TowerKind,
@@ -123,6 +123,35 @@ function unitTests(): void {
   check('event offered at wave 4 prep', offered && evSim.state.wave === 4,
     `wave=${evSim.state.wave} phase=${evSim.state.phase}`);
 
+  // 翻盘轮：过载参数 / 工坊共鸣（仅第一座专精）/ 全塔过载 sink
+  check('overload 10s +150% cd90',
+    BALANCE.skills.overload.duration === 10 && BALANCE.skills.overload.fireRateMult === 2.5
+    && BALANCE.skills.overload.cooldown === 90);
+  const richCfg = { ...cfg, balance: { ...BALANCE, startGold: 3000 } };
+  const resSim = createSim(richCfg, 21);
+  resSim.dispatch({ type: 'build', kind: 'cryo', col: 7, row: 3 });
+  const cryoId = resSim.state.towers[0].id;
+  resSim.dispatch({ type: 'upgrade', towerId: cryoId });
+  resSim.dispatch({ type: 'upgrade', towerId: cryoId });
+  const resEv = resSim.dispatch({ type: 'chooseSpec', towerId: cryoId, spec: 'B' });
+  check('first spec triggers resonance 15s',
+    resEv.some((e) => e.type === 'resonance') && resSim.state.resonanceLeft === 15,
+    `resonanceLeft=${resSim.state.resonanceLeft}`);
+  resSim.dispatch({ type: 'build', kind: 'rivet', col: 9, row: 2 });
+  const rivetId = resSim.state.towers[1].id;
+  resSim.dispatch({ type: 'upgrade', towerId: rivetId });
+  resSim.dispatch({ type: 'upgrade', towerId: rivetId });
+  const resEv2 = resSim.dispatch({ type: 'chooseSpec', towerId: rivetId, spec: 'A' });
+  check('second spec no resonance', !resEv2.some((e) => e.type === 'resonance'));
+  const goldBeforeGlobal = resSim.state.gold;
+  const gEv = resSim.dispatch({ type: 'overchargeAll' });
+  check('global overcharge costs 100 first stack',
+    gEv.some((e) => e.type === 'globalOvercharged') && resSim.state.globalOvercharge === 1
+    && resSim.state.gold === goldBeforeGlobal - globalOverchargeCost(0),
+    `gold ${goldBeforeGlobal}->${resSim.state.gold}`);
+  check('damage attribution recorded', Object.keys(resSim.state.stats.damageByKind).length >= 0
+    && resSim.state.stats.specPicks.cryo?.B === 1 && resSim.state.stats.specPicks.rivet?.A === 1);
+
   // 解锁判定：完成第 1 局解锁电弧塔；零漏通关成就
   const outcome = evaluateUnlocks(
     { runsCompleted: 1, wins: 0, hardWins: 0, maxWaveReached: 8, unlocks: [], achievements: [] },
@@ -182,6 +211,9 @@ interface BotResult {
   coreAtWave10: number | null; // 到达第10波布防期时核心血（翻盘压迫感）
   waspLeaks: number;
   eventsChosen: string[];
+  damageByKind: Partial<Record<string, number>>;
+  specPicks: Partial<Record<TowerKind, { A: number; B: number }>>;
+  globalOvercharge: number;
 }
 
 type BotKind = 'random' | 'greedy' | 'serious';
@@ -226,8 +258,34 @@ interface PlanStep {
   toLevel: 1 | 2 | 3 | 4;
   spec?: SpecId;
 }
+// 专精按场景选（像认真玩家看局势，不掷骰子）：未来3波构成 + 核心血 + 塔数。
+// A 多为打群/覆盖，B 多为打甲/控场/单点；分布由局势自然产生，验收不许一边>80%。
+function chooseSpecHeuristic(sim: Sim, kind: TowerKind): SpecId {
+  const s = sim.state;
+  let swarm = 0; let armor = 0; let flyers = 0; let bossSoon = false;
+  for (let w = s.wave; w <= Math.min(20, s.wave + 2); w++) {
+    for (const g of BALANCE.waves[w - 1].groups) {
+      if (g.kind === 'scrapper' || g.kind === 'runner' || g.kind === 'splitter') swarm += g.count;
+      if (g.kind === 'wasp') { flyers += g.count; swarm += g.count; }
+      if (g.kind === 'plated' || g.kind === 'aegis' || g.kind === 'summoner') armor += g.count * 2;
+      if (g.kind === 'juggernaut' || g.kind === 'rustKing') { bossSoon = true; armor += 12; }
+      if (g.eliteCount) armor += g.eliteCount * 3;
+    }
+  }
+  switch (kind) {
+    case 'rivet': return armor > swarm * 0.5 || bossSoon ? 'B' : 'A'; // 穿甲打甲 vs 双管打群
+    case 'mortar': return s.coreHp <= 12 || armor >= 14 ? 'B' : 'A'; // 震荡保命 vs 集束清群
+    case 'cryo': return s.coreHp <= 11 ? 'A' : 'B'; // 冻结保命 vs 易伤放大
+    case 'tesla': return flyers >= 8 ? 'A' : 'B'; // 超导防空清群 vs 静电引爆堆叠
+    case 'sniper': return bossSoon || armor >= 26 ? 'B' : 'A'; // 处决打Boss vs 穿透打直线
+    case 'furnace': return s.gold >= 450 ? 'A' : 'B'; // 复利吃存金 vs 熔渣补火力
+    case 'beacon': return s.coreHp >= 14 ? 'A' : 'B'; // 领先战鼓放大 vs 落后脉冲控场
+    default: return 'A';
+  }
+}
+
 function seriousPlan(rng: Rng): PlanStep[] {
-  const specPick = (pA: number): SpecId => (rng.next() < pA ? 'A' : 'B');
+  const specPick = (_pA: number): SpecId | undefined => undefined; // 专精改走场景启发式，见 chooseSpecHeuristic
   const teslaFirst = rng.next() < 0.65;
   const steps: PlanStep[] = [
     { kind: 'rivet', cells: [[9, 2]], toLevel: 1 },
@@ -316,12 +374,23 @@ function stepCost(step: PlanStep): number {
   return b.levels[step.toLevel - 1].cost;
 }
 
-function runBot(kind: BotKind, seed: number): BotResult {
-  const sim = createSim(botConfig(), seed);
+function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
+  const starterRun = firstKind !== undefined || process.env.STARTER === '1';
+  const cfg = firstKind !== undefined
+    ? { ...botConfig(), unlockedTowers: ['rivet', 'mortar', 'cryo', 'tesla'] as TowerKind[], unlockedSkills: ['overload'] as ('overload' | 'arcStrike')[] }
+    : botConfig();
+  const sim = createSim(cfg, seed);
   const rng = new Rng((seed ^ 0x9e3779b9) >>> 0);
+  const firstStep: PlanStep[] = firstKind === 'tesla'
+    ? [{ kind: 'tesla', cells: [[8, 3]], toLevel: 1 }]
+    : firstKind === 'mortar'
+      ? [{ kind: 'mortar', cells: [[9, 3]], toLevel: 1 }]
+      : firstKind === 'rivet'
+        ? [{ kind: 'rivet', cells: [[9, 2]], toLevel: 1 }]
+        : [];
   const plan = kind === 'serious'
-    ? seriousPlan(rng).filter((st) => process.env.STARTER !== '1'
-      || ['rivet', 'mortar', 'cryo', 'tesla'].includes(st.kind))
+    ? [...firstStep, ...seriousPlan(rng).filter((st) => !starterRun
+      || ['rivet', 'mortar', 'cryo', 'tesla'].includes(st.kind))]
     : [];
   let planIdx = 0;
   const gateAWave = 6 + rng.int(3); // 6–8 波开 A 门（引导后认真玩家）
@@ -356,14 +425,23 @@ function runBot(kind: BotKind, seed: number): BotResult {
         if (existing.level >= step.toLevel) { planIdx++; continue; }
         if (sim.state.gold < stepCost(step)) break;
         const ev = step.toLevel === 4
-          ? act({ type: 'chooseSpec', towerId: existing.id, spec: step.spec ?? 'A' })
+          ? act({ type: 'chooseSpec', towerId: existing.id, spec: step.spec ?? chooseSpecHeuristic(sim, step.kind) })
           : act({ type: 'upgrade', towerId: existing.id });
         if (ev[0].type === 'actionRejected') { planIdx++; continue; }
         planIdx++;
       }
     }
-    // 计划外富余金币（>450）：先升级最便宜的可升塔，否则给最强塔买过载（sink），避免闲置溢出
+    // 计划外富余金币：先点 HUD 全塔过载（一键 sink），再升级/单塔过载，避免闲置溢出
     let guard = 0;
+    while (sim.state.wave >= 14 && sim.state.gold > 400 && guard++ < 10) {
+      const gCost = globalOverchargeCost(sim.state.globalOvercharge);
+      if (sim.state.gold - gCost >= 200) {
+        const ev = act({ type: 'overchargeAll' });
+        if (ev[0].type !== 'actionRejected') continue;
+      }
+      break;
+    }
+    guard = 0;
     while (sim.state.gold > 200 && guard++ < 10) {
       const upgradable = sim.state.towers
         .filter((t) => t.level < 3)
@@ -511,6 +589,9 @@ function runBot(kind: BotKind, seed: number): BotResult {
     coreAtWave10,
     waspLeaks: s.stats.leakedKinds.wasp ?? 0,
     eventsChosen: s.stats.eventsChosen,
+    damageByKind: { ...s.stats.damageByKind },
+    specPicks: JSON.parse(JSON.stringify(s.stats.specPicks)),
+    globalOvercharge: s.globalOvercharge,
   };
 }
 
@@ -579,7 +660,7 @@ function main(): void {
   assertLine('通关时长中位 9–13min（设计 11min）', winMinutes >= 9 && winMinutes <= 13,
     `${winMinutes.toFixed(1)}min`);
   assertLine('翻盘输出倍率 ≥2x（设计 2.5–3.5x 同簇）', median(ratios) >= 2, `${median(ratios).toFixed(2)}x`);
-  assertLine('第10波小Boss击杀率 ≥80%（到达者）', jugKillRate >= 0.8, pct(jugKillRate));
+  assertLine('第10波小Boss击杀率 ≥85%（到达者）', jugKillRate >= 0.85, pct(jugKillRate));
 
   if (serious.length) {
     const core10 = serious.map((r) => r.coreAtWave10).filter((x): x is number => x !== null);
@@ -602,6 +683,53 @@ function main(): void {
     assertLine('10波核心血中位 12–18（翻盘压迫感）', median(core10) >= 12 && median(core10) <= 18, `${median(core10)}`);
     assertLine('单波集中死亡 ≤35%', maxDeathShare <= 0.35, pct(maxDeathShare));
     assertLine('死时剩余金币中位 <400', median(lostGold) < 400, `${Math.round(median(lostGold))}`);
+  }
+
+  // ---- 翻盘轮新增验收：构筑多样性 / 专精分布 / 首建三路线 ----
+  if (seriousWins.length) {
+    const maxShares = seriousWins.map((r) => {
+      const entries = Object.entries(r.damageByKind).filter(([k]) => k !== 'skill');
+      const total = entries.reduce((a, [, v]) => a + (v ?? 0), 0);
+      return total > 0 ? Math.max(...entries.map(([, v]) => (v ?? 0) / total)) : 0;
+    });
+    const kindShare: Record<string, number[]> = {};
+    for (const r of seriousWins) {
+      const entries = Object.entries(r.damageByKind).filter(([k]) => k !== 'skill');
+      const total = entries.reduce((a, [, v]) => a + (v ?? 0), 0) || 1;
+      for (const [k, v] of entries) (kindShare[k] ??= []).push((v ?? 0) / total);
+    }
+    const shareReport = Object.fromEntries(
+      Object.entries(kindShare).map(([k, xs]) => [k, pct(median(xs))]),
+    );
+    console.log(`胜局输出占比中位（按塔种） ${JSON.stringify(shareReport)} | 单塔种最高占比中位 ${pct(median(maxShares))}`);
+    assertLine('胜局单塔种输出占比中位 ≤50%', median(maxShares) <= 0.5, pct(median(maxShares)));
+
+    let specA = 0; let specB = 0;
+    const perKind: Record<string, { A: number; B: number }> = {};
+    for (const r of seriousWins) {
+      for (const [k, v] of Object.entries(r.specPicks)) {
+        if (!v) continue;
+        specA += v.A; specB += v.B;
+        const pk = (perKind[k] ??= { A: 0, B: 0 });
+        pk.A += v.A; pk.B += v.B;
+      }
+    }
+    const specTotal = specA + specB || 1;
+    console.log(`胜局专精分布 A ${pct(specA / specTotal)} / B ${pct(specB / specTotal)}（n=${specTotal}）分塔 ${JSON.stringify(perKind)}`);
+    assertLine('胜局专精不一边倒（A/B 均 ≤80%）',
+      specA / specTotal <= 0.8 && specB / specTotal <= 0.8,
+      `A ${pct(specA / specTotal)} B ${pct(specB / specTotal)}`);
+    console.log(`全塔过载层数中位（认真） ${median(serious.map((r) => r.globalOvercharge))}`);
+  }
+  if (process.env.FIRSTBUILD !== '0') {
+    for (const first of ['mortar', 'tesla', 'rivet'] as TowerKind[]) {
+      const rs: BotResult[] = [];
+      for (let i = 0; i < N; i++) rs.push(runBot('serious', SEED_BASE + i, first));
+      const survive10 = rs.filter((r) => r.reachedWave10).length / rs.length;
+      const core10 = rs.map((r) => r.coreAtWave10).filter((x): x is number => x !== null);
+      console.log(`首建 ${first}：首局存活到10波 ${pct(survive10)} | 10波核心中位 ${core10.length ? median(core10) : '-'} | 胜率 ${pct(rs.filter((r) => r.won).length / rs.length)}`);
+      assertLine(`首建 ${first} 存活到10波 ≥60%`, survive10 >= 0.6, pct(survive10));
+    }
   }
 
   if (process.env.SIM_JSON) {

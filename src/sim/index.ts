@@ -6,7 +6,8 @@ export * from './types';
 export {
   ALL_TOWERS, BASE_EVENT_POOL, BOSS_KINDS, DEFAULT_BALANCE, DT, EVENT_CARDS,
   EVENT_WAVES, GRID_COLS, GRID_ROWS, MAPS, OVERCHARGE_DMG_PER_STACK, RELICS,
-  STARTER_TOWERS, isHeatCell, overchargeCost, pathCells,
+  GLOBAL_OVERCHARGE_DMG_PER_STACK, RESONANCE_DAMAGE_MULT, RESONANCE_SECONDS,
+  STARTER_TOWERS, globalOverchargeCost, isHeatCell, overchargeCost, pathCells,
 } from './balance';
 export { createSim, estimateFieldDps, towerStats } from './sim';
 export {

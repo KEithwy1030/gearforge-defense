@@ -128,7 +128,7 @@ export const DEFAULT_BALANCE: BalanceTable = {
   furnaceSellRate: 0.5,
   furnaceCap: 3,
   obstacleCount: 10,
-  hpBase: 1.228, // 调参旋钮①：2026-12-24 好玩轮（过载加强+防空+热区）后上调，机器人复验见 DESIGN 修复轮记录
+  hpBase: 1.252, // 2026-12-24 翻盘轮上调（爆发加强后回收胜率） // 调参旋钮①：2026-12-24 好玩轮（过载加强+防空+热区）后上调，机器人复验见 DESIGN 修复轮记录
   bountyRatePerWave: 0.02, // 2026-12-24 好玩轮：赏金涨幅再收紧，前期更紧、后期少溢出
   speedRatePerWave: 0.008,
   speedCap: 0.15,
@@ -139,7 +139,7 @@ export const DEFAULT_BALANCE: BalanceTable = {
   reviveCoreHp: 8,
   reviveGold: 100,
   skills: {
-    overload: { cooldown: 45, duration: 6, fireRateMult: 2 },
+    overload: { cooldown: 90, duration: 10, fireRateMult: 2.5 }, // 2026-12-24 翻盘轮：全塔超载10秒攻速+150%，冷却90s
     arcStrike: { cooldown: 30, radius: 1.6, baseDamage: 120, damagePerWave: 25, stunSeconds: 1 },
     killCooldownReduction: 0.2,
   },
@@ -151,41 +151,41 @@ export const DEFAULT_BALANCE: BalanceTable = {
   },
   towers: {
     rivet: {
-      levels: [T(50, 6, 2.0, 2.6), T(40, 9, 2.2, 2.7), T(70, 14, 2.4, 2.8)],
-      specA: T(120, 12, 4.8, 2.8), // 双管：分打两个目标
-      specB: T(120, 26, 2.0, 2.8), // 穿甲弹：无视护甲，20% 暴击×3
+      levels: [T(50, 7, 2.0, 2.6), T(40, 10, 2.2, 2.7), T(70, 15, 2.4, 2.8)], // 2026-12-24 翻盘轮：铆钉伤害上调
+      specA: T(120, 13, 4.8, 2.8), // 双管：分打两个目标（打群）
+      specB: T(120, 30, 2.0, 2.8), // 穿甲弹：无视护甲，20% 暴击×3（打甲/Boss）
     },
     mortar: {
-      levels: [
-        T(90, 26, 0.5, 3.4, { splashRadius: 1.1 }),
-        T(70, 42, 0.55, 3.5, { splashRadius: 1.2 }),
-        T(110, 70, 0.6, 3.6, { splashRadius: 1.35 }),
+      levels: [ // 2026-12-24 翻盘轮：迫击炮削溅射+涨价，治单塔最优解
+        T(100, 23, 0.5, 3.4, { splashRadius: 0.92 }),
+        T(70, 37, 0.55, 3.5, { splashRadius: 1.02 }),
+        T(110, 60, 0.6, 3.6, { splashRadius: 1.12 }),
       ],
-      specA: T(160, 32, 0.55, 3.6, { splashRadius: 1.8 }), // 集束弹 4×32
-      specB: T(160, 90, 0.5, 3.6, { splashRadius: 1.35 }), // 震荡弹：眩晕 0.8 秒
+      specA: T(160, 21, 0.55, 3.6, { splashRadius: 1.5 }), // 集束弹 4×21（打群覆盖）
+      specB: T(160, 82, 0.5, 3.6, { splashRadius: 1.12 }), // 震荡弹：眩晕 1.0 秒（控场保命）
     },
     cryo: {
       levels: [
-        T(60, 3, 1.5, 2.4, { slowPct: 0.35, slowSeconds: 1.5 }),
-        T(50, 5, 1.7, 2.5, { slowPct: 0.45, slowSeconds: 1.5 }),
-        T(80, 8, 2.0, 2.6, { slowPct: 0.55, slowSeconds: 2.0 }),
-      ],
-      specA: T(140, 10, 2.0, 2.6, { slowPct: 0.65, slowSeconds: 2.0 }), // 绝对零度：第 4 发冻结
-      specB: T(140, 8, 2.0, 2.6, { slowPct: 0.55, slowSeconds: 2.0 }), // 霜爆标记：易伤 +25%
+        T(60, 4, 1.5, 2.4, { slowPct: 0.35, slowSeconds: 1.5 }),
+        T(50, 6, 1.7, 2.5, { slowPct: 0.45, slowSeconds: 1.5 }),
+        T(80, 10, 2.0, 2.6, { slowPct: 0.55, slowSeconds: 2.0 }),
+      ], // 2026-12-24 翻盘轮：霜冻基础易伤+10%（sim 内），专精B 易伤+35%
+      specA: T(140, 12, 2.0, 2.6, { slowPct: 0.7, slowSeconds: 2.0 }), // 绝对零度：第 3 发冻结（保命控场）
+      specB: T(140, 10, 2.0, 2.6, { slowPct: 0.55, slowSeconds: 2.0 }), // 霜爆标记：易伤 +35%（放大全队）
     },
     tesla: {
       levels: [
-        T(100, 14, 0.9, 2.7, { chainCount: 3, chainDecay: 0.7 }),
-        T(80, 22, 1.0, 2.8, { chainCount: 4, chainDecay: 0.7 }),
-        T(130, 36, 1.1, 2.9, { chainCount: 5, chainDecay: 0.75 }),
-      ],
-      specA: T(180, 36, 1.1, 2.9, { chainCount: 9, chainDecay: 0.9 }), // 超导
-      specB: T(180, 30, 1.2, 2.9, { chainCount: 4, chainDecay: 0.75 }), // 静电爆裂
+        T(100, 17, 1.0, 2.7, { chainCount: 4, chainDecay: 0.72 }),
+        T(80, 23, 1.05, 2.8, { chainCount: 5, chainDecay: 0.7 }),
+        T(130, 34, 1.15, 2.9, { chainCount: 6, chainDecay: 0.72 }),
+      ], // 2026-12-24 翻盘轮：电弧前期伤害/连锁上调，首建电弧能活过第5波；后期衰减回收防一家独大
+      specA: T(180, 40, 1.15, 2.9, { chainCount: 8, chainDecay: 0.82 }), // 超导（打群/防空）
+      specB: T(180, 30, 1.2, 2.9, { chainCount: 5, chainDecay: 0.75 }), // 静电爆裂：5层引爆120（打堆叠/精英）
     },
     sniper: {
-      levels: [T(110, 70, 0.35, 4.6), T(90, 120, 0.38, 4.9), T(150, 210, 0.42, 5.2)],
-      specA: T(200, 210, 0.42, 5.2), // 穿透轨
-      specB: T(200, 210, 0.42, 5.2), // 处决
+      levels: [T(110, 75, 0.35, 4.6), T(90, 125, 0.38, 4.9), T(150, 220, 0.42, 5.2)], // 2026-12-24 翻盘轮：狙击每4发暴击×2.5（sim内）
+      specA: T(200, 220, 0.42, 5.2), // 穿透轨（打直线群）
+      specB: T(200, 220, 0.42, 5.2), // 处决：30%以下斩杀（打Boss/精英）
     },
     furnace: {
       levels: [
@@ -194,7 +194,7 @@ export const DEFAULT_BALANCE: BalanceTable = {
         T(110, 0, 0, 0, { payout: 38 }),
       ],
       specA: T(150, 0, 0, 0, { payout: 38 }), // 复利熔炉：利息 6%/上限 30
-      specB: T(150, 60, 0.7, 3.2, { splashRadius: 1.2 }), // 熔渣炮：停产转火力
+      specB: T(150, 75, 0.7, 3.2, { splashRadius: 1.2 }), // 熔渣炮：停产转火力（2026-12-24 加强）
     },
     beacon: {
       levels: [
@@ -236,21 +236,21 @@ export const DEFAULT_BALANCE: BalanceTable = {
     { interval: 0.7, groups: [{ kind: 'aegis', count: 5 }, { kind: 'runner', count: 14 }] },
     { interval: 0.4, groups: [{ kind: 'scrapper', count: 30 }, { kind: 'runner', count: 20 }] },
     { interval: 0.8, groups: [{ kind: 'bomber', count: 6 }, { kind: 'plated', count: 5 }, { kind: 'wasp', count: 6 }, { kind: 'splitter', count: 3 }] }, // 2026-12-24：16波峰值前摊到15波
-    { // 2026-12-24：16波削峰（去精英维修蛛、分裂-1、间隔放宽），压力摊到17–19
-      interval: 0.9,
+    { // 2026-12-24 翻盘轮：16波再削峰（去精英重甲、维修蛛-1），压力摊到17–19，治单波集中死亡
+      interval: 0.95,
       groups: [
-        { kind: 'splitter', count: 3 },
-        { kind: 'mender', count: 3 },
-        { kind: 'plated', count: 4, eliteCount: 1 },
+        { kind: 'splitter', count: 2 },
+        { kind: 'mender', count: 2 },
+        { kind: 'plated', count: 3 },
       ],
     },
-    { interval: 0.55, groups: [{ kind: 'summoner', count: 4, eliteCount: 2 }, { kind: 'scrapper', count: 30 }, { kind: 'wasp', count: 14 }] },
-    { interval: 0.45, groups: [{ kind: 'aegis', count: 12, eliteCount: 3 }, { kind: 'bomber', count: 13 }, { kind: 'runner', count: 24 }] },
+    { interval: 0.55, groups: [{ kind: 'summoner', count: 4, eliteCount: 2 }, { kind: 'scrapper', count: 34 }, { kind: 'wasp', count: 16 }] },
+    { interval: 0.45, groups: [{ kind: 'aegis', count: 13, eliteCount: 3 }, { kind: 'bomber', count: 15 }, { kind: 'runner', count: 26 }] },
     {
       interval: 0.5,
       groups: [
         { kind: 'summoner', count: 4, eliteCount: 1 }, { kind: 'wasp', count: 12 },
-        { kind: 'runner', count: 20 }, { kind: 'plated', count: 5 },
+        { kind: 'runner', count: 21 }, { kind: 'plated', count: 5 },
       ],
     },
     { interval: 0.9, groups: [{ kind: 'rustKing', count: 1 }] }, // 阶段召唤由 Boss 本体产生
@@ -263,6 +263,17 @@ export function overchargeCost(stacks: number): number {
   return Math.round(55 * Math.pow(1.55, stacks));
 }
 
+/** 全塔过载（2026-12-24 翻盘轮，金币 sink 显性化）：HUD 常驻按钮一键购买，
+ * 每层全塔伤害/熔炉产出 +15%，造价 100×1.55^层，无上限。 */
+export const GLOBAL_OVERCHARGE_DMG_PER_STACK = 0.15;
+export function globalOverchargeCost(stacks: number): number {
+  return Math.round(100 * Math.pow(1.55, stacks));
+}
+
+/** 工坊共鸣（2026-12-24 翻盘轮）：第一座专精完成时全塔 +50% 伤害 15 秒（战斗计时）。 */
+export const RESONANCE_DAMAGE_MULT = 1.5;
+export const RESONANCE_SECONDS = 15;
+
 /** 防空专精（2026-12-24）：电弧塔/铆钉枪对飞行单位伤害倍率，首局即有防空手段。 */
 export const ANTI_AIR_MULT: Partial<Record<TowerKind, number>> = { tesla: 1.6, rivet: 1.4 };
 
@@ -274,7 +285,7 @@ export function isHeatCell(col: number, row: number): boolean {
 
 /** 前期压迫曲线（2026-12-24 好玩轮）：1–9 波 HP 额外倍率，认真构筑前期也要漏几只、
  * 核心掉到 15 上下，第 10 波翻盘才有反差；10 波起回落到 1，翻盘点成型。下标=波次-1。 */
-export const EARLY_PRESSURE = [1, 1.25, 1.5, 1.8, 2.0, 2.3, 2.1, 1.4, 2.0];
+export const EARLY_PRESSURE = [1, 1.2, 1.42, 1.62, 1.78, 2.05, 1.95, 1.35, 1.85]; // 2026-12-24 翻盘轮：4-6波略降，电弧/铆钉首建不暴毙
 
 export const ALL_TOWERS: TowerKind[] = ['rivet', 'mortar', 'cryo', 'tesla', 'sniper', 'furnace', 'beacon'];
 export const STARTER_TOWERS: TowerKind[] = ['rivet', 'mortar', 'cryo', 'tesla']; // 2026-12-24：电弧塔首局解锁，防空不锁

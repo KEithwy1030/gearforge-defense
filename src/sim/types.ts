@@ -45,8 +45,12 @@ export interface SimState {
   /** 被事件「捷径塌方」永久关闭的门（本局）。 */
   gatesDisabled: { A: boolean; B: boolean };
   skillCooldowns: { overload: number; arcStrike: number };
-  /** 蒸汽过载剩余秒数（>0 时全场射速 ×2）。 */
+  /** 蒸汽过载剩余秒数（>0 时全场射速 ×2.5，2026-12-24 翻盘轮）。 */
   overloadLeft: number;
+  /** 工坊共鸣剩余秒数（第一座专精触发，>0 时全塔伤害 ×1.5，战斗计时）。 */
+  resonanceLeft: number;
+  /** 全塔过载层数（HUD 一键金币 sink，每层全塔 +15%）。 */
+  globalOvercharge: number;
   towers: TowerState[];
   enemies: EnemyState[];
   projectiles: ProjectileState[];
@@ -137,6 +141,10 @@ export interface RunStats {
   bossPhaseReached: number;
   revived: boolean;
   damageDealt: number;
+  /** 按塔种归因的伤害（构筑多样性验证：胜局单塔种输出占比中位）。 */
+  damageByKind: Partial<Record<TowerKind | 'skill', number>>;
+  /** 专精选择分布（每塔种 A/B 次数，专精取舍验证）。 */
+  specPicks: Partial<Record<TowerKind, { A: number; B: number }>>;
   /** 每波造成的总伤害 / 战斗秒数（翻盘倍率验证与结算用）。 */
   damageByWave: Record<number, number>;
   combatSecondsByWave: Record<number, number>;
@@ -170,8 +178,10 @@ export type PlayerAction =
   | { type: 'declineRevive' }
   /** 补给空投发奖（DESIGN 10.2：每局 1 次 +150 金币，广告/分享成功后场景层派发）。 */
   | { type: 'grantAirdrop' }
-  /** 塔过载：可重复购买的金币出口，每层 +15% 伤害/产出/光环。 */
-  | { type: 'overcharge'; towerId: number };
+  /** 塔过载：可重复购买的金币出口，每层 +20% 伤害/产出/光环。 */
+  | { type: 'overcharge'; towerId: number }
+  /** 全塔过载：HUD 常驻一键 sink，每层全塔 +15%，造价递增无上限。 */
+  | { type: 'overchargeAll' };
 
 // ---------- 事件（sim -> 场景层，表现与埋点共用一份） ----------
 export type SimEvent =
@@ -199,6 +209,8 @@ export type SimEvent =
   | { type: 'splash'; x: number; y: number; radius: number; kind: TowerKind }
   | { type: 'airdropGranted'; gold: number }
   | { type: 'towerOvercharged'; towerId: number; stacks: number }
+  | { type: 'globalOvercharged'; stacks: number }
+  | { type: 'resonance'; towerId: number; kind: TowerKind }
   | { type: 'enemyStunned'; enemyId: number; seconds: number }
   | { type: 'towerDisabled'; towerId: number; seconds: number };
 

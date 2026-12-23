@@ -188,6 +188,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     overloadLeft: 0,
     resonanceLeft: 0,
     globalOvercharge: 0,
+    airdropsLeft: 2,
     towers: [],
     enemies: [],
     projectiles: [],
@@ -208,7 +209,8 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
   let spawnTimer = 0;
   let spawnInterval = 0.9;
   let reviveUsed = false;
-  let airdropUsed = false;
+  let airdropsUsed = 0;
+  const gatePaid = { A: false, B: false }; // 首次开门费已付
   let waveRestart = false; // 复活后重开同一波：不重复发利息/提前奖/事件
   const offeredEventWaves = new Set<number>();
   const usedEventCards = new Set<string>();
@@ -254,7 +256,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
   function specCost(t: ITower, spec: SpecId): number {
     const base = spec === 'A' ? balance.towers[t.kind].specA.cost : balance.towers[t.kind].specB.cost;
     if (mods.nextSpecFree) return 0;
-    if (relic === 'relicSpec' && !mods.firstSpecUsed) return Math.ceil(base / 2);
+    if (!mods.firstSpecUsed) return relic === 'relicSpec' ? 0 : Math.ceil(base / 2); // 第四轮：第一座专精半价必触发共鸣（遗物⑦改免费）
     return base;
   }
 
@@ -315,8 +317,10 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     const affix: Affix | null = elite ? rng.pick(['swift', 'regen', 'armored'] as const) : null;
     const flying = !!eb.flying;
     const openGates = (state.gates.A ? 1 : 0) + (state.gates.B ? 1 : 0);
-    const gateBonusRate = openGates
-      * (balance.gateBountyBonusPerGate + (relic === 'relicGate' ? 0.15 : 0));
+    // 赏金递减（第四轮）：第一扇 +30%，第二扇追加 +15%，双开合计 +45%
+    const gateBonusRate = (openGates >= 1 ? balance.gateBountyBonusPerGate : 0)
+      + (openGates >= 2 ? balance.gateBountyBonusSecondGate : 0)
+      + openGates * (relic === 'relicGate' ? 0.075 : 0);
 
     const hpScale = (opts.hpScale ?? 1) * (elite ? balance.eliteHpMult : 1);
     const hpMax = eb.hp * hpMult(wave) * hpScale * (opts.at ? 1 : mods.curWaveHpMult);
@@ -420,6 +424,12 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     state.stats.damageByWave[w] = (state.stats.damageByWave[w] ?? 0) + dealt;
     if (e.hp <= 0 && !e.dead) e.dead = true;
     if (e.kind === 'rustKing' && !e.dead) checkBossPhase(e);
+    if (e.kind === 'juggernaut' && !e.dead && e.bossPhase === 0 && e.hp <= e.hpMax * 0.5) {
+      e.bossPhase = 2; // 半血护盾阶段（第四轮 Boss 加强）
+      e.shieldMax = e.hpMax * 0.12;
+      e.shield = e.shieldMax;
+      pendingEvents.push({ type: 'bossPhase', phase: 2 });
+    }
     return dealt;
   }
 
@@ -815,6 +825,12 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         if (state.gatesDisabled[action.gate]) return reject(action, 'gate permanently closed');
         if (state.gates.cooldownLeft > 0) return reject(action, 'gate cooldown');
         const opening = !state.gates[action.gate];
+        if (opening && !gatePaid[action.gate]) {
+          const fee = balance.gateOpenCost[action.gate];
+          if (state.gold < fee) return reject(action, 'not enough gold to open gate');
+          state.gold = round2(state.gold - fee);
+          gatePaid[action.gate] = true;
+        }
         if (!opening) {
           if (state.gold < balance.gateCloseCost) return reject(action, 'not enough gold to close');
           state.gold = round2(state.gold - balance.gateCloseCost);
@@ -908,8 +924,9 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         return events;
       }
       case 'grantAirdrop': {
-        if (airdropUsed) return reject(action, 'airdrop already used');
-        airdropUsed = true;
+        if (airdropsUsed >= 2) return reject(action, 'airdrop already used');
+        airdropsUsed++;
+        state.airdropsLeft = 2 - airdropsUsed;
         state.gold = round2(state.gold + 150);
         state.stats.goldFromEvents += 150;
         events.push({ type: 'airdropGranted', gold: 150 });
@@ -1239,6 +1256,25 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
             spawnEnemy('scrapper', {
               at: { x: e.x, y: e.y }, routeFrom: e, hpScale: 0.6, bountyScale: 0,
             }, events);
+          }
+        }
+      }
+      if (e.kind === 'juggernaut') {
+        e.bossDisableTimer -= DT; // 攻城炮：每 12 秒轰核心 -1（第四轮，Boss 必掉血威胁）
+        if (e.bossDisableTimer <= 0) {
+          e.bossDisableTimer += 12;
+          events.push({
+            type: 'enemyLeaked', enemyId: e.id, kind: e.kind,
+            coreDamage: 1, coreHpLeft: Math.max(0, state.coreHp - 1),
+          });
+          coreHit(1, events);
+          if (state.phase !== 'combat') return events;
+        }
+        e.bossSummonTimer -= DT;
+        if (e.bossSummonTimer <= 0) {
+          e.bossSummonTimer += 8;
+          for (let i = 0; i < 2; i++) {
+            spawnEnemy('runner', { at: { x: e.x, y: e.y }, routeFrom: e, bountyScale: 0 }, events);
           }
         }
       }

@@ -41,7 +41,8 @@ export class Hud {
   private selectedCell: [number, number] | null = null;
   private selectedTowerId: number | null = null;
   private aimArmed = false;
-  private airdropUsed = false;
+  private airdropsLeft = 2;
+  private secondTowerHintShown = false;
   private storyShownFor = new Set<number>();
   private storyTimer = 0;
   private bannerTimer = 0;
@@ -49,6 +50,7 @@ export class Hud {
   private codexTab = 'towers';
   private lastGold = -1;
   private overflowHintWave = -1;
+  private sheetKey = ''; // 防金币变化时面板重建吞点击（第四轮）
 
   constructor(private deps: HudDeps) {
     $('build-close').addEventListener('click', () => this.closeSheets());
@@ -81,7 +83,7 @@ export class Hud {
       if (this.aimArmed) this.deps.toast(v('arcStrikeAim'));
     });
     $('airdrop-btn').addEventListener('click', () => {
-      if (this.airdropUsed) { this.deps.toast(v('airdropUsed')); return; }
+      if (this.airdropsLeft <= 0) { this.deps.toast(v('airdropUsed')); return; }
       this.deps.onAirdrop();
     });
     $('pause-btn').addEventListener('click', () => this.deps.onPause());
@@ -100,7 +102,8 @@ export class Hud {
   }
 
   resetRun(): void {
-    this.airdropUsed = false;
+    this.airdropsLeft = 2;
+    this.secondTowerHintShown = false;
     this.storyShownFor.clear();
     this.hintStage = 0;
     this.aimArmed = false;
@@ -111,8 +114,9 @@ export class Hud {
   }
 
   markAirdropUsed(): void {
-    this.airdropUsed = true;
-    $('airdrop-btn').style.opacity = '0.4';
+    this.airdropsLeft = Math.max(0, this.airdropsLeft - 1);
+    $('airdrop-btn').style.opacity = this.airdropsLeft > 0 ? '1' : '0.4';
+    ($('airdrop-btn') as HTMLButtonElement).disabled = this.airdropsLeft <= 0;
   }
 
   goldScreenPos(): { x: number; y: number } {
@@ -181,6 +185,7 @@ export class Hud {
   }
 
   closeSheets(): void {
+    this.sheetKey = '';
     $('build-sheet').classList.remove('on');
     $('tower-sheet').classList.remove('on');
     this.deps.onSheetChange(false);
@@ -194,6 +199,9 @@ export class Hud {
   private renderBuildSheet(): void {
     const s = this.deps.getState();
     if (!s || !this.selectedCell) return;
+    const key = `b${this.selectedCell[0]},${this.selectedCell[1]}|${s.towers.length}|${TOWERS.map((t) => (s.gold >= t.costs[0] ? 1 : 0)).join('')}`;
+    if (key === this.sheetKey && $('build-sheet').classList.contains('on')) return;
+    this.sheetKey = key;
     const [col, row] = this.selectedCell;
     $('build-title').textContent = v('buildHere') + (isHeatCell(col, row) ? ` · 🔥 ${v('heatZone')}` : '');
     const unlocked = this.deps.unlockedTowers();
@@ -210,6 +218,7 @@ export class Hud {
       const card = document.createElement('button');
       card.className = `build-card${cant ? ' cant' : ''}${isUnlocked ? '' : ' locked-card'}${td.kind === recommended ? ' recommended' : ''}`;
       card.dataset.kind = td.kind;
+      if (!isUnlocked) card.disabled = true; // 锁定态不可点
       card.innerHTML = `
         <img src="assets/${td.asset}.png" alt="" style="object-position:left;object-fit:none;width:52px;height:52px" />
         ${td.kind === recommended ? `<div class="rec-tag">${esc(v('recommendedTag'))}</div>` : ''}
@@ -244,13 +253,19 @@ export class Hud {
     if (!s || this.selectedTowerId === null) return;
     const tower = s.towers.find((tw) => tw.id === this.selectedTowerId);
     if (!tower) { this.closeSheets(); return; }
+    const td0 = towerDisplay(tower.kind);
+    const afford = td0.costs.map((c) => (s.gold >= c ? 1 : 0)).join('');
+    const key = `t${tower.id}|${tower.level}|${tower.spec}|${tower.targetMode}|${tower.overcharge ?? 0}|${afford}|${s.stats.specsChosen ?? 0}`;
+    if (key === this.sheetKey && $('tower-sheet').classList.contains('on')) return;
+    this.sheetKey = key;
     const td = towerDisplay(tower.kind);
     const specName = tower.level === 4 ? ` · ${L(tower.spec === 'A' ? td.specA : td.specB)}` : '';
     $('tower-title').textContent = `${L(td.name)} ${v('level', { n: tower.level })}${specName}`;
     const range = td.range[Math.min(3, tower.level - 1)];
     $('tower-info').textContent =
       `${L(td.desc)}${range > 0 ? ` ${v('range', { n: range })}` : ''}` +
-      (tower.level === 3 ? ` ${v('specLockedNote')}` : '');
+      (tower.level === 3 ? ` ${v('specLockedNote')}` : '') +
+      (tower.level === 3 && (s.stats.specsChosen ?? 0) === 0 ? ` ⚡ ${v('specResonanceNote')}` : '');
     const wrap = $('tower-actions');
     wrap.innerHTML = '';
     const mkBtn = (html: string, cls: string, fn: () => void, disabled = false) => {
@@ -271,7 +286,8 @@ export class Hud {
         }, s.gold < cost);
     } else if (tower.level === 3) {
       for (const spec of ['A', 'B'] as const) {
-        const cost = td.costs[spec === 'A' ? 3 : 4];
+        const full = td.costs[spec === 'A' ? 3 : 4];
+        const cost = (s.stats.specsChosen ?? 0) === 0 ? Math.ceil(full / 2) : full;
         mkBtn(`${esc(L(spec === 'A' ? td.specA : td.specB))} · ${cost}g<small>${esc(L(spec === 'A' ? td.specADesc : td.specBDesc))}</small>`, '',
           () => {
             const ev = this.deps.dispatch({ type: 'chooseSpec', towerId: tower.id, spec });
@@ -342,27 +358,43 @@ export class Hud {
       const open = s.gates[g];
       el.classList.toggle('open', open);
       const cd = s.gates.cooldownLeft > 0 ? ` ${Math.ceil(s.gates.cooldownLeft)}s` : '';
-      el.innerHTML = `${g} ${open ? '🟢' : '🔒'}${cd}<small>${open ? v('gateOpen') : v('gateClosed')} · +40%</small>`;
+      el.innerHTML = `${g} ${open ? '🟢' : '🔒'}${cd}<small>${open ? v('gateOpen') : `${g === 'A' ? 100 : 160}g`} · +${g === 'A' ? 30 : 15}%</small>`;
       el.classList.toggle('urge', !open && s.wave >= 3 && s.towers.length >= 2
         && !(s.gatesDisabled?.[g]));
     }
     // 技能
     this.renderSkill('skill-overload-btn', s.skillCooldowns.overload, (s.overloadLeft ?? 0) > 0);
-    const arcBtn = $('skill-arc-btn');
+    const arcBtn = $('skill-arc-btn') as HTMLButtonElement;
     arcBtn.classList.toggle('locked', !this.deps.arcUnlocked());
+    arcBtn.disabled = !this.deps.arcUnlocked(); // 锁定态不可点
     this.renderSkill('skill-arc-btn', s.skillCooldowns.arcStrike, false);
-    $('airdrop-btn').textContent = v('airdropBtn');
+    this.airdropsLeft = s.airdropsLeft ?? this.airdropsLeft;
+    $('airdrop-btn').textContent = v('airdropBtn', { n: this.airdropsLeft });
+    ($('airdrop-btn') as HTMLButtonElement).disabled = this.airdropsLeft <= 0;
     $('airdrop-btn').title = v('airdropTitle');
     $('skill-overload-name').textContent = v('overload');
     $('skill-arc-name').textContent = v('arcShort');
     const ocStacks = s.globalOvercharge ?? 0;
     const ocCost = globalOverchargeCost(ocStacks);
     $('global-oc-name').textContent = v('globalOcName');
-    $('global-oc-cost').textContent = v('globalOcCost', { n: ocCost, n2: ocStacks });
+    $('global-oc-cost').textContent = `${ocCost}g`;
+    $('global-oc-stacks').textContent = `Lv${ocStacks}`;
     const ocBtn = $('global-oc-btn');
     ocBtn.classList.toggle('cant', s.gold < ocCost);
     ocBtn.classList.toggle('urge', s.gold >= 500 && s.gold >= ocCost
       && (s.phase === 'prep' || s.phase === 'combat'));
+    // 共鸣持续指示（布防期选专精也不错过）
+    const chip = $('resonance-chip');
+    if ((s.resonanceLeft ?? 0) > 0) {
+      chip.classList.add('on');
+      chip.textContent = v('resonanceChip', { n: Math.ceil(s.resonanceLeft ?? 0) });
+    } else chip.classList.remove('on');
+    // 新人引导：1 座塔且金币够建第二座时提示位置
+    if (!this.secondTowerHintShown && s.towers.length === 1 && s.gold >= 50
+      && (s.phase === 'prep' || s.phase === 'combat')) {
+      this.secondTowerHintShown = true;
+      this.showHint(v('secondTowerHint'), 6000);
+    }
     // Boss 血条
     const boss = s.enemies.find((e) => e.kind === 'juggernaut' || e.kind === 'rustKing');
     const bar = $('boss-bar');
@@ -421,7 +453,7 @@ export class Hud {
         case 'enemyLeaked': {
           const vig = $('leak-vignette');
           vig.classList.add('on');
-          window.setTimeout(() => vig.classList.remove('on'), 420);
+          window.setTimeout(() => vig.classList.remove('on'), 300);
           this.deps.toast(v('leakMsg', { n: ev.coreDamage }));
           break;
         }

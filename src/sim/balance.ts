@@ -123,12 +123,14 @@ export const DEFAULT_BALANCE: BalanceTable = {
   interestCap: 10,
   gateCloseCost: 0, // 关门免费，鼓励试开捷径
   gateCooldownSeconds: 5,
-  gateBountyBonusPerGate: 0.4, // 2026-12-24 好玩轮：55% 经济雪崩（捷径赏金中位4000+），回调40%仍有开门动力
+  gateBountyBonusPerGate: 0.3, // 2026-12-24 第四轮：双门+80%雪崩（赏金中位3025），改递减 第一扇+30%
+  gateBountyBonusSecondGate: 0.15, // 第二扇追加+15%（双开合计+45%）
+  gateOpenCost: { A: 100, B: 160 }, // 首次开门费，治第1波双开白嫖；关门/重开免费
   sellRate: 0.7,
   furnaceSellRate: 0.5,
   furnaceCap: 3,
   obstacleCount: 10,
-  hpBase: 1.252, // 2026-12-24 翻盘轮上调（爆发加强后回收胜率） // 调参旋钮①：2026-12-24 好玩轮（过载加强+防空+热区）后上调，机器人复验见 DESIGN 修复轮记录
+  hpBase: 1.244, // 第四轮：捷径赏金递减+开门费后回收难度 // 2026-12-24 翻盘轮上调（爆发加强后回收胜率） // 调参旋钮①：2026-12-24 好玩轮（过载加强+防空+热区）后上调，机器人复验见 DESIGN 修复轮记录
   bountyRatePerWave: 0.02, // 2026-12-24 好玩轮：赏金涨幅再收紧，前期更紧、后期少溢出
   speedRatePerWave: 0.008,
   speedCap: 0.15,
@@ -151,24 +153,24 @@ export const DEFAULT_BALANCE: BalanceTable = {
   },
   towers: {
     rivet: {
-      levels: [T(50, 7, 2.0, 2.6), T(40, 10, 2.2, 2.7), T(70, 15, 2.4, 2.8)], // 2026-12-24 翻盘轮：铆钉伤害上调
-      specA: T(120, 13, 4.8, 2.8), // 双管：分打两个目标（打群）
-      specB: T(120, 30, 2.0, 2.8), // 穿甲弹：无视护甲，20% 暴击×3（打甲/Boss）
+      levels: [T(50, 8, 2.0, 2.6), T(40, 12, 2.2, 2.7), T(70, 17, 2.4, 2.8)], // 2026-12-24 翻盘轮：铆钉伤害上调
+      specA: T(120, 15, 4.8, 2.8), // 双管：分打两个目标（打群）
+      specB: T(120, 34, 2.0, 2.8), // 穿甲弹：无视护甲，20% 暴击×3（打甲/Boss）
     },
     mortar: {
       levels: [ // 2026-12-24 翻盘轮：迫击炮削溅射+涨价，治单塔最优解
-        T(100, 23, 0.5, 3.4, { splashRadius: 0.92 }),
-        T(70, 37, 0.55, 3.5, { splashRadius: 1.02 }),
-        T(110, 60, 0.6, 3.6, { splashRadius: 1.12 }),
+        T(100, 20, 0.5, 3.4, { splashRadius: 0.88 }),
+        T(70, 33, 0.55, 3.5, { splashRadius: 0.98 }),
+        T(110, 54, 0.6, 3.6, { splashRadius: 1.08 }),
       ],
-      specA: T(160, 21, 0.55, 3.6, { splashRadius: 1.5 }), // 集束弹 4×21（打群覆盖）
-      specB: T(160, 82, 0.5, 3.6, { splashRadius: 1.12 }), // 震荡弹：眩晕 1.0 秒（控场保命）
+      specA: T(160, 19, 0.55, 3.6, { splashRadius: 1.42 }), // 集束弹 4×21（打群覆盖）
+      specB: T(160, 76, 0.5, 3.6, { splashRadius: 1.08 }), // 震荡弹：眩晕 1.0 秒（控场保命）
     },
     cryo: {
       levels: [
-        T(60, 4, 1.5, 2.4, { slowPct: 0.35, slowSeconds: 1.5 }),
-        T(50, 6, 1.7, 2.5, { slowPct: 0.45, slowSeconds: 1.5 }),
-        T(80, 10, 2.0, 2.6, { slowPct: 0.55, slowSeconds: 2.0 }),
+        T(60, 6, 1.5, 2.4, { slowPct: 0.35, slowSeconds: 1.5 }),
+        T(50, 9, 1.7, 2.5, { slowPct: 0.45, slowSeconds: 1.5 }),
+        T(80, 14, 2.0, 2.6, { slowPct: 0.55, slowSeconds: 2.0 }),
       ], // 2026-12-24 翻盘轮：霜冻基础易伤+10%（sim 内），专精B 易伤+35%
       specA: T(140, 12, 2.0, 2.6, { slowPct: 0.7, slowSeconds: 2.0 }), // 绝对零度：第 3 发冻结（保命控场）
       specB: T(140, 10, 2.0, 2.6, { slowPct: 0.55, slowSeconds: 2.0 }), // 霜爆标记：易伤 +35%（放大全队）
@@ -216,7 +218,7 @@ export const DEFAULT_BALANCE: BalanceTable = {
     aegis: { hp: 80, speed: 0.8, bounty: 14, leakDamage: 2, shield: 60 },
     bomber: { hp: 55, speed: 1.15, bounty: 10, leakDamage: 3 },
     summoner: { hp: 220, speed: 0.55, bounty: 25, leakDamage: 3 },
-    juggernaut: { hp: 800, speed: 0.5, bounty: 120, leakDamage: 5 },
+    juggernaut: { hp: 860, speed: 0.55, bounty: 150, leakDamage: 5 },
     rustKing: { hp: 550, speed: 0.45, bounty: 400, leakDamage: 10 }, // 2026-12-24 降血摊死波
   },
   // 20 波写死（DESIGN 4.3）。组内顺序即生成顺序。
@@ -226,14 +228,14 @@ export const DEFAULT_BALANCE: BalanceTable = {
     { interval: 0.8, groups: [{ kind: 'scrapper', count: 10 }, { kind: 'runner', count: 9 }] }, // 2026-12-24 前期加压
     { interval: 0.65, groups: [{ kind: 'scrapper', count: 16 }, { kind: 'runner', count: 14 }] },
     { interval: 0.85, groups: [{ kind: 'plated', count: 3 }, { kind: 'scrapper', count: 16 }] },
-    { interval: 0.4, groups: [{ kind: 'runner', count: 30 }, { kind: 'scrapper', count: 6 }] },
+    { interval: 0.42, groups: [{ kind: 'runner', count: 24 }, { kind: 'scrapper', count: 6 }] },
     { interval: 0.8, groups: [{ kind: 'wasp', count: 8 }, { kind: 'scrapper', count: 10 }] },
     { interval: 0.6, groups: [{ kind: 'plated', count: 5 }, { kind: 'runner', count: 16 }, { kind: 'wasp', count: 6 }] },
     { interval: 0.75, groups: [{ kind: 'splitter', count: 7 }, { kind: 'scrapper', count: 22 }] },
-    { interval: 1.2, groups: [{ kind: 'juggernaut', count: 1 }, { kind: 'scrapper', count: 10 }] },
-    { interval: 0.45, groups: [{ kind: 'mender', count: 4 }, { kind: 'scrapper', count: 34 }, { kind: 'runner', count: 16 }] },
-    { interval: 0.75, groups: [{ kind: 'plated', count: 4 }, { kind: 'wasp', count: 8 }, { kind: 'splitter', count: 4 }] },
-    { interval: 0.7, groups: [{ kind: 'aegis', count: 5 }, { kind: 'runner', count: 14 }] },
+    { interval: 0.95, groups: [{ kind: 'juggernaut', count: 1 }, { kind: 'runner', count: 6 }, { kind: 'scrapper', count: 10 }] },
+    { interval: 0.5, groups: [{ kind: 'mender', count: 3 }, { kind: 'plated', count: 3 }, { kind: 'scrapper', count: 20 }, { kind: 'runner', count: 12 }] },
+    { interval: 0.72, groups: [{ kind: 'plated', count: 5 }, { kind: 'wasp', count: 9 }, { kind: 'splitter', count: 5 }] },
+    { interval: 0.68, groups: [{ kind: 'aegis', count: 6 }, { kind: 'runner', count: 16 }] },
     { interval: 0.4, groups: [{ kind: 'scrapper', count: 30 }, { kind: 'runner', count: 20 }] },
     { interval: 0.8, groups: [{ kind: 'bomber', count: 6 }, { kind: 'plated', count: 5 }, { kind: 'wasp', count: 6 }, { kind: 'splitter', count: 3 }] }, // 2026-12-24：16波峰值前摊到15波
     { // 2026-12-24 翻盘轮：16波再削峰（去精英重甲、维修蛛-1），压力摊到17–19，治单波集中死亡
@@ -244,8 +246,8 @@ export const DEFAULT_BALANCE: BalanceTable = {
         { kind: 'plated', count: 3 },
       ],
     },
-    { interval: 0.55, groups: [{ kind: 'summoner', count: 4, eliteCount: 2 }, { kind: 'scrapper', count: 34 }, { kind: 'wasp', count: 16 }] },
-    { interval: 0.45, groups: [{ kind: 'aegis', count: 13, eliteCount: 3 }, { kind: 'bomber', count: 15 }, { kind: 'runner', count: 26 }] },
+    { interval: 0.55, groups: [{ kind: 'summoner', count: 4, eliteCount: 2 }, { kind: 'scrapper', count: 24 }, { kind: 'wasp', count: 12 }] },
+    { interval: 0.45, groups: [{ kind: 'aegis', count: 14, eliteCount: 3 }, { kind: 'bomber', count: 15 }, { kind: 'runner', count: 30 }] },
     {
       interval: 0.5,
       groups: [
@@ -285,7 +287,7 @@ export function isHeatCell(col: number, row: number): boolean {
 
 /** 前期压迫曲线（2026-12-24 好玩轮）：1–9 波 HP 额外倍率，认真构筑前期也要漏几只、
  * 核心掉到 15 上下，第 10 波翻盘才有反差；10 波起回落到 1，翻盘点成型。下标=波次-1。 */
-export const EARLY_PRESSURE = [1, 1.2, 1.42, 1.62, 1.78, 2.05, 1.95, 1.35, 1.85]; // 2026-12-24 翻盘轮：4-6波略降，电弧/铆钉首建不暴毙
+export const EARLY_PRESSURE = [1, 1.08, 1.22, 1.38, 1.52, 1.66, 1.78, 1.35, 1.85]; // 2026-12-24 翻盘轮：4-6波略降，电弧/铆钉首建不暴毙
 
 export const ALL_TOWERS: TowerKind[] = ['rivet', 'mortar', 'cryo', 'tesla', 'sniper', 'furnace', 'beacon'];
 export const STARTER_TOWERS: TowerKind[] = ['rivet', 'mortar', 'cryo', 'tesla']; // 2026-12-24：电弧塔首局解锁，防空不锁

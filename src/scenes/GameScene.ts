@@ -712,7 +712,7 @@ export class GameScene extends Phaser.Scene {
         case 'enemyLeaked': {
           this.audio.playSfx('leak');
           this.cameras.main.shake(220, 0.005);
-          this.cameras.main.flash(180, 255, 60, 40, false);
+          // 漏怪只边缘红晕（HUD vignette），不整屏红幕遮挡
           if (this.coreSprite) {
             this.tweens.add({ targets: this.coreSprite, x: this.coreSprite.x + 6, duration: 45, yoyo: true, repeat: 5 });
           }

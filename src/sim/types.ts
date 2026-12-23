@@ -51,6 +51,8 @@ export interface SimState {
   resonanceLeft: number;
   /** 全塔过载层数（HUD 一键金币 sink，每层全塔 +15%）。 */
   globalOvercharge: number;
+  /** 补给空投剩余次数（每局 2 次，广告/分享完成才发）。 */
+  airdropsLeft: number;
   towers: TowerState[];
   enemies: EnemyState[];
   projectiles: ProjectileState[];
@@ -276,7 +278,9 @@ export interface BalanceTable {
   interestCap: number;
   gateCloseCost: number;
   gateCooldownSeconds: number;
-  gateBountyBonusPerGate: number; // 0.55
+  gateBountyBonusPerGate: number; // 第一扇门赏金加成（第二扇递减，见 balance）
+  gateBountyBonusSecondGate: number; // 第二扇门追加加成（递减）
+  gateOpenCost: { A: number; B: number }; // 每扇门首次开门费（关门/重开免费）
   sellRate: number;
   furnaceSellRate: number;
   furnaceCap: number;

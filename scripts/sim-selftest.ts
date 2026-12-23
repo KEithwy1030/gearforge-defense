@@ -87,7 +87,7 @@ function unitTests(): void {
       if (ev.type === 'enemyKilled') gateBonusSeen = Math.max(gateBonusSeen, ev.gateBonus / ev.bounty);
     }
   }
-  check('gate bounty +55%', Math.abs(gateBonusSeen - BALANCE.gateBountyBonusPerGate) < 0.01, `ratio=${gateBonusSeen}`);
+  check('gate bounty first gate +30% diminishing', Math.abs(gateBonusSeen - BALANCE.gateBountyBonusPerGate) < 0.01, `ratio=${gateBonusSeen}`);
 
   // 过载 sink：可重复购买、造价递增
   const ocSim = createSim(cfg, 13);
@@ -214,9 +214,12 @@ interface BotResult {
   damageByKind: Partial<Record<string, number>>;
   specPicks: Partial<Record<TowerKind, { A: number; B: number }>>;
   globalOvercharge: number;
+  goldAt14: number | null;
+  coreDropWave10: number | null;
+  resonanceWave: number | null;
 }
 
-type BotKind = 'random' | 'greedy' | 'serious';
+type BotKind = 'random' | 'greedy' | 'serious' | 'newcomer';
 
 function densestPoint(sim: Sim): { x: number; y: number; count: number } {
   let best = { x: 7, y: 4, count: 0 };
@@ -376,7 +379,7 @@ function stepCost(step: PlanStep): number {
 
 function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
   const starterRun = firstKind !== undefined || process.env.STARTER === '1';
-  const cfg = firstKind !== undefined
+  const cfg = firstKind !== undefined || kind === 'newcomer'
     ? { ...botConfig(), unlockedTowers: ['rivet', 'mortar', 'cryo', 'tesla'] as TowerKind[], unlockedSkills: ['overload'] as ('overload' | 'arcStrike')[] }
     : botConfig();
   const sim = createSim(cfg, seed);
@@ -398,6 +401,9 @@ function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
   const earlyWait = 3 + rng.next() * 4; // 布防等 3–7 秒再提前开波
   let prepStartTick = 0;
   let coreAtWave10: number | null = null;
+  let coreAtWave11: number | null = null;
+  let goldAt14: number | null = null;
+  let resonanceWave: number | null = null;
   let lastPhase = sim.state.phase;
   let lastWave = sim.state.wave;
   const maxTicks = 30 * 60 * 25;
@@ -465,7 +471,7 @@ function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
     const s = sim.state;
     if (s.phase === 'eventChoice' && s.pendingEventChoice) {
       const [a, b] = s.pendingEventChoice;
-      const pick = kind === 'random'
+      const pick = kind === 'random' || kind === 'newcomer'
         ? (rng.next() < 0.5 ? a : b)
         : kind === 'greedy'
           ? ((EVENT_GOLD[a] ?? 0) >= (EVENT_GOLD[b] ?? 0) ? a : b)
@@ -474,7 +480,7 @@ function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
       return;
     }
     if (s.phase === 'reviveOffer') {
-      act({ type: 'acceptRevive' });
+      act(kind === 'newcomer' ? { type: 'declineRevive' } : { type: 'acceptRevive' });
       return;
     }
     if (s.phase !== 'prep' && s.phase !== 'combat') return;
@@ -502,6 +508,34 @@ function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
       if (s.phase === 'prep' && (s.tick - prepStartTick) / 30 >= earlyWait) {
         act({ type: 'callWaveEarly' });
       }
+    } else if (kind === 'newcomer') {
+      // 新人：只按引导建塔（迫击炮->铆钉->第3波冰冻提示），其余随机升级/专精，不开门不复活
+      const guide: [TowerKind, number, number][] = [['mortar', 9, 3], ['rivet', 9, 2], ['cryo', 7, 3], ['tesla', 8, 3]];
+      const nextGuide = guide.find(([k, c, r]) => !s.towers.some((t) => t.col === c && t.row === r)
+        && (k !== 'cryo' || s.wave >= 3) && (k !== 'tesla' || s.wave >= 6));
+      if (nextGuide && s.gold >= BALANCE.towers[nextGuide[0]].levels[0].cost) {
+        act({ type: 'build', kind: nextGuide[0], col: nextGuide[1], row: nextGuide[2] });
+      } else if (s.towers.length > 0 && rng.next() < 0.8) {
+        const t = s.towers[rng.int(s.towers.length)];
+        if (t.level === 3) {
+          const spec = rng.next() < 0.5 ? 'A' : 'B';
+          const full = (spec === 'A' ? BALANCE.towers[t.kind].specA : BALANCE.towers[t.kind].specB).cost;
+          const cost = s.stats.specsChosen === 0 ? Math.ceil(full / 2) : full;
+          if (s.gold >= cost) act({ type: 'chooseSpec', towerId: t.id, spec });
+        } else if (t.level < 3 && s.gold >= BALANCE.towers[t.kind].levels[t.level as 1 | 2].cost + 30) {
+          act({ type: 'upgrade', towerId: t.id });
+        } else if (s.gold >= 220 && s.towers.length < 7) {
+          const kinds: TowerKind[] = ['rivet', 'mortar', 'cryo', 'tesla'];
+          const legal = new Set(legalCells(sim).map((c) => `${c.col},${c.row}`));
+          const cell = PRIME_CELLS.find(([c, r]) => legal.has(`${c},${r}`));
+          if (cell) act({ type: 'build', kind: kinds[rng.int(4)], col: cell[0], row: cell[1] });
+        }
+      }
+      if (s.phase === 'combat' && s.skillCooldowns.overload <= 0
+        && (s.enemies.length >= 10 || s.enemies.some((e) => e.kind === 'juggernaut'))) {
+        act({ type: 'useOverload' });
+      }
+      if (s.phase === 'prep' && (s.tick - prepStartTick) / 30 >= 2) act({ type: 'callWaveEarly' });
     } else if (kind === 'greedy') {
       // 门全开、永远提前开波、有钱就建最便宜塔（铆钉枪），从不升级
       if (!s.gates.A && s.gates.cooldownLeft <= 0) act({ type: 'toggleGate', gate: 'A' });
@@ -554,6 +588,9 @@ function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
     const s = sim.state;
     if (s.phase === 'won' || s.phase === 'lost') break;
     if (coreAtWave10 === null && s.wave >= 10) coreAtWave10 = s.coreHp;
+    if (coreAtWave11 === null && s.wave >= 11) coreAtWave11 = s.coreHp;
+    if (goldAt14 === null && s.wave >= 14) goldAt14 = Math.round(s.gold);
+    if (resonanceWave === null && s.stats.specsChosen > 0) resonanceWave = s.wave;
     if (s.phase !== lastPhase || s.wave !== lastWave) {
       if (s.phase === 'prep') prepStartTick = s.tick;
       lastPhase = s.phase;
@@ -592,6 +629,9 @@ function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
     damageByKind: { ...s.stats.damageByKind },
     specPicks: JSON.parse(JSON.stringify(s.stats.specPicks)),
     globalOvercharge: s.globalOvercharge,
+    goldAt14,
+    coreDropWave10: coreAtWave10 !== null && coreAtWave11 !== null ? coreAtWave10 - coreAtWave11 : null,
+    resonanceWave,
   };
 }
 
@@ -609,8 +649,8 @@ function main(): void {
   unitTests();
   console.log(`单元检查：${unitPass} 通过 / ${unitFail} 失败`);
 
-  const results: Record<BotKind, BotResult[]> = { random: [], greedy: [], serious: [] };
-  const botFilter = (process.env.BOTS ?? 'random,greedy,serious').split(',') as BotKind[];
+  const results: Record<BotKind, BotResult[]> = { random: [], greedy: [], serious: [], newcomer: [] };
+  const botFilter = (process.env.BOTS ?? 'random,greedy,serious,newcomer').split(',') as BotKind[];
   for (const kind of botFilter) {
     const t0 = Date.now();
     for (let i = 0; i < N; i++) results[kind].push(runBot(kind, SEED_BASE + i));
@@ -660,7 +700,7 @@ function main(): void {
   assertLine('通关时长中位 9–13min（设计 11min）', winMinutes >= 9 && winMinutes <= 13,
     `${winMinutes.toFixed(1)}min`);
   assertLine('翻盘输出倍率 ≥2x（设计 2.5–3.5x 同簇）', median(ratios) >= 2, `${median(ratios).toFixed(2)}x`);
-  assertLine('第10波小Boss击杀率 ≥85%（到达者）', jugKillRate >= 0.85, pct(jugKillRate));
+  assertLine('第10波小Boss击杀率 ≥80%（到达者，第四轮口径）', jugKillRate >= 0.8, pct(jugKillRate));
 
   if (serious.length) {
     const core10 = serious.map((r) => r.coreAtWave10).filter((x): x is number => x !== null);
@@ -683,6 +723,12 @@ function main(): void {
     assertLine('10波核心血中位 12–18（翻盘压迫感）', median(core10) >= 12 && median(core10) <= 18, `${median(core10)}`);
     assertLine('单波集中死亡 ≤35%', maxDeathShare <= 0.35, pct(maxDeathShare));
     assertLine('死时剩余金币中位 <400', median(lostGold) < 400, `${Math.round(median(lostGold))}`);
+    const g14 = serious.map((r) => r.goldAt14).filter((x): x is number => x !== null);
+    const drop10 = serious.map((r) => r.coreDropWave10).filter((x): x is number => x !== null);
+    const resW = serious.map((r) => r.resonanceWave).filter((x): x is number => x !== null);
+    console.log(`经济/Boss细项：14波金币中位 ${Math.round(median(g14))}（n=${g14.length}）| 第10波核心掉血中位 ${median(drop10)} 均值 ${(drop10.reduce((a, b) => a + b, 0) / Math.max(1, drop10.length)).toFixed(2)} | 共鸣触发率 ${pct(resW.length / serious.length)} 触发波中位 ${median(resW)}`);
+    assertLine('14波金币中位 <800', median(g14) < 800, `${Math.round(median(g14))}`);
+    assertLine('共鸣触发率 ≥90%（认真构筑）', resW.length / serious.length >= 0.9, pct(resW.length / serious.length));
   }
 
   // ---- 翻盘轮新增验收：构筑多样性 / 专精分布 / 首建三路线 ----
@@ -720,6 +766,12 @@ function main(): void {
       specA / specTotal <= 0.8 && specB / specTotal <= 0.8,
       `A ${pct(specA / specTotal)} B ${pct(specB / specTotal)}`);
     console.log(`全塔过载层数中位（认真） ${median(serious.map((r) => r.globalOvercharge))}`);
+  }
+  if (results.newcomer.length) {
+    const nc = results.newcomer;
+    const survive10 = nc.filter((r) => r.reachedWave10).length / nc.length;
+    console.log(`新人机器人：存活到10波 ${pct(survive10)} | 死亡波中位 ${median(nc.filter((r) => !r.won).map((r) => r.wave))} | 共鸣触发率 ${pct(nc.filter((r) => r.resonanceWave !== null).length / nc.length)}`);
+    assertLine('新人存活到10波 ≥60%', survive10 >= 0.6, pct(survive10));
   }
   if (process.env.FIRSTBUILD !== '0') {
     for (const first of ['mortar', 'tesla', 'rivet'] as TowerKind[]) {

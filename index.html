@@ -80,8 +80,15 @@
   .skill-btn.ready{border-color:var(--brass-hi);box-shadow:0 0 14px rgba(255,215,93,.55)}
   .skill-btn.aiming{border-color:var(--danger);box-shadow:0 0 16px rgba(255,90,71,.8)}
   .skill-btn.locked{opacity:.45}
-  #global-oc-btn{border-radius:18px;width:72px}
-  #global-oc-btn .oc-icon{display:block;font-size:20px;line-height:1.1;margin-top:5px}
+  button:disabled{pointer-events:none}
+  .mode-btn:disabled{opacity:.45}
+  #global-oc-btn{border-radius:18px;width:78px;height:74px}
+  #global-oc-btn .oc-stacks{display:block;font-size:15px;font-weight:900;color:var(--good);line-height:1.15}
+  #resonance-chip{position:absolute;top:58px;left:50%;transform:translateX(-50%);display:none;
+    background:rgba(90,60,8,.92);border:1px solid var(--brass-hi);border-radius:999px;
+    padding:5px 16px;font-weight:900;font-size:14px;color:var(--brass-hi);z-index:13;white-space:nowrap}
+  #resonance-chip.on{display:block;animation:ocPulse 1s ease-in-out infinite}
+  #global-oc-btn .oc-icon{display:block;font-size:17px;line-height:1.05;margin-top:3px}
   #global-oc-btn .oc-cost{color:var(--brass-hi);font-weight:900;font-size:11px}
   #global-oc-btn.cant{opacity:.55}
   #global-oc-btn.urge{animation:ocPulse 1s ease-in-out infinite;border-color:var(--brass-hi)}
@@ -142,7 +149,7 @@
     transition:opacity .25s;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
   #toast.on{opacity:1}
   #leak-vignette{position:fixed;inset:0;z-index:12;pointer-events:none;opacity:0;
-    box-shadow:inset 0 0 120px 40px rgba(255,40,20,.75);transition:opacity .15s}
+    box-shadow:inset 0 0 46px 6px rgba(255,40,20,.55);transition:opacity .15s}
   #leak-vignette.on{opacity:1}
   #event-cards{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
   .event-card{width:min(230px,84vw);border-radius:16px;padding:18px 16px;text-align:left;
@@ -176,10 +183,16 @@
     .hud-btn{width:38px;height:38px;top:8px}
     #pause-btn{right:8px}#mute-btn{right:52px}#speed-btn{right:96px}
     #airdrop-btn{left:8px;font-size:11px;padding:0 10px}
-    .gate-btn{width:56px;height:52px}
-    #next-wave-btn{font-size:16px;padding:12px 18px}
-    .skill-btn{width:56px;height:56px}
-    #bottom-bar{padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+    .gate-btn{width:46px;height:50px;font-size:12px}
+    #gate-btns{gap:5px}
+    #next-wave-btn{font-size:14px;padding:11px 12px}
+    .skill-btn{width:47px;height:54px}
+    .skill-btn span{font-size:9px}
+    #skill-btns{gap:5px}
+    #global-oc-btn{width:58px;height:60px}
+    #global-oc-btn .oc-icon{font-size:15px;margin-top:2px}
+    #global-oc-btn .oc-stacks{font-size:12px}
+    #bottom-bar{padding:8px 6px calc(8px + env(safe-area-inset-bottom));gap:5px}
     #story-banner{top:50px}
     /* 手机建造卡两行全可见（2026-12-24：原横滑 4/7 屏外） */
     #build-cards{grid-template-columns:repeat(4,1fr);gap:6px}
@@ -209,6 +222,7 @@
   <button id="mute-btn" class="hud-btn" aria-label="Mute">🔊</button>
   <button id="pause-btn" class="hud-btn" aria-label="Pause">⏸</button>
 
+  <div id="resonance-chip"></div>
   <div id="boss-bar"><div id="boss-name">BOSS</div><div id="boss-track"><div id="boss-fill"></div></div></div>
   <div id="story-banner"><div id="story-title"></div><div id="story-body"></div></div>
   <div id="wave-banner"></div>
@@ -227,6 +241,7 @@
       </button>
       <button id="global-oc-btn" class="skill-btn" title="All-Tower Overcharge: +15% damage to every tower, repeatable">
         <span class="oc-icon">⚙️</span><span id="global-oc-name">All-Tower +15%</span>
+        <span id="global-oc-stacks" class="oc-stacks">Lv0</span>
         <span id="global-oc-cost" class="oc-cost">100g</span>
       </button>
       <button id="skill-arc-btn" class="skill-btn">
@@ -333,6 +348,16 @@
   </div>
 </div>
 
+<div id="share-overlay" class="overlay" style="z-index:40">
+  <div class="panel">
+    <h2 id="share-title">Share to claim</h2>
+    <div id="share-body" style="font-weight:700;line-height:1.6"></div>
+    <button id="share-now-btn" class="big-btn">Share now</button>
+    <button id="share-copy-btn" class="ghost-btn">Copy share link</button>
+    <button id="share-claim-btn" class="big-btn" disabled style="display:none">Claim</button>
+    <button id="share-cancel-btn" class="ghost-btn">Not now</button>
+  </div>
+</div>
 <div id="toast"></div>
 <script type="module" src="/src/main.ts"></script>
 </body>

@@ -144,6 +144,30 @@ export async function shareForReward(opts: {
  * 统一发奖入口：有广告看广告，无广告走分享。resolve(true) 才发奖。
  * 调用方负责埋点 ad_offer/ad_complete/share_result。
  */
+/** 原生分享：resolve(true)=分享完成，取消/不支持=false（不发奖）。 */
+export async function nativeShare(opts: { title: string; text: string; url?: string }): Promise<boolean> {
+  if (typeof navigator.share !== 'function') return false;
+  const url = opts.url ?? GAME_URL;
+  const text = opts.text.includes(url) ? opts.text : `${opts.text}\n${url}`;
+  try {
+    await navigator.share({ title: opts.title, text, url });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function copyShareText(opts: { text: string; url?: string }): Promise<boolean> {
+  const url = opts.url ?? GAME_URL;
+  const text = opts.text.includes(url) ? opts.text : `${opts.text}\n${url}`;
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function rewardViaAdOrShare(
   kind: AdKind,
   share: { title: string; text: string; url?: string },

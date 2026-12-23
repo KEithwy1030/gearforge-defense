@@ -80,6 +80,7 @@ export interface SimState {
   overloadLeft?: number;
   resonanceLeft?: number;
   globalOvercharge?: number;
+  airdropsLeft?: number;
   arcStrikeUnlocked?: boolean;
 }
 

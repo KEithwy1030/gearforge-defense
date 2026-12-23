@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { getLanguage, onLanguageChange, setLanguage, t, toggleLanguage, type I18nKey } from './i18n';
 import { GameScene } from './scenes/GameScene';
 import { Hud } from './ui/hud';
-import { gameplayStart, gameplayStop, rewardViaAdOrShare, shareForReward } from './ui/ads';
+import { adsAvailable, copyShareText, gameplayStart, gameplayStop, nativeShare, shareForReward, showRewardedAd } from './ui/ads';
 import { AudioEngine } from './ui/audio';
 import { loadProfile, saveProfile } from './ui/storage';
 import { Telemetry, detectPlatform, detectSource } from './ui/telemetry';
@@ -131,6 +131,7 @@ function renderModeRow(): void {
     const b = document.createElement('button');
     b.className = `mode-btn${selectedMode === m.id ? ' sel' : ''}`;
     b.textContent = locked ? `🔒 ${m.label}` : m.label;
+    b.disabled = locked; // 锁定态不可点
     b.addEventListener('click', () => {
       audio.playSfx('ui');
       if (locked) { toast(v('modeLocked')); return; }
@@ -342,12 +343,77 @@ function trackEvents(events: SimEvent[], state: SimState): void {
 // ---------- 广告/分享发奖（真闭环，成功才发） ----------
 async function rewardFlow(kind: 'revive' | 'double', shareText: string): Promise<boolean> {
   telemetry.track('ad_offer', { kind });
-  const result = await rewardViaAdOrShare(kind, { title: t('title'), text: shareText });
-  telemetry.track('share_result', { outcome: result.via, rewarded: result.rewarded, kind });
-  if (result.rewarded) telemetry.track('ad_complete', { kind, via: result.via });
-  else if (result.via === 'cancelled') toast(t('shareCancelled'));
-  else if (result.via === 'manual') toast(t('manualCopy'));
-  return result.rewarded;
+  // 真门槛（第四轮）：有广告看完才发；无 SDK 走分享弹窗——原生分享完成才发，
+  // 复制链接后须等 3 秒再点领取；取消/直接关弹窗一律不发（治剪贴板秒发免费金）。
+  let rewarded = false;
+  let via = 'cancelled';
+  if (adsAvailable()) {
+    rewarded = await showRewardedAd(kind);
+    via = 'ad';
+  } else {
+    rewarded = await shareModal(shareText);
+    via = rewarded ? 'shared' : 'cancelled';
+  }
+  telemetry.track('share_result', { outcome: via, rewarded, kind });
+  if (rewarded) telemetry.track('ad_complete', { kind, via });
+  else toast(t('shareCancelled'));
+  return rewarded;
+}
+
+function shareModal(shareText: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const overlay = $('share-overlay');
+    const nowBtn = $('share-now-btn') as HTMLButtonElement;
+    const copyBtn = $('share-copy-btn') as HTMLButtonElement;
+    const claimBtn = $('share-claim-btn') as HTMLButtonElement;
+    const cancelBtn = $('share-cancel-btn') as HTMLButtonElement;
+    $('share-title').textContent = v('shareTitle');
+    $('share-body').textContent = v('shareBody');
+    nowBtn.textContent = v('shareNow');
+    copyBtn.textContent = v('shareCopy');
+    claimBtn.textContent = v('shareClaim');
+    cancelBtn.textContent = v('shareCancel');
+    claimBtn.style.display = 'none';
+    claimBtn.disabled = true;
+    overlay.classList.add('on');
+    let timer = 0;
+    const done = (ok: boolean) => {
+      window.clearInterval(timer);
+      overlay.classList.remove('on');
+      nowBtn.onclick = null; copyBtn.onclick = null;
+      claimBtn.onclick = null; cancelBtn.onclick = null;
+      resolve(ok);
+    };
+    nowBtn.onclick = () => {
+      void (async () => {
+        const ok = await nativeShare({ title: t('title'), text: shareText });
+        if (ok) done(true);
+        else toast(t('shareCancelled')); // 取消不发，弹窗保留可改复制
+      })();
+    };
+    copyBtn.onclick = () => {
+      void (async () => {
+        const ok = await copyShareText({ text: shareText });
+        if (!ok) { toast(t('manualCopy')); return; }
+        toast(t('copied'));
+        claimBtn.style.display = '';
+        let left = 3;
+        claimBtn.disabled = true;
+        claimBtn.textContent = `${v('shareClaim')} (${left})`;
+        window.clearInterval(timer);
+        timer = window.setInterval(() => {
+          left--;
+          if (left <= 0) {
+            window.clearInterval(timer);
+            claimBtn.disabled = false;
+            claimBtn.textContent = v('shareClaim');
+          } else claimBtn.textContent = `${v('shareClaim')} (${left})`;
+        }, 1000);
+      })();
+    };
+    claimBtn.onclick = () => done(true);
+    cancelBtn.onclick = () => done(false);
+  });
 }
 
 // ---------- HUD 组装 ----------

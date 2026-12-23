@@ -1,0 +1,3174 @@
+{
+ "errors": [],
+ "failed": [],
+ "telemetry": [
+  "/telemetry/session_start",
+  "/telemetry/run_start",
+  "/telemetry/tower_build",
+  "/telemetry/tower_build",
+  "/telemetry/wave_start",
+  "/telemetry/wave_clear",
+  "/telemetry/tower_build",
+  "/telemetry/wave_start",
+  "/telemetry/early_call",
+  "/telemetry/wave_clear",
+  "/telemetry/tower_build",
+  "/telemetry/tower_upgrade",
+  "/telemetry/wave_start",
+  "/telemetry/early_call",
+  "/telemetry/wave_clear",
+  "/telemetry/gate_open",
+  "/telemetry/event_choose",
+  "/telemetry/tower_upgrade",
+  "/telemetry/tower_upgrade",
+  "/telemetry/tower_upgrade",
+  "/telemetry/wave_start",
+  "/telemetry/wave_clear",
+  "/telemetry/spec_choose",
+  "/telemetry/wave_start",
+  "/telemetry/wave_clear",
+  "/telemetry/tower_upgrade",
+  "/telemetry/tower_upgrade",
+  "/telemetry/wave_start",
+  "/telemetry/early_call",
+  "/telemetry/wave_clear",
+  "/telemetry/tower_build",
+  "/telemetry/wave_start",
+  "/telemetry/early_call",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/wave_clear",
+  "/telemetry/tower_upgrade",
+  "/telemetry/tower_upgrade",
+  "/telemetry/wave_start",
+  "/telemetry/early_call",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/wave_clear",
+  "/telemetry/event_choose",
+  "/telemetry/tower_build",
+  "/telemetry/wave_start",
+  "/telemetry/early_call",
+  "/telemetry/wave_clear",
+  "/telemetry/wave_start",
+  "/telemetry/early_call",
+  "/telemetry/boss_reach",
+  "/telemetry/skill_use",
+  "/telemetry/boss_kill",
+  "/telemetry/wave_clear",
+  "/telemetry/spec_choose",
+  "/telemetry/wave_start",
+  "/telemetry/early_call",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/wave_clear",
+  "/telemetry/spec_choose",
+  "/telemetry/tower_build",
+  "/telemetry/wave_start",
+  "/telemetry/early_call",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/revive_offer",
+  "/telemetry/ad_offer",
+  "/telemetry/share_result",
+  "/telemetry/ad_complete",
+  "/telemetry/revive_accept",
+  "/telemetry/wave_start",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/wave_clear",
+  "/telemetry/tower_upgrade",
+  "/telemetry/tower_upgrade",
+  "/telemetry/wave_start",
+  "/telemetry/early_call",
+  "/telemetry/wave_clear",
+  "/telemetry/event_choose",
+  "/telemetry/spec_choose",
+  "/telemetry/wave_start",
+  "/telemetry/early_call",
+  "/telemetry/skill_use",
+  "/telemetry/wave_clear",
+  "/telemetry/tower_build",
+  "/telemetry/wave_start",
+  "/telemetry/early_call",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/wave_clear",
+  "/telemetry/tower_upgrade",
+  "/telemetry/tower_upgrade",
+  "/telemetry/wave_start",
+  "/telemetry/leak",
+  "/telemetry/leak",
+  "/telemetry/session_start",
+  "/telemetry/run_start"
+ ],
+ "snapshots": [
+  {
+   "t": 21.8,
+   "label": "run start prep",
+   "state": {
+    "phase": "prep",
+    "wave": 1,
+    "gold": 180,
+    "core": 20,
+    "prep": 15,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [],
+    "boss": [],
+    "stats": {
+     "kills": 0,
+     "leaks": 0,
+     "leakDamageTotal": 0,
+     "goldFromBounty": 0,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 0,
+     "goldFromEarlyCall": 0,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 0,
+     "goldFromEvents": 0,
+     "towersBuilt": 0,
+     "towersSold": 0,
+     "upgrades": 0,
+     "specsChosen": 0,
+     "maxSpecsSimultaneous": 0,
+     "skillsUsed": 0,
+     "skillsUsedByKind": {
+      "overload": 0,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [],
+     "wavesCleared": 0,
+     "highestWaveReached": 1,
+     "juggernautKilled": false,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 0,
+     "damageByWave": {},
+     "combatSecondsByWave": {},
+     "fieldDpsByWave": {},
+     "goldEarned": 0,
+     "gateBonusTotal": 0,
+     "interestTotal": 0,
+     "earlyBonusTotal": 0,
+     "coreDamageTaken": 0,
+     "durationTicks": 23,
+     "leakedKinds": {},
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 30.7,
+   "label": "after 2 towers",
+   "state": {
+    "phase": "prep",
+    "wave": 1,
+    "gold": 40,
+    "core": 20,
+    "prep": 15,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 0,
+     "leaks": 0,
+     "leakDamageTotal": 0,
+     "goldFromBounty": 0,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 0,
+     "goldFromEarlyCall": 0,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 0,
+     "goldFromEvents": 0,
+     "towersBuilt": 2,
+     "towersSold": 0,
+     "upgrades": 0,
+     "specsChosen": 0,
+     "maxSpecsSimultaneous": 0,
+     "skillsUsed": 0,
+     "skillsUsedByKind": {
+      "overload": 0,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [],
+     "wavesCleared": 0,
+     "highestWaveReached": 1,
+     "juggernautKilled": false,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 0,
+     "damageByWave": {},
+     "combatSecondsByWave": {},
+     "fieldDpsByWave": {},
+     "goldEarned": 0,
+     "gateBonusTotal": 0,
+     "interestTotal": 0,
+     "earlyBonusTotal": 0,
+     "coreDamageTaken": 0,
+     "durationTicks": 295,
+     "leakedKinds": {},
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 40.9,
+   "label": "prep w2 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 2,
+    "gold": 40,
+    "core": 20,
+    "prep": 8.433333333333357,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 8,
+     "leaks": 0,
+     "leakDamageTotal": 0,
+     "goldFromBounty": 40,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 0,
+     "goldFromEarlyCall": 0,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 20,
+     "goldFromEvents": 0,
+     "towersBuilt": 3,
+     "towersSold": 0,
+     "upgrades": 0,
+     "specsChosen": 0,
+     "maxSpecsSimultaneous": 0,
+     "skillsUsed": 0,
+     "skillsUsedByKind": {
+      "overload": 0,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [],
+     "wavesCleared": 1,
+     "highestWaveReached": 1,
+     "juggernautKilled": false,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 240,
+     "damageByWave": {
+      "1": 240
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964
+     },
+     "fieldDpsByWave": {
+      "1": 25
+     },
+     "goldEarned": 60,
+     "gateBonusTotal": 0,
+     "interestTotal": 0,
+     "earlyBonusTotal": 0,
+     "coreDamageTaken": 0,
+     "durationTicks": 1044,
+     "leakedKinds": {},
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 53.2,
+   "label": "prep w3 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 3,
+    "gold": 23,
+    "core": 20,
+    "prep": 7.800000000000026,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 2,
+      "spec": null
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 20,
+     "leaks": 0,
+     "leakDamageTotal": 0,
+     "goldFromBounty": 103.6,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 2,
+     "goldFromEarlyCall": 16,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 42,
+     "goldFromEvents": 0,
+     "towersBuilt": 4,
+     "towersSold": 0,
+     "upgrades": 1,
+     "specsChosen": 0,
+     "maxSpecsSimultaneous": 0,
+     "skillsUsed": 0,
+     "skillsUsedByKind": {
+      "overload": 0,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [],
+     "wavesCleared": 2,
+     "highestWaveReached": 2,
+     "juggernautKilled": false,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 657.5999999999999,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30
+     },
+     "goldEarned": 163.6,
+     "gateBonusTotal": 0,
+     "interestTotal": 2,
+     "earlyBonusTotal": 16,
+     "coreDamageTaken": 0,
+     "durationTicks": 1810,
+     "leakedKinds": {},
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 110.2,
+   "label": "prep w5 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 5,
+    "gold": 146,
+    "core": 20,
+    "prep": 6.000000000000032,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 60,
+     "leaks": 0,
+     "leakDamageTotal": 0,
+     "goldFromBounty": 334.8,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 9.8,
+     "goldFromEarlyCall": 30,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 92,
+     "goldFromEvents": 200,
+     "towersBuilt": 4,
+     "towersSold": 0,
+     "upgrades": 4,
+     "specsChosen": 1,
+     "maxSpecsSimultaneous": 1,
+     "skillsUsed": 0,
+     "skillsUsedByKind": {
+      "overload": 0,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse"
+     ],
+     "wavesCleared": 4,
+     "highestWaveReached": 4,
+     "juggernautKilled": false,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 2221.725440000001,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92
+     },
+     "goldEarned": 666.6,
+     "gateBonusTotal": 0,
+     "interestTotal": 9.8,
+     "earlyBonusTotal": 30,
+     "coreDamageTaken": 0,
+     "durationTicks": 3697,
+     "leakedKinds": {},
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 115.5,
+   "label": "prep w5 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 5,
+    "gold": 146,
+    "core": 20,
+    "prep": 0.9666666666667098,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 60,
+     "leaks": 0,
+     "leakDamageTotal": 0,
+     "goldFromBounty": 334.8,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 9.8,
+     "goldFromEarlyCall": 30,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 92,
+     "goldFromEvents": 200,
+     "towersBuilt": 4,
+     "towersSold": 0,
+     "upgrades": 4,
+     "specsChosen": 1,
+     "maxSpecsSimultaneous": 1,
+     "skillsUsed": 0,
+     "skillsUsedByKind": {
+      "overload": 0,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse"
+     ],
+     "wavesCleared": 4,
+     "highestWaveReached": 4,
+     "juggernautKilled": false,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 2221.725440000001,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92
+     },
+     "goldEarned": 666.6,
+     "gateBonusTotal": 0,
+     "interestTotal": 9.8,
+     "earlyBonusTotal": 30,
+     "coreDamageTaken": 0,
+     "durationTicks": 3848,
+     "leakedKinds": {},
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 145.1,
+   "label": "prep w6 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 6,
+    "gold": 170,
+    "core": 20,
+    "prep": 7.033333333333362,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 75,
+     "leaks": 0,
+     "leakDamageTotal": 0,
+     "goldFromBounty": 453.84,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 17.13,
+     "goldFromEarlyCall": 30,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 120,
+     "goldFromEvents": 200,
+     "towersBuilt": 4,
+     "towersSold": 0,
+     "upgrades": 6,
+     "specsChosen": 1,
+     "maxSpecsSimultaneous": 1,
+     "skillsUsed": 0,
+     "skillsUsedByKind": {
+      "overload": 0,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse"
+     ],
+     "wavesCleared": 5,
+     "highestWaveReached": 5,
+     "juggernautKilled": false,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 3634.024140800002,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121
+     },
+     "goldEarned": 820.97,
+     "gateBonusTotal": 0,
+     "interestTotal": 17.13,
+     "earlyBonusTotal": 30,
+     "coreDamageTaken": 0,
+     "durationTicks": 4643,
+     "leakedKinds": {},
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 158.0,
+   "label": "prep w7 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 7,
+    "gold": 300,
+    "core": 20,
+    "prep": 9.966666666666685,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 2,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 101,
+     "leaks": 0,
+     "leakDamageTotal": 0,
+     "goldFromBounty": 622.84,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 25.68,
+     "goldFromEarlyCall": 42,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 150,
+     "goldFromEvents": 200,
+     "towersBuilt": 5,
+     "towersSold": 0,
+     "upgrades": 6,
+     "specsChosen": 1,
+     "maxSpecsSimultaneous": 1,
+     "skillsUsed": 0,
+     "skillsUsedByKind": {
+      "overload": 0,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse"
+     ],
+     "wavesCleared": 6,
+     "highestWaveReached": 6,
+     "juggernautKilled": false,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 4852.2223022080025,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993,
+      "6": 1218.1981614079998
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363,
+      "6": 17.36666666666669
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121,
+      "6": 132
+     },
+     "goldEarned": 1040.52,
+     "gateBonusTotal": 0,
+     "interestTotal": 25.68,
+     "earlyBonusTotal": 42,
+     "coreDamageTaken": 0,
+     "durationTicks": 5333,
+     "leakedKinds": {},
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 176.1,
+   "label": "prep w8 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 8,
+    "gold": 342,
+    "core": 14,
+    "prep": 3.6333333333333737,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 2,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 113,
+     "leaks": 6,
+     "leakDamageTotal": 6,
+     "goldFromBounty": 709.88,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 40.71,
+     "goldFromEarlyCall": 60,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 182,
+     "goldFromEvents": 200,
+     "towersBuilt": 5,
+     "towersSold": 0,
+     "upgrades": 8,
+     "specsChosen": 1,
+     "maxSpecsSimultaneous": 1,
+     "skillsUsed": 0,
+     "skillsUsedByKind": {
+      "overload": 0,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse"
+     ],
+     "wavesCleared": 7,
+     "highestWaveReached": 7,
+     "juggernautKilled": false,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 5984.561734295551,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993,
+      "6": 1218.1981614079998,
+      "7": 1132.3394320875518
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363,
+      "6": 17.36666666666669,
+      "7": 18.300000000000068
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121,
+      "6": 132,
+      "7": 145
+     },
+     "goldEarned": 1192.59,
+     "gateBonusTotal": 0,
+     "interestTotal": 40.71,
+     "earlyBonusTotal": 60,
+     "coreDamageTaken": 6,
+     "durationTicks": 6239,
+     "leakedKinds": {
+      "wasp": 6
+     },
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 193.0,
+   "label": "prep w9 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 9,
+    "gold": 655,
+    "core": 11,
+    "prep": 10.566666666666682,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 2,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "cryo",
+      "col": 8,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 131,
+     "leaks": 9,
+     "leakDamageTotal": 9,
+     "goldFromBounty": 876.02,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 57.84,
+     "goldFromEarlyCall": 66,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 216,
+     "goldFromEvents": 350,
+     "towersBuilt": 6,
+     "towersSold": 0,
+     "upgrades": 8,
+     "specsChosen": 1,
+     "maxSpecsSimultaneous": 1,
+     "skillsUsed": 0,
+     "skillsUsedByKind": {
+      "overload": 0,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse",
+      "scrapAuction"
+     ],
+     "wavesCleared": 8,
+     "highestWaveReached": 8,
+     "juggernautKilled": false,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 8295.098490365872,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993,
+      "6": 1218.1981614079998,
+      "7": 1132.3394320875518,
+      "8": 2310.536756070317
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363,
+      "6": 17.36666666666669,
+      "7": 18.300000000000068,
+      "8": 25.566666666667096
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121,
+      "6": 132,
+      "7": 145,
+      "8": 167
+     },
+     "goldEarned": 1565.86,
+     "gateBonusTotal": 0,
+     "interestTotal": 57.84,
+     "earlyBonusTotal": 66,
+     "coreDamageTaken": 9,
+     "durationTicks": 7149,
+     "leakedKinds": {
+      "wasp": 9
+     },
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 203.2,
+   "label": "prep w10 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 10,
+    "gold": 912,
+    "core": 11,
+    "prep": 9.966666666666685,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 2,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "cryo",
+      "col": 8,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 163,
+     "leaks": 9,
+     "leakDamageTotal": 9,
+     "goldFromBounty": 1046.22,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 87.84,
+     "goldFromEarlyCall": 86,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 252,
+     "goldFromEvents": 350,
+     "towersBuilt": 6,
+     "towersSold": 0,
+     "upgrades": 8,
+     "specsChosen": 1,
+     "maxSpecsSimultaneous": 1,
+     "skillsUsed": 0,
+     "skillsUsedByKind": {
+      "overload": 0,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse",
+      "scrapAuction"
+     ],
+     "wavesCleared": 9,
+     "highestWaveReached": 9,
+     "juggernautKilled": false,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 11660.391376984579,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993,
+      "6": 1218.1981614079998,
+      "7": 1132.3394320875518,
+      "8": 2310.536756070317,
+      "9": 3365.292886618707
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363,
+      "6": 17.36666666666669,
+      "7": 18.300000000000068,
+      "8": 25.566666666667096,
+      "9": 20.400000000000173
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121,
+      "6": 132,
+      "7": 145,
+      "8": 167,
+      "9": 171
+     },
+     "goldEarned": 1822.06,
+     "gateBonusTotal": 0,
+     "interestTotal": 87.84,
+     "earlyBonusTotal": 86,
+     "coreDamageTaken": 9,
+     "durationTicks": 7923,
+     "leakedKinds": {
+      "wasp": 9
+     },
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 215.3,
+   "label": "wave10 combat",
+   "state": {
+    "phase": "combat",
+    "wave": 10,
+    "gold": 1017,
+    "core": 11,
+    "prep": 7.100000000000028,
+    "enemies": 3,
+    "remain": 3,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 2,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "cryo",
+      "col": 8,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [
+     {
+      "kind": "juggernaut",
+      "hp": 2697,
+      "max": 3422.6651472283806,
+      "x": 8.9,
+      "y": 1
+     }
+    ],
+    "stats": {
+     "kills": 171,
+     "leaks": 9,
+     "leakDamageTotal": 9,
+     "goldFromBounty": 1107.82,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 117.84,
+     "goldFromEarlyCall": 100,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 252,
+     "goldFromEvents": 350,
+     "towersBuilt": 6,
+     "towersSold": 0,
+     "upgrades": 8,
+     "specsChosen": 1,
+     "maxSpecsSimultaneous": 1,
+     "skillsUsed": 0,
+     "skillsUsedByKind": {
+      "overload": 0,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse",
+      "scrapAuction"
+     ],
+     "wavesCleared": 9,
+     "highestWaveReached": 10,
+     "juggernautKilled": false,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 13373.102082912152,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993,
+      "6": 1218.1981614079998,
+      "7": 1132.3394320875518,
+      "8": 2310.536756070317,
+      "9": 3365.292886618707,
+      "10": 1712.7107059275681
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363,
+      "6": 17.36666666666669,
+      "7": 18.300000000000068,
+      "8": 25.566666666667096,
+      "9": 20.400000000000173,
+      "10": 18.466666666666743
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121,
+      "6": 132,
+      "7": 145,
+      "8": 167,
+      "9": 171,
+      "10": 171
+     },
+     "goldEarned": 1927.66,
+     "gateBonusTotal": 0,
+     "interestTotal": 117.84,
+     "earlyBonusTotal": 100,
+     "coreDamageTaken": 9,
+     "durationTicks": 8563,
+     "leakedKinds": {
+      "wasp": 9
+     },
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 230.2,
+   "label": "prep w11 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 11,
+    "gold": 1135,
+    "core": 11,
+    "prep": 7.400000000000027,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 2,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "cryo",
+      "col": 8,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 174,
+     "leaks": 9,
+     "leakDamageTotal": 9,
+     "goldFromBounty": 1308.02,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 117.84,
+     "goldFromEarlyCall": 100,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 290,
+     "goldFromEvents": 350,
+     "towersBuilt": 6,
+     "towersSold": 0,
+     "upgrades": 8,
+     "specsChosen": 2,
+     "maxSpecsSimultaneous": 2,
+     "skillsUsed": 1,
+     "skillsUsedByKind": {
+      "overload": 1,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse",
+      "scrapAuction"
+     ],
+     "wavesCleared": 10,
+     "highestWaveReached": 10,
+     "juggernautKilled": true,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 16223.944906622426,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993,
+      "6": 1218.1981614079998,
+      "7": 1132.3394320875518,
+      "8": 2310.536756070317,
+      "9": 3365.292886618707,
+      "10": 4563.553529637842
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363,
+      "6": 17.36666666666669,
+      "7": 18.300000000000068,
+      "8": 25.566666666667096,
+      "9": 20.400000000000173,
+      "10": 38.76666666666703
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121,
+      "6": 132,
+      "7": 145,
+      "8": 167,
+      "9": 171,
+      "10": 171
+     },
+     "goldEarned": 2165.86,
+     "gateBonusTotal": 0,
+     "interestTotal": 117.84,
+     "earlyBonusTotal": 100,
+     "coreDamageTaken": 9,
+     "durationTicks": 9400,
+     "leakedKinds": {
+      "wasp": 9
+     },
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 260.1,
+   "label": "prep w12 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 12,
+    "gold": 1195,
+    "core": 2,
+    "prep": 6.633333333333363,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 4,
+      "spec": "B"
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 2,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "cryo",
+      "col": 8,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 5,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 195,
+     "leaks": 18,
+     "leakDamageTotal": 18,
+     "goldFromBounty": 1476.02,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 147.84,
+     "goldFromEarlyCall": 112,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 330,
+     "goldFromEvents": 350,
+     "towersBuilt": 7,
+     "towersSold": 0,
+     "upgrades": 8,
+     "specsChosen": 3,
+     "maxSpecsSimultaneous": 3,
+     "skillsUsed": 1,
+     "skillsUsedByKind": {
+      "overload": 1,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse",
+      "scrapAuction"
+     ],
+     "wavesCleared": 11,
+     "highestWaveReached": 11,
+     "juggernautKilled": true,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 34040.11088323267,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993,
+      "6": 1218.1981614079998,
+      "7": 1132.3394320875518,
+      "8": 2310.536756070317,
+      "9": 3365.292886618707,
+      "10": 4563.553529637842,
+      "11": 17816.165976610235
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363,
+      "6": 17.36666666666669,
+      "7": 18.300000000000068,
+      "8": 25.566666666667096,
+      "9": 20.400000000000173,
+      "10": 38.76666666666703,
+      "11": 44.700000000000024
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121,
+      "6": 132,
+      "7": 145,
+      "8": 167,
+      "9": 171,
+      "10": 171,
+      "11": 253
+     },
+     "goldEarned": 2415.86,
+     "gateBonusTotal": 0,
+     "interestTotal": 147.84,
+     "earlyBonusTotal": 112,
+     "coreDamageTaken": 18,
+     "durationTicks": 11010,
+     "leakedKinds": {
+      "wasp": 9,
+      "scrapper": 5,
+      "mender": 4
+     },
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 277.5,
+   "label": "revive offer",
+   "state": {
+    "phase": "reviveOffer",
+    "wave": 12,
+    "gold": 1353,
+    "core": 0,
+    "prep": 5.333333333333368,
+    "enemies": 6,
+    "remain": 6,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 4,
+      "spec": "B"
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 2,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "cryo",
+      "col": 8,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 5,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 203,
+     "leaks": 20,
+     "leakDamageTotal": 20,
+     "goldFromBounty": 1593.88,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 177.84,
+     "goldFromEarlyCall": 122,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 330,
+     "goldFromEvents": 350,
+     "towersBuilt": 7,
+     "towersSold": 0,
+     "upgrades": 8,
+     "specsChosen": 3,
+     "maxSpecsSimultaneous": 3,
+     "skillsUsed": 1,
+     "skillsUsedByKind": {
+      "overload": 1,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse",
+      "scrapAuction"
+     ],
+     "wavesCleared": 11,
+     "highestWaveReached": 12,
+     "juggernautKilled": true,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 38760.469697973036,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993,
+      "6": 1218.1981614079998,
+      "7": 1132.3394320875518,
+      "8": 2310.536756070317,
+      "9": 3365.292886618707,
+      "10": 4563.553529637842,
+      "11": 17816.165976610235,
+      "12": 4720.35881474034
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363,
+      "6": 17.36666666666669,
+      "7": 18.300000000000068,
+      "8": 25.566666666667096,
+      "9": 20.400000000000173,
+      "10": 38.76666666666703,
+      "11": 44.700000000000024,
+      "12": 19.233333333333448
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121,
+      "6": 132,
+      "7": 145,
+      "8": 167,
+      "9": 171,
+      "10": 171,
+      "11": 253,
+      "12": 265
+     },
+     "goldEarned": 2573.72,
+     "gateBonusTotal": 0,
+     "interestTotal": 177.84,
+     "earlyBonusTotal": 122,
+     "coreDamageTaken": 20,
+     "durationTicks": 11626,
+     "leakedKinds": {
+      "wasp": 11,
+      "scrapper": 5,
+      "mender": 4
+     },
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 303.3,
+   "label": "prep w13 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 13,
+    "gold": 1526,
+    "core": 5,
+    "prep": 6.100000000000032,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 4,
+      "spec": "B"
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "mortar",
+      "col": 2,
+      "row": 6,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "cryo",
+      "col": 8,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 5,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 228,
+     "leaks": 23,
+     "leakDamageTotal": 23,
+     "goldFromBounty": 1804.7,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 177.84,
+     "goldFromEarlyCall": 122,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 372,
+     "goldFromEvents": 350,
+     "towersBuilt": 7,
+     "towersSold": 0,
+     "upgrades": 10,
+     "specsChosen": 3,
+     "maxSpecsSimultaneous": 3,
+     "skillsUsed": 1,
+     "skillsUsedByKind": {
+      "overload": 1,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse",
+      "scrapAuction"
+     ],
+     "wavesCleared": 12,
+     "highestWaveReached": 12,
+     "juggernautKilled": true,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": true,
+     "damageDealt": 45220.78015115896,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993,
+      "6": 1218.1981614079998,
+      "7": 1132.3394320875518,
+      "8": 2310.536756070317,
+      "9": 3365.292886618707,
+      "10": 4563.553529637842,
+      "11": 17816.165976610235,
+      "12": 11180.669267926212
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363,
+      "6": 17.36666666666669,
+      "7": 18.300000000000068,
+      "8": 25.566666666667096,
+      "9": 20.400000000000173,
+      "10": 38.76666666666703,
+      "11": 44.700000000000024,
+      "12": 45.49999999999998
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121,
+      "6": 132,
+      "7": 145,
+      "8": 167,
+      "9": 171,
+      "10": 171,
+      "11": 253,
+      "12": 265
+     },
+     "goldEarned": 2826.54,
+     "gateBonusTotal": 0,
+     "interestTotal": 177.84,
+     "earlyBonusTotal": 122,
+     "coreDamageTaken": 23,
+     "durationTicks": 13132,
+     "leakedKinds": {
+      "wasp": 14,
+      "scrapper": 5,
+      "mender": 4
+     },
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 323.9,
+   "label": "prep w14 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 14,
+    "gold": 1731,
+    "core": 5,
+    "prep": 5.366666666666701,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 4,
+      "spec": "B"
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 4,
+      "spec": "B"
+     },
+     {
+      "kind": "mortar",
+      "col": 2,
+      "row": 6,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "cryo",
+      "col": 8,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 5,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 247,
+     "leaks": 23,
+     "leakDamageTotal": 23,
+     "goldFromBounty": 2045.5,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 207.84,
+     "goldFromEarlyCall": 132,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 416,
+     "goldFromEvents": 350,
+     "towersBuilt": 7,
+     "towersSold": 0,
+     "upgrades": 10,
+     "specsChosen": 4,
+     "maxSpecsSimultaneous": 4,
+     "skillsUsed": 1,
+     "skillsUsedByKind": {
+      "overload": 1,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse",
+      "scrapAuction",
+      "overchargedGrid"
+     ],
+     "wavesCleared": 13,
+     "highestWaveReached": 13,
+     "juggernautKilled": true,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": true,
+     "damageDealt": 51038.08665215366,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993,
+      "6": 1218.1981614079998,
+      "7": 1132.3394320875518,
+      "8": 2310.536756070317,
+      "9": 3365.292886618707,
+      "10": 4563.553529637842,
+      "11": 17816.165976610235,
+      "12": 11180.669267926212,
+      "13": 5817.306500994695
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363,
+      "6": 17.36666666666669,
+      "7": 18.300000000000068,
+      "8": 25.566666666667096,
+      "9": 20.400000000000173,
+      "10": 38.76666666666703,
+      "11": 44.700000000000024,
+      "12": 45.49999999999998,
+      "13": 19.866666666666813
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121,
+      "6": 132,
+      "7": 145,
+      "8": 167,
+      "9": 171,
+      "10": 171,
+      "11": 253,
+      "12": 265,
+      "13": 294
+     },
+     "goldEarned": 3151.34,
+     "gateBonusTotal": 0,
+     "interestTotal": 207.84,
+     "earlyBonusTotal": 132,
+     "coreDamageTaken": 23,
+     "durationTicks": 14035,
+     "leakedKinds": {
+      "wasp": 14,
+      "scrapper": 5,
+      "mender": 4
+     },
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 344.0,
+   "label": "prep w15 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 15,
+    "gold": 2206,
+    "core": 5,
+    "prep": 9.60000000000002,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 4,
+      "spec": "B"
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 4,
+      "spec": "B"
+     },
+     {
+      "kind": "mortar",
+      "col": 2,
+      "row": 6,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "cryo",
+      "col": 8,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 5,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 11,
+      "row": 5,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 297,
+     "leaks": 23,
+     "leakDamageTotal": 23,
+     "goldFromBounty": 2490.5,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 237.84,
+     "goldFromEarlyCall": 136,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 462,
+     "goldFromEvents": 350,
+     "towersBuilt": 8,
+     "towersSold": 0,
+     "upgrades": 10,
+     "specsChosen": 4,
+     "maxSpecsSimultaneous": 4,
+     "skillsUsed": 2,
+     "skillsUsedByKind": {
+      "overload": 2,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse",
+      "scrapAuction",
+      "overchargedGrid"
+     ],
+     "wavesCleared": 14,
+     "highestWaveReached": 14,
+     "juggernautKilled": true,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": true,
+     "damageDealt": 59989.61543123515,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993,
+      "6": 1218.1981614079998,
+      "7": 1132.3394320875518,
+      "8": 2310.536756070317,
+      "9": 3365.292886618707,
+      "10": 4563.553529637842,
+      "11": 17816.165976610235,
+      "12": 11180.669267926212,
+      "13": 5817.306500994695,
+      "14": 8951.52877908163
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363,
+      "6": 17.36666666666669,
+      "7": 18.300000000000068,
+      "8": 25.566666666667096,
+      "9": 20.400000000000173,
+      "10": 38.76666666666703,
+      "11": 44.700000000000024,
+      "12": 45.49999999999998,
+      "13": 19.866666666666813,
+      "14": 23.733333333333672
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121,
+      "6": 132,
+      "7": 145,
+      "8": 167,
+      "9": 171,
+      "10": 171,
+      "11": 253,
+      "12": 265,
+      "13": 294,
+      "14": 333
+     },
+     "goldEarned": 3676.34,
+     "gateBonusTotal": 0,
+     "interestTotal": 237.84,
+     "earlyBonusTotal": 136,
+     "coreDamageTaken": 23,
+     "durationTicks": 14992,
+     "leakedKinds": {
+      "wasp": 14,
+      "scrapper": 5,
+      "mender": 4
+     },
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 374.9,
+   "label": "prep w16 before call",
+   "state": {
+    "phase": "prep",
+    "wave": 16,
+    "gold": 2462,
+    "core": 3,
+    "prep": 3.066666666666709,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 4,
+      "spec": "B"
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 4,
+      "spec": "B"
+     },
+     {
+      "kind": "mortar",
+      "col": 2,
+      "row": 6,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "cryo",
+      "col": 8,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 5,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 11,
+      "row": 5,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 312,
+     "leaks": 25,
+     "leakDamageTotal": 25,
+     "goldFromBounty": 2762.82,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 267.84,
+     "goldFromEarlyCall": 152,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 510,
+     "goldFromEvents": 350,
+     "towersBuilt": 8,
+     "towersSold": 0,
+     "upgrades": 12,
+     "specsChosen": 4,
+     "maxSpecsSimultaneous": 4,
+     "skillsUsed": 2,
+     "skillsUsedByKind": {
+      "overload": 2,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse",
+      "scrapAuction",
+      "overchargedGrid"
+     ],
+     "wavesCleared": 15,
+     "highestWaveReached": 15,
+     "juggernautKilled": true,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": true,
+     "damageDealt": 69762.96154854636,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993,
+      "6": 1218.1981614079998,
+      "7": 1132.3394320875518,
+      "8": 2310.536756070317,
+      "9": 3365.292886618707,
+      "10": 4563.553529637842,
+      "11": 17816.165976610235,
+      "12": 11180.669267926212,
+      "13": 5817.306500994695,
+      "14": 8951.52877908163,
+      "15": 9773.346117311175
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363,
+      "6": 17.36666666666669,
+      "7": 18.300000000000068,
+      "8": 25.566666666667096,
+      "9": 20.400000000000173,
+      "10": 38.76666666666703,
+      "11": 44.700000000000024,
+      "12": 45.49999999999998,
+      "13": 19.866666666666813,
+      "14": 23.733333333333672,
+      "15": 32.96666666666736
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121,
+      "6": 132,
+      "7": 145,
+      "8": 167,
+      "9": 171,
+      "10": 171,
+      "11": 253,
+      "12": 265,
+      "13": 294,
+      "14": 333,
+      "15": 345
+     },
+     "goldEarned": 4042.66,
+     "gateBonusTotal": 0,
+     "interestTotal": 267.84,
+     "earlyBonusTotal": 152,
+     "coreDamageTaken": 25,
+     "durationTicks": 16362,
+     "leakedKinds": {
+      "wasp": 16,
+      "scrapper": 5,
+      "mender": 4
+     },
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 436.0,
+   "label": "settlement",
+   "state": {
+    "phase": "lost",
+    "wave": 16,
+    "gold": 2600,
+    "core": 0,
+    "prep": 0,
+    "enemies": 3,
+    "remain": 3,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 4,
+      "spec": "B"
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 4,
+      "spec": "B"
+     },
+     {
+      "kind": "mortar",
+      "col": 2,
+      "row": 6,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "cryo",
+      "col": 8,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 5,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 11,
+      "row": 5,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 326,
+     "leaks": 27,
+     "leakDamageTotal": 28,
+     "goldFromBounty": 2871.12,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 297.84,
+     "goldFromEarlyCall": 152,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 510,
+     "goldFromEvents": 350,
+     "towersBuilt": 8,
+     "towersSold": 0,
+     "upgrades": 12,
+     "specsChosen": 4,
+     "maxSpecsSimultaneous": 4,
+     "skillsUsed": 2,
+     "skillsUsedByKind": {
+      "overload": 2,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse",
+      "scrapAuction",
+      "overchargedGrid"
+     ],
+     "wavesCleared": 15,
+     "highestWaveReached": 16,
+     "juggernautKilled": true,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": true,
+     "damageDealt": 86469.27240168597,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993,
+      "6": 1218.1981614079998,
+      "7": 1132.3394320875518,
+      "8": 2310.536756070317,
+      "9": 3365.292886618707,
+      "10": 4563.553529637842,
+      "11": 17816.165976610235,
+      "12": 11180.669267926212,
+      "13": 5817.306500994695,
+      "14": 8951.52877908163,
+      "15": 9773.346117311175,
+      "16": 16706.310853139585
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363,
+      "6": 17.36666666666669,
+      "7": 18.300000000000068,
+      "8": 25.566666666667096,
+      "9": 20.400000000000173,
+      "10": 38.76666666666703,
+      "11": 44.700000000000024,
+      "12": 45.49999999999998,
+      "13": 19.866666666666813,
+      "14": 23.733333333333672,
+      "15": 32.96666666666736,
+      "16": 47.86666666666651
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121,
+      "6": 132,
+      "7": 145,
+      "8": 167,
+      "9": 171,
+      "10": 171,
+      "11": 253,
+      "12": 265,
+      "13": 294,
+      "14": 333,
+      "15": 345,
+      "16": 367
+     },
+     "goldEarned": 4180.96,
+     "gateBonusTotal": 0,
+     "interestTotal": 297.84,
+     "earlyBonusTotal": 152,
+     "coreDamageTaken": 28,
+     "durationTicks": 17891,
+     "leakedKinds": {
+      "wasp": 16,
+      "scrapper": 5,
+      "mender": 5,
+      "splitter": 1
+     },
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 436.1,
+   "label": "final desktop",
+   "state": {
+    "phase": "lost",
+    "wave": 16,
+    "gold": 2600,
+    "core": 0,
+    "prep": 0,
+    "enemies": 3,
+    "remain": 3,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 2,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "mortar",
+      "col": 8,
+      "row": 3,
+      "level": 4,
+      "spec": "A"
+     },
+     {
+      "kind": "cryo",
+      "col": 4,
+      "row": 6,
+      "level": 4,
+      "spec": "B"
+     },
+     {
+      "kind": "rivet",
+      "col": 9,
+      "row": 5,
+      "level": 4,
+      "spec": "B"
+     },
+     {
+      "kind": "mortar",
+      "col": 2,
+      "row": 6,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "cryo",
+      "col": 8,
+      "row": 6,
+      "level": 1,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 5,
+      "row": 5,
+      "level": 3,
+      "spec": null
+     },
+     {
+      "kind": "rivet",
+      "col": 11,
+      "row": 5,
+      "level": 1,
+      "spec": null
+     }
+    ],
+    "boss": [],
+    "stats": {
+     "kills": 326,
+     "leaks": 27,
+     "leakDamageTotal": 28,
+     "goldFromBounty": 2871.12,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 297.84,
+     "goldFromEarlyCall": 152,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 510,
+     "goldFromEvents": 350,
+     "towersBuilt": 8,
+     "towersSold": 0,
+     "upgrades": 12,
+     "specsChosen": 4,
+     "maxSpecsSimultaneous": 4,
+     "skillsUsed": 2,
+     "skillsUsedByKind": {
+      "overload": 2,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [
+      "shortcutCollapse",
+      "scrapAuction",
+      "overchargedGrid"
+     ],
+     "wavesCleared": 15,
+     "highestWaveReached": 16,
+     "juggernautKilled": true,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": true,
+     "damageDealt": 86469.27240168597,
+     "damageByWave": {
+      "1": 240,
+      "2": 417.6000000000001,
+      "3": 565.1519999999999,
+      "4": 998.97344,
+      "5": 1412.2987007999993,
+      "6": 1218.1981614079998,
+      "7": 1132.3394320875518,
+      "8": 2310.536756070317,
+      "9": 3365.292886618707,
+      "10": 4563.553529637842,
+      "11": 17816.165976610235,
+      "12": 11180.669267926212,
+      "13": 5817.306500994695,
+      "14": 8951.52877908163,
+      "15": 9773.346117311175,
+      "16": 16706.310853139585
+     },
+     "combatSecondsByWave": {
+      "1": 13.199999999999964,
+      "2": 18.133333333333393,
+      "3": 17.30000000000002,
+      "4": 20.966666666666868,
+      "5": 17.533333333333363,
+      "6": 17.36666666666669,
+      "7": 18.300000000000068,
+      "8": 25.566666666667096,
+      "9": 20.400000000000173,
+      "10": 38.76666666666703,
+      "11": 44.700000000000024,
+      "12": 45.49999999999998,
+      "13": 19.866666666666813,
+      "14": 23.733333333333672,
+      "15": 32.96666666666736,
+      "16": 47.86666666666651
+     },
+     "fieldDpsByWave": {
+      "1": 25,
+      "2": 30,
+      "3": 52,
+      "4": 92,
+      "5": 121,
+      "6": 132,
+      "7": 145,
+      "8": 167,
+      "9": 171,
+      "10": 171,
+      "11": 253,
+      "12": 265,
+      "13": 294,
+      "14": 333,
+      "15": 345,
+      "16": 367
+     },
+     "goldEarned": 4180.96,
+     "gateBonusTotal": 0,
+     "interestTotal": 297.84,
+     "earlyBonusTotal": 152,
+     "coreDamageTaken": 28,
+     "durationTicks": 17891,
+     "leakedKinds": {
+      "wasp": 16,
+      "scrapper": 5,
+      "mender": 5,
+      "splitter": 1
+     },
+     "bossKillProgress": 1
+    }
+   }
+  },
+  {
+   "t": 438.8,
+   "label": "after restart click",
+   "state": {
+    "phase": "prep",
+    "wave": 1,
+    "gold": 180,
+    "core": 20,
+    "prep": 15,
+    "enemies": 0,
+    "remain": 0,
+    "gates": {
+     "A": false,
+     "B": false,
+     "cooldownLeft": 0
+    },
+    "towers": [],
+    "boss": [],
+    "stats": {
+     "kills": 0,
+     "leaks": 0,
+     "leakDamageTotal": 0,
+     "goldFromBounty": 0,
+     "goldFromGateBonus": 0,
+     "goldFromInterest": 0,
+     "goldFromEarlyCall": 0,
+     "goldFromFurnace": 0,
+     "goldFromClearBonus": 0,
+     "goldFromEvents": 0,
+     "towersBuilt": 0,
+     "towersSold": 0,
+     "upgrades": 0,
+     "specsChosen": 0,
+     "maxSpecsSimultaneous": 0,
+     "skillsUsed": 0,
+     "skillsUsedByKind": {
+      "overload": 0,
+      "arcStrike": 0
+     },
+     "gatesOpened": 0,
+     "eventsChosen": [],
+     "wavesCleared": 0,
+     "highestWaveReached": 1,
+     "juggernautKilled": false,
+     "bossKilled": false,
+     "bossKillPathProgress": null,
+     "bossPhaseReached": 0,
+     "revived": false,
+     "damageDealt": 0,
+     "damageByWave": {},
+     "combatSecondsByWave": {},
+     "fieldDpsByWave": {},
+     "goldEarned": 0,
+     "gateBonusTotal": 0,
+     "interestTotal": 0,
+     "earlyBonusTotal": 0,
+     "coreDamageTaken": 0,
+     "durationTicks": 46,
+     "leakedKinds": {},
+     "bossKillProgress": 1
+    }
+   }
+  }
+ ],
+ "actions": [
+  "build rivet@5,2 card[Rivet Gunner 🪙 50 Cheap, fast single shots.] ok=True gold 180->130",
+  "build cryo@4,6 card[Cryo Coil 🪙 60 Slows enemies in range.] ok=True gold 100->40",
+  "build rivet@9,5 card[Rivet Gunner 🪙 50 Cheap, fast single shots.] ok=True gold 143->93",
+  "upgrade 8,3 Mortar Lv.1 btns=['Upgrade · 70g Lv.2', 'Target: First', 'Sell · +62g'] -> lv2 spec=None gold=23",
+  "upgrade 8,3 Mortar Lv.2 btns=['Upgrade · 110g Lv.3', 'Target: First', 'Sell · +112g'] -> lv3 spec=None gold=242",
+  "upgrade 5,2 Rivet Gunner Lv.1 btns=['Upgrade · 40g Lv.2', 'Target: First', 'Sell · +35g'] -> lv2 spec=None gold=202",
+  "upgrade 5,2 Rivet Gunner Lv.2 btns=['Upgrade · 70g Lv.3', 'Target: First', 'Sell · +62g'] -> lv3 spec=None gold=132",
+  "upgrade 8,3 Mortar Lv.3 btns=['Cluster Shells · 160g Four sub-shells, huge coverage.', 'Concussion · 160g Hits stun for 0.8s.', 'Target: First', 'Sell · +189g'] -> lv4 spec=A gold=146",
+  "upgrade 4,6 Cryo Coil Lv.1 btns=['Upgrade · 50g Lv.2', 'Target: First', 'Sell · +42g'] -> lv2 spec=None gold=250",
+  "upgrade 4,6 Cryo Coil Lv.2 btns=['Upgrade · 80g Lv.3', 'Target: First', 'Sell · +77g'] -> lv3 spec=None gold=170",
+  "build mortar@2,6 card[Mortar 🪙 90 Splash damage. Cannot hit flyers.] ok=True gold 390->300",
+  "upgrade 9,5 Rivet Gunner Lv.1 btns=['Upgrade · 40g Lv.2', 'Target: First', 'Sell · +35g'] -> lv2 spec=None gold=412",
+  "upgrade 9,5 Rivet Gunner Lv.2 btns=['Upgrade · 70g Lv.3', 'Target: First', 'Sell · +62g'] -> lv3 spec=None gold=342",
+  "build cryo@8,6 card[Cryo Coil 🪙 60 Slows enemies in range.] ok=True gold 715->655",
+  "upgrade 5,2 Rivet Gunner Lv.3 btns=['Twin Barrels · 120g Hits two targets at once.', 'Piercing Rounds · 120g Ignores armor, 20% crit ×3.', 'Target: First', 'Sell · +112g'] -> lv4 spec=A gold=1135",
+  "upgrade 4,6 Cryo Coil Lv.3 btns=['Absolute Zero · 140g Every 4th shot freezes.', 'Frostbite Mark · 140g Slowed enemies take +25% damage.', 'Target: First', 'Sell · +133g'] -> lv4 spec=B gold=1245",
+  "build rivet@5,5 card[Rivet Gunner 🪙 50 Cheap, fast single shots.] ok=True gold 1245->1195",
+  "upgrade 2,6 Mortar Lv.1 btns=['Upgrade · 70g Lv.2', 'Target: First', 'Sell · +62g'] -> lv2 spec=None gold=1636",
+  "upgrade 2,6 Mortar Lv.2 btns=['Upgrade · 110g Lv.3', 'Target: First', 'Sell · +112g'] -> lv3 spec=None gold=1526",
+  "upgrade 9,5 Rivet Gunner Lv.3 btns=['Twin Barrels · 120g Hits two targets at once.', 'Piercing Rounds · 120g Ignores armor, 20% crit ×3.', 'Target: First', 'Sell · +112g'] -> lv4 spec=B gold=1731",
+  "build rivet@11,5 card[Rivet Gunner 🪙 50 Cheap, fast single shots.] ok=True gold 2256->2206",
+  "upgrade 5,5 Rivet Gunner Lv.1 btns=['Upgrade · 40g Lv.2', 'Target: First', 'Sell · +35g'] -> lv2 spec=None gold=2532",
+  "upgrade 5,5 Rivet Gunner Lv.2 btns=['Upgrade · 70g Lv.3', 'Target: First', 'Sell · +62g'] -> lv3 spec=None gold=2462"
+ ],
+ "events": [
+  "9.4s title loaded 5.32s startBtn='Start Defense' langBtn='中文' title=Gearforge Defense",
+  "11.6s after lang click startBtn='开始防守' title=发条工坊防线",
+  "14.8s back to en startBtn='Start Defense'",
+  "18.4s codex text: Codex & Unlocks | ⚙ Forge cores: 0 · 0 runs | Towers | Enemies | Unlocks | Relics | Feats | Rivet Gunner | Cheap, fast single shots. Range 2.6 · Twin Barrels/Piercing Rounds | 🪙50 | Mortar | Splash damage. Cannot hit flyers. Range 3.4 · Cluster Shells/Concussion | 🪙90 | Cryo Coil | Slows enemies in range. Range 2.4 · Absolute Zero/Frostbite Mark | 🪙60 | Tesla Arc | Lightning chains between enemies. Range 2.7 · Superconductor/Static Burst | 🔒 Unlocks after 1 runs | Rail Sniper | Huge range, huge ",
+  "21.8s run start prep: {\"phase\": \"prep\", \"wave\": 1, \"gold\": 180, \"core\": 20, \"prep\": 15, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [], \"boss\": [], \"stats\": {\"kills\": 0, \"leaks\": 0, \"leakDamageTotal\": 0, \"goldFromBounty\": 0, \"goldFromGateBonus\": 0, \"goldFromInterest\": 0, \"goldFromEarlyCall\": 0, \"goldFromFurnace\": 0, \"goldFromClearBonus\": 0, \"goldFromEvents\": 0, \"towersBuilt\": 0, \"towersSold\":",
+  "25.3s build rivet@5,2 ok=True gold=130",
+  "29.9s build cards: Rivet Gunner | 🪙 50 | Cheap, fast single shots. | Mortar | 🪙 90 | Splash damage. Cannot hit flyers. | Cryo Coil | 🪙 60 | Slows enemies in range. | Tesla Arc | 🔒 | Unlocks after 1 runs | Rail Sniper | 🔒 | Unlocks after 4 runs | Furnace | 🔒 | Unlocks after 5 runs | Overclock Beacon | 🔒 | Unlocks after 7 runs",
+  "30.7s after 2 towers: {\"phase\": \"prep\", \"wave\": 1, \"gold\": 40, \"core\": 20, \"prep\": 15, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 1, \"spec\": null}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 1, \"spec\": null}], \"boss\": [], \"stats\": {\"kills\": 0, \"leaks\": 0, \"leakDamageTotal\": 0, \"goldFromBounty\": 0, \"goldFromGateBonus\": 0, \"goldFromInterest\"",
+  "32.4s speed btn=3×",
+  "33.4s called wave1",
+  "35.1s FIRST KILL at 15.8s after start click (3x speed after builds)",
+  "38.3s wave -> 2 phase=prep gold=100 core=20 towers=2",
+  "40.8s build cryo@4,6 ok=True gold=40",
+  "40.9s prep w2 before call: {\"phase\": \"prep\", \"wave\": 2, \"gold\": 40, \"core\": 20, \"prep\": 8.433333333333357, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 1, \"spec\": null}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 1, \"spec\": null}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 1, \"spec\": null}], \"boss\": [], \"stats\": {\"kills\": 8, \"leaks\": 0, \"leakD",
+  "41.1s called wave 2 early gold=40 core=20",
+  "48.1s wave -> 3 phase=prep gold=143 core=20 towers=3",
+  "50.2s build rivet@9,5 ok=True gold=93",
+  "51.4s tower sheet Mortar Lv.1 btn0 bbox={'x': 265, 'y': 650.203125, 'width': 244, 'height': 55.796875} sheet={'x': 250, 'y': 564.359375, 'width': 780, 'height': 155.640625}",
+  "52.1s upgrade 8,3 -> lv2 spec=None gold=23",
+  "53.2s prep w3 before call: {\"phase\": \"prep\", \"wave\": 3, \"gold\": 23, \"core\": 20, \"prep\": 7.800000000000026, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 1, \"spec\": null}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 2, \"spec\": null}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 1, \"spec\": null}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 1, \"sp",
+  "54.0s called wave 3 early gold=23 core=20",
+  "61.1s wave -> 4 phase=eventChoice gold=152 core=20 towers=4",
+  "62.0s EVENT wave4: ['Shortcut Collapse ▲ +200 gold now ▼ One shortcut gate seals forever', 'Heartgear Resonance ▲ Core +5 HP ▼ Next wave +6 Runners']",
+  "65.6s event chose idx0",
+  "68.6s tower sheet Mortar Lv.2 btn0 bbox={'x': 265, 'y': 650.203125, 'width': 244, 'height': 55.796875} sheet={'x': 250, 'y': 564.359375, 'width': 780, 'height': 155.640625}",
+  "69.5s upgrade 8,3 -> lv3 spec=None gold=242",
+  "72.1s tower sheet Rivet Gunner Lv.1 btn0 bbox={'x': 265, 'y': 650.203125, 'width': 244, 'height': 55.796875} sheet={'x': 250, 'y': 564.359375, 'width': 780, 'height': 155.640625}",
+  "73.1s upgrade 5,2 -> lv2 spec=None gold=202",
+  "76.5s tower sheet Rivet Gunner Lv.2 btn0 bbox={'x': 265, 'y': 650.203125, 'width': 244, 'height': 55.796875} sheet={'x': 250, 'y': 564.359375, 'width': 780, 'height': 155.640625}",
+  "78.2s upgrade 5,2 -> lv3 spec=None gold=132",
+  "100.6s wave -> 5 phase=prep gold=306 core=20 towers=4",
+  "105.0s tower sheet Mortar Lv.3 btn0 bbox={'x': 265, 'y': 635.90625, 'width': 180.75, 'height': 70.09375} sheet={'x': 250, 'y': 550.0625, 'width': 780, 'height': 169.9375}",
+  "106.2s upgrade 8,3 -> lv4 spec=A gold=146",
+  "110.2s prep w5 before call: {\"phase\": \"prep\", \"wave\": 5, \"gold\": 146, \"core\": 20, \"prep\": 6.000000000000032, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 3, \"spec\": null}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 1, \"spec\": null}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 1, \"sp",
+  "114.7s call wave fail w5: Locator.click: Timeout 3000ms exceeded.\nCall log:\n  - waiting for locator(\"#next-wave-btn\")\n    - locator resolved to <button class=\"\" id=\"next-wave-btn\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <button class=\"act-btn ghost\">Target: First</button> from <div id=\"tower-sheet\" class=\"sheet on\">…</div> subtree intercepts pointer events\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <button class=\"act-btn ghost\">Target: First</button> from <div id=\"tower-sheet\" class=\"sheet on\">…</div> subtree intercepts pointer events\n    - retrying click action\n      - waiting 100ms\n    - waiting for element to be visible, enabled and stable\n    - element is visible, enabled and stable\n    - scrolling into view if needed\n    - done scrolling\n",
+  "115.5s prep w5 before call: {\"phase\": \"prep\", \"wave\": 5, \"gold\": 146, \"core\": 20, \"prep\": 0.9666666666667098, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 3, \"spec\": null}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 1, \"spec\": null}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 1, \"s",
+  "120.0s call wave fail w5: Locator.click: Timeout 3000ms exceeded.\nCall log:\n  - waiting for locator(\"#next-wave-btn\")\n    - locator resolved to <button class=\"\" id=\"next-wave-btn\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n      - waiting 100ms\n    - waiting for element to be visible, enabled and stable\n    - element is not visible\n  - retrying click action\n    - waiting 500ms\n    - waiting for element to be visible, enabled and stable\n",
+  "137.2s wave -> 6 phase=prep gold=300 core=20 towers=4",
+  "138.9s tower sheet Cryo Coil Lv.1 btn0 bbox={'x': 265, 'y': 650.203125, 'width': 244, 'height': 55.796875} sheet={'x': 250, 'y': 564.359375, 'width': 780, 'height': 155.640625}",
+  "139.9s upgrade 4,6 -> lv2 spec=None gold=250",
+  "142.4s tower sheet Cryo Coil Lv.2 btn0 bbox={'x': 265, 'y': 650.203125, 'width': 244, 'height': 55.796875} sheet={'x': 250, 'y': 564.359375, 'width': 780, 'height': 155.640625}",
+  "143.6s upgrade 4,6 -> lv3 spec=None gold=170",
+  "145.1s prep w6 before call: {\"phase\": \"prep\", \"wave\": 6, \"gold\": 170, \"core\": 20, \"prep\": 7.033333333333362, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 3, \"spec\": null}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 3, \"spec\": null}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 1, \"sp",
+  "146.0s called wave 6 early gold=170 core=20",
+  "154.1s wave -> 7 phase=prep gold=390 core=20 towers=4",
+  "157.8s build mortar@2,6 ok=True gold=300",
+  "158.0s prep w7 before call: {\"phase\": \"prep\", \"wave\": 7, \"gold\": 300, \"core\": 20, \"prep\": 9.966666666666685, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 3, \"spec\": null}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 3, \"spec\": null}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 1, \"sp",
+  "158.9s called wave 7 early gold=300 core=20",
+  "167.8s wave -> 8 phase=prep gold=452 core=14 towers=5",
+  "170.5s tower sheet Rivet Gunner Lv.1 btn0 bbox={'x': 265, 'y': 650.203125, 'width': 244, 'height': 55.796875} sheet={'x': 250, 'y': 564.359375, 'width': 780, 'height': 155.640625}",
+  "172.1s upgrade 9,5 -> lv2 spec=None gold=412",
+  "174.5s tower sheet Rivet Gunner Lv.2 btn0 bbox={'x': 265, 'y': 650.203125, 'width': 244, 'height': 55.796875} sheet={'x': 250, 'y': 564.359375, 'width': 780, 'height': 155.640625}",
+  "175.6s upgrade 9,5 -> lv3 spec=None gold=342",
+  "176.1s prep w8 before call: {\"phase\": \"prep\", \"wave\": 8, \"gold\": 342, \"core\": 14, \"prep\": 3.6333333333333737, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 3, \"spec\": null}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 3, \"spec\": null}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 3, \"s",
+  "176.7s called wave 8 early gold=342 core=14",
+  "187.6s wave -> 9 phase=eventChoice gold=565 core=11 towers=5",
+  "188.4s EVENT wave9: ['Rust Infighting ▲ Next wave enemies hurt each other ▼ Next wave bounty -50%', 'Scrap Auction ▲ +150 gold now ▼ Next wave +15% HP']",
+  "190.6s event chose idx1",
+  "192.9s build cryo@8,6 ok=True gold=655",
+  "193.0s prep w9 before call: {\"phase\": \"prep\", \"wave\": 9, \"gold\": 655, \"core\": 11, \"prep\": 10.566666666666682, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 3, \"spec\": null}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 3, \"spec\": null}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 3, \"s",
+  "193.3s called wave 9 early gold=655 core=11",
+  "202.0s wave -> 10 phase=prep gold=912 core=11 towers=6",
+  "203.2s prep w10 before call: {\"phase\": \"prep\", \"wave\": 10, \"gold\": 912, \"core\": 11, \"prep\": 9.966666666666685, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 3, \"spec\": null}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 3, \"spec\": null}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 3, \"s",
+  "207.3s called wave 10 early gold=912 core=11",
+  "210.1s BOSS seen [{'kind': 'juggernaut', 'hp': 3423, 'max': 3422.6651472283806, 'x': 2.1, 'y': 1}]",
+  "215.3s wave10 combat: {\"phase\": \"combat\", \"wave\": 10, \"gold\": 1017, \"core\": 11, \"prep\": 7.100000000000028, \"enemies\": 3, \"remain\": 3, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 3, \"spec\": null}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 3, \"spec\": null}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 3,",
+  "216.3s overload clicked w10",
+  "224.2s wave -> 11 phase=prep gold=1255 core=11 towers=6",
+  "227.6s tower sheet Rivet Gunner Lv.3 btn0 bbox={'x': 265, 'y': 630.703125, 'width': 180.75, 'height': 75.296875} sheet={'x': 250, 'y': 544.859375, 'width': 780, 'height': 175.140625}",
+  "228.8s upgrade 5,2 -> lv4 spec=A gold=1135",
+  "230.2s prep w11 before call: {\"phase\": \"prep\", \"wave\": 11, \"gold\": 1135, \"core\": 11, \"prep\": 7.400000000000027, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 3, \"spec\": null}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 3, \"s",
+  "230.8s called wave 11 early gold=1135 core=11",
+  "251.7s wave -> 12 phase=prep gold=1385 core=2 towers=6",
+  "254.3s tower sheet Cryo Coil Lv.3 btn1 bbox={'x': 454.75, 'y': 616.40625, 'width': 180.75, 'height': 89.59375} sheet={'x': 250, 'y': 530.5625, 'width': 780, 'height': 189.4375}",
+  "255.5s upgrade 4,6 -> lv4 spec=B gold=1245",
+  "260.0s build rivet@5,5 ok=True gold=1195",
+  "260.1s prep w12 before call: {\"phase\": \"prep\", \"wave\": 12, \"gold\": 1195, \"core\": 2, \"prep\": 6.633333333333363, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 4, \"spec\": \"B\"}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 3, \"spe",
+  "261.5s called wave 12 early gold=1195 core=2",
+  "277.4s REVIVE offer: The Heartgear is failing! | Revive once: core back to 8 HP, field cleared, +100 gold. | Revive (ad / share) | Let it fall",
+  "277.5s revive offer: {\"phase\": \"reviveOffer\", \"wave\": 12, \"gold\": 1353, \"core\": 0, \"prep\": 5.333333333333368, \"enemies\": 6, \"remain\": 6, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 4, \"spec\": \"B\"}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": ",
+  "280.3s after revive click phase=prep core=8 gold=1453",
+  "296.3s wave -> 13 phase=prep gold=1706 core=5 towers=7",
+  "297.8s tower sheet Mortar Lv.1 btn0 bbox={'x': 265, 'y': 650.203125, 'width': 244, 'height': 55.796875} sheet={'x': 250, 'y': 564.359375, 'width': 780, 'height': 155.640625}",
+  "298.7s upgrade 2,6 -> lv2 spec=None gold=1636",
+  "301.4s tower sheet Mortar Lv.2 btn0 bbox={'x': 265, 'y': 650.203125, 'width': 244, 'height': 55.796875} sheet={'x': 250, 'y': 564.359375, 'width': 780, 'height': 155.640625}",
+  "302.4s upgrade 2,6 -> lv3 spec=None gold=1526",
+  "303.3s prep w13 before call: {\"phase\": \"prep\", \"wave\": 13, \"gold\": 1526, \"core\": 5, \"prep\": 6.100000000000032, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 4, \"spec\": \"B\"}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 3, \"spe",
+  "304.4s called wave 13 early gold=1526 core=5",
+  "313.2s wave -> 14 phase=eventChoice gold=1851 core=5 towers=7",
+  "314.1s EVENT wave14: ['Overcharged Grid ▲ Skill cooldowns -30% this run ▼ 2 random towers disabled 10s', 'Rust Infighting ▲ Next wave enemies hurt each other ▼ Next wave bounty -50%']",
+  "317.6s event chose idx0",
+  "321.9s tower sheet Rivet Gunner Lv.3 btn1 bbox={'x': 454.75, 'y': 630.703125, 'width': 180.75, 'height': 75.296875} sheet={'x': 250, 'y': 544.859375, 'width': 780, 'height': 175.140625}",
+  "323.0s upgrade 9,5 -> lv4 spec=B gold=1731",
+  "323.9s prep w14 before call: {\"phase\": \"prep\", \"wave\": 14, \"gold\": 1731, \"core\": 5, \"prep\": 5.366666666666701, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 4, \"spec\": \"B\"}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 4, \"spe",
+  "327.4s called wave 14 early gold=1731 core=5",
+  "335.4s overload w14 enemies=13",
+  "340.1s wave -> 15 phase=prep gold=2256 core=5 towers=7",
+  "343.7s build rivet@11,5 ok=True gold=2206",
+  "344.0s prep w15 before call: {\"phase\": \"prep\", \"wave\": 15, \"gold\": 2206, \"core\": 5, \"prep\": 9.60000000000002, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 4, \"spec\": \"B\"}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 4, \"spec",
+  "345.0s called wave 15 early gold=2206 core=5",
+  "364.1s wave -> 16 phase=prep gold=2572 core=3 towers=8",
+  "367.4s tower sheet Rivet Gunner Lv.1 btn0 bbox={'x': 265, 'y': 650.203125, 'width': 244, 'height': 55.796875} sheet={'x': 250, 'y': 564.359375, 'width': 780, 'height': 155.640625}",
+  "369.1s upgrade 5,5 -> lv2 spec=None gold=2532",
+  "372.3s tower sheet Rivet Gunner Lv.2 btn0 bbox={'x': 265, 'y': 650.203125, 'width': 244, 'height': 55.796875} sheet={'x': 250, 'y': 564.359375, 'width': 780, 'height': 155.640625}",
+  "373.5s upgrade 5,5 -> lv3 spec=None gold=2462",
+  "374.9s prep w16 before call: {\"phase\": \"prep\", \"wave\": 16, \"gold\": 2462, \"core\": 3, \"prep\": 3.066666666666709, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 4, \"spec\": \"B\"}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 4, \"spe",
+  "378.0s call wave fail w16: Locator.click: Timeout 3000ms exceeded.\nCall log:\n  - waiting for locator(\"#next-wave-btn\")\n    - locator resolved to <button class=\"\" id=\"next-wave-btn\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <div id=\"tower-actions\">…</div> from <div id=\"tower-sheet\" class=\"sheet on\">…</div> subtree intercepts pointer events\n    - retrying click action\n    - waiting 20ms\n    - waiting for element to be visible, enabled and stable\n    - element is visible, enabled and stable\n    - scrolling into view if needed\n    - done scrolling\n    - <div id=\"tower-actions\">…</div> from <div id=\"tower-sheet\" class=\"sheet on\">…</div> subtree intercepts pointer events\n  - retrying click action\n    - waiting 100ms\n    - waiting for element to be visible, enabled and stable\n    - element is not stable\n  - retrying click action\n    - waiting 100ms\n    - waiting for element to be visible, enabled and stable\n    - element is visible, enabled and stable\n    - scrolling into view if needed\n    - done scrolling\n    - <div id=\"tower-actions\">…</div> from <div id=\"tower-sheet\" class=\"sheet on\">…</div> subtree intercepts pointer events\n  - retrying click action\n    - waiting 500ms\n",
+  "435.9s SETTLEMENT: The forge has fallen | Fell on wave 16 | Kills | 326 | Leaks | 27 | Gold earned | 4180 | Shortcut bounty | 0 | Interest earned | 297 | Run time | 9:56 | What got through: Wasp Drone×16 · Scrapper×5 · Mender×5 · Splitter×1 | ⚙ Forge cores earned: 113 | 🎉 Unlocked: Tesla Arc tower! | Next unlock: Daily Seed + Seed Capital relic (finish 1 more run(s)) | Double cores (ad / share) | Share score card | Restart | Quit to Title",
+  "436.0s settlement: {\"phase\": \"lost\", \"wave\": 16, \"gold\": 2600, \"core\": 0, \"prep\": 0, \"enemies\": 3, \"remain\": 3, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 4, \"spec\": \"B\"}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 4, \"spec\": \"B\"}, {\"kind",
+  "436.1s final desktop: {\"phase\": \"lost\", \"wave\": 16, \"gold\": 2600, \"core\": 0, \"prep\": 0, \"enemies\": 3, \"remain\": 3, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [{\"kind\": \"rivet\", \"col\": 5, \"row\": 2, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"mortar\", \"col\": 8, \"row\": 3, \"level\": 4, \"spec\": \"A\"}, {\"kind\": \"cryo\", \"col\": 4, \"row\": 6, \"level\": 4, \"spec\": \"B\"}, {\"kind\": \"rivet\", \"col\": 9, \"row\": 5, \"level\": 4, \"spec\": \"B\"}, {\"kind",
+  "438.8s after restart click: {\"phase\": \"prep\", \"wave\": 1, \"gold\": 180, \"core\": 20, \"prep\": 15, \"enemies\": 0, \"remain\": 0, \"gates\": {\"A\": false, \"B\": false, \"cooldownLeft\": 0}, \"towers\": [], \"boss\": [], \"stats\": {\"kills\": 0, \"leaks\": 0, \"leakDamageTotal\": 0, \"goldFromBounty\": 0, \"goldFromGateBonus\": 0, \"goldFromInterest\": 0, \"goldFromEarlyCall\": 0, \"goldFromFurnace\": 0, \"goldFromClearBonus\": 0, \"goldFromEvents\": 0, \"towersBuilt\": 0, \"towersSold\":",
+  "449.6s mobile title start='Start Defense'",
+  "452.8s mobile cell=27px board=378x243 ox=6 oy=142",
+  "454.6s mobile build sheet on=1 cards=Rivet Gunner | 🪙 50 | Cheap, fast single shots. | Mortar | 🪙 90 | Splash damage. Cannot hit flyers. | Cryo Coil | 🪙 60 | Slows enemies in range. | Tesla Arc | 🔒 | Unlocks after 1 runs | Rail Sniper | 🔒 | Unlocks after 4 runs | Furnace | 🔒 | Unlocks after 5 runs | Overclock Beacon | 🔒 | Unlocks after",
+  "455.9s mobile after build {'phase': 'prep', 'gold': 130, 'towers': 1}",
+  "460.3s mobile combat {'phase': 'combat', 'wave': 1, 'enemies': 5, 'core': 20} errors=[] failed=[]"
+ ],
+ "load_s": 5.32,
+ "first_kill_s": 15.8,
+ "run_seconds": 416.7,
+ "revived": true,
+ "settlement": true,
+ "spec_done": true,
+ "event_count": 3,
+ "overload_used": 2,
+ "mobile_cell": 27,
+ "mobile_board": [
+  378,
+  243
+ ],
+ "mobile_errors": [],
+ "mobile_failed": []
+}

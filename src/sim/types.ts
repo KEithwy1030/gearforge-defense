@@ -1,0 +1,291 @@
+// Gearforge Defense 模拟层契约类型（DESIGN.md 第 9 节）。
+// sim 是纯逻辑：不碰 Phaser/DOM/localStorage，不用 Math.random/Date.now。
+// 场景层只读 SimState 快照 + 消费 SimEvent 队列做表现，写入口只有 PlayerAction。
+
+export type Seed = number; // uint32
+export type TowerKind = 'rivet' | 'mortar' | 'cryo' | 'tesla' | 'sniper' | 'furnace' | 'beacon';
+export type EnemyKind =
+  | 'scrapper' | 'runner' | 'plated' | 'wasp' | 'splitter' | 'mender'
+  | 'aegis' | 'bomber' | 'summoner' | 'juggernaut' | 'rustKing';
+export type SpecId = 'A' | 'B';
+export type TargetMode = 'first' | 'strong' | 'weak';
+export type Phase = 'prep' | 'combat' | 'eventChoice' | 'reviveOffer' | 'won' | 'lost';
+export type MapId = 'sCurve' | 'twinFoundry' | 'ringworks';
+export type Difficulty = 'normal' | 'hard' | 'endless' | 'overdrive';
+export type SkillId = 'overload' | 'arcStrike';
+export type Affix = 'swift' | 'regen' | 'armored';
+
+export interface RunConfig {
+  mapId: MapId;
+  difficulty: Difficulty;
+  unlockedTowers: TowerKind[];
+  /** 已解锁技能；省略 = 两个都可用（场景层按存档传，电弧打击是局外解锁）。 */
+  unlockedSkills?: SkillId[];
+  /** 兼容画面层口径：电弧打击是否已解锁（unlockedSkills 未传时生效）。 */
+  arcStrikeUnlocked?: boolean;
+  /** 跳过表现类事件（damage/towerFired/chain/splash），机器人批量验平衡用。 */
+  quietEvents?: boolean;
+  relicId: string | null;
+  eventPool: string[]; // 本局可用事件卡 id
+  balance: BalanceTable; // 全部数值表，数据不是代码
+}
+
+// ---------- 状态（场景层只读） ----------
+export interface SimState {
+  tick: number; // 已跑步数，时间 = tick/30
+  phase: Phase;
+  wave: number; // 1..20（无尽 >20）
+  gold: number;
+  coreHp: number;
+  coreHpMax: number;
+  prepSecondsLeft: number;
+  /** 第 1 波布防不限时（点开波才开始），此时 prepSecondsLeft 不倒数、提前奖为 0。 */
+  prepUnlimited: boolean;
+  gates: { A: boolean; B: boolean; cooldownLeft: number };
+  /** 被事件「捷径塌方」永久关闭的门（本局）。 */
+  gatesDisabled: { A: boolean; B: boolean };
+  skillCooldowns: { overload: number; arcStrike: number };
+  /** 蒸汽过载剩余秒数（>0 时全场射速 ×2）。 */
+  overloadLeft: number;
+  towers: TowerState[];
+  enemies: EnemyState[];
+  projectiles: ProjectileState[];
+  /** 种子决定的障碍格（齿轮柱/熔炉坑），不可建塔。 */
+  obstacles: { col: number; row: number }[];
+  pendingEventChoice: [string, string] | null;
+  /** 本波剩余敌人（场上 + 待生成），HUD 显示用。 */
+  enemiesRemaining: number;
+  arcStrikeUnlocked: boolean;
+  stats: RunStats;
+}
+
+export interface TowerState {
+  id: number;
+  kind: TowerKind;
+  col: number;
+  row: number;
+  level: 1 | 2 | 3 | 4; // 4 = 已选专精
+  spec: SpecId | null;
+  targetMode: TargetMode;
+  cooldownLeft: number;
+  disabledLeft: number;
+  invested: number; // 总投入（卖塔返还按此算）
+  overcharge: number; // 过载层数（金币 sink，每层 +15%）
+}
+
+export interface EnemyState {
+  id: number;
+  kind: EnemyKind;
+  x: number;
+  y: number; // 格坐标浮点（格中心为整数坐标）
+  hp: number;
+  hpMax: number;
+  shield: number;
+  shieldMax: number;
+  speed: number; // 当前有效速度（格/秒，含减速/词缀/阶段）
+  flying: boolean;
+  elite: boolean;
+  affix: Affix | null;
+  slowPct: number; // 0..1 当前减速比例
+  slowLeft: number;
+  stunLeft: number;
+  pathProgress: number; // 沿路径进度 0..1（索敌 first 用）
+  bounty: number; // 击杀基础赏金（不含捷径加成）
+  gateBonus: number; // 击杀时额外捷径赏金（出生时门状态快照）
+  leakDamage: number;
+  bossPhase: 0 | 1 | 2 | 3; // 0 = 非 Boss
+}
+
+export interface ProjectileState {
+  id: number;
+  fromTowerId: number;
+  x: number;
+  y: number;
+  targetEnemyId: number | null; // 迫击炮为 null（打落点）
+  targetX: number;
+  targetY: number;
+  splashRadius: number; // 0 = 单体
+  damage: number;
+}
+
+export interface RunStats {
+  kills: number;
+  leaks: number;
+  leakDamageTotal: number;
+  goldFromBounty: number;
+  goldFromGateBonus: number;
+  goldFromInterest: number;
+  goldFromEarlyCall: number;
+  goldFromFurnace: number;
+  goldFromClearBonus: number;
+  goldFromEvents: number;
+  towersBuilt: number;
+  towersSold: number;
+  upgrades: number;
+  specsChosen: number;
+  maxSpecsSimultaneous: number;
+  skillsUsed: number;
+  skillsUsedByKind: { overload: number; arcStrike: number };
+  gatesOpened: number;
+  eventsChosen: string[];
+  wavesCleared: number;
+  highestWaveReached: number;
+  juggernautKilled: boolean;
+  bossKilled: boolean;
+  /** Boss 被击杀时的 pathProgress（成就「第一个弯道前击杀」判定用），未杀为 null。 */
+  bossKillPathProgress: number | null;
+  bossPhaseReached: number;
+  revived: boolean;
+  damageDealt: number;
+  /** 每波造成的总伤害 / 战斗秒数（翻盘倍率验证与结算用）。 */
+  damageByWave: Record<number, number>;
+  combatSecondsByWave: Record<number, number>;
+  /** 每波开始时全场理论单体 DPS（翻盘倍率验证用）。 */
+  fieldDpsByWave: Record<number, number>;
+  // ---- 结算/HUD 别名字段（与上面细项同源同步，场景层直接读） ----
+  goldEarned: number;
+  gateBonusTotal: number;
+  interestTotal: number;
+  earlyBonusTotal: number;
+  coreDamageTaken: number;
+  durationTicks: number;
+  leakedKinds: Partial<Record<EnemyKind, number>>;
+  /** Boss 被击杀时路径进度，未击杀为 1。 */
+  bossKillProgress: number;
+}
+
+// ---------- 玩家动作（场景层 -> sim，唯一写入口） ----------
+export type PlayerAction =
+  | { type: 'build'; kind: TowerKind; col: number; row: number }
+  | { type: 'upgrade'; towerId: number }
+  | { type: 'chooseSpec'; towerId: number; spec: SpecId }
+  | { type: 'sell'; towerId: number }
+  | { type: 'setTargetMode'; towerId: number; mode: TargetMode }
+  | { type: 'callWaveEarly' }
+  | { type: 'toggleGate'; gate: 'A' | 'B' }
+  | { type: 'useOverload' }
+  | { type: 'useArcStrike'; x: number; y: number }
+  | { type: 'chooseEvent'; eventId: string }
+  | { type: 'acceptRevive' }
+  | { type: 'declineRevive' }
+  /** 补给空投发奖（DESIGN 10.2：每局 1 次 +150 金币，广告/分享成功后场景层派发）。 */
+  | { type: 'grantAirdrop' }
+  /** 塔过载：可重复购买的金币出口，每层 +15% 伤害/产出/光环。 */
+  | { type: 'overcharge'; towerId: number };
+
+// ---------- 事件（sim -> 场景层，表现与埋点共用一份） ----------
+export type SimEvent =
+  | { type: 'waveStarted'; wave: number; earlyCallBonus: number; interestPaid: number }
+  | { type: 'waveCleared'; wave: number; clearBonus: number; furnacePaid: number }
+  | { type: 'enemySpawned'; enemyId: number; kind: EnemyKind; elite: boolean }
+  | { type: 'enemyKilled'; enemyId: number; kind: EnemyKind; x: number; y: number; bounty: number; gateBonus: number; elite: boolean }
+  | { type: 'enemyLeaked'; enemyId: number; kind: EnemyKind; coreDamage: number; coreHpLeft: number }
+  | { type: 'towerBuilt' | 'towerUpgraded' | 'towerSold'; towerId: number; kind: TowerKind; goldAfter: number }
+  | { type: 'specChosen'; towerId: number; kind: TowerKind; spec: SpecId }
+  | { type: 'gateToggled'; gate: 'A' | 'B'; open: boolean; cause?: 'player' | 'collapse' }
+  | { type: 'skillUsed'; skill: SkillId; x?: number; y?: number }
+  | { type: 'eventOffered'; options: [string, string] }
+  | { type: 'eventChosen'; eventId: string }
+  | { type: 'bossPhase'; phase: 1 | 2 | 3 }
+  | { type: 'reviveOffered' }
+  | { type: 'revived'; coreHp: number }
+  | { type: 'runWon'; stats: RunStats }
+  | { type: 'runLost'; wave: number; stats: RunStats }
+  | { type: 'actionRejected'; action: PlayerAction['type']; reason: string }
+  // 以下为表现层扩展事件（契约之外的补充，场景层可忽略）：
+  | { type: 'towerFired'; towerId: number; kind: TowerKind; x: number; y: number; targetX: number; targetY: number; targetEnemyIds: number[] }
+  | { type: 'damage'; enemyId: number; x: number; y: number; amount: number; crit?: boolean }
+  | { type: 'chain'; points: { x: number; y: number }[] }
+  | { type: 'splash'; x: number; y: number; radius: number; kind: TowerKind }
+  | { type: 'airdropGranted'; gold: number }
+  | { type: 'towerOvercharged'; towerId: number; stacks: number }
+  | { type: 'enemyStunned'; enemyId: number; seconds: number }
+  | { type: 'towerDisabled'; towerId: number; seconds: number };
+
+export interface Sim {
+  readonly state: Readonly<SimState>;
+  dispatch(action: PlayerAction): SimEvent[]; // 非法动作返回 actionRejected，不抛异常
+  step(): SimEvent[]; // 推进 1/30 秒
+}
+
+// ---------- 数值表（BalanceTable：DESIGN.md 第 2/4/6 节表格的数据化） ----------
+export interface TowerLevelStats {
+  cost: number;
+  damage: number; // 每发伤害（不攻击的塔为 0）
+  fireRate: number; // 发/秒
+  range: number; // 格
+  splashRadius?: number;
+  slowPct?: number; // 0..1
+  slowSeconds?: number;
+  chainCount?: number; // 电弧连锁跳数（含首目标）
+  chainDecay?: number; // 每跳伤害倍率
+  auraRadius?: number;
+  auraFireRatePct?: number; // 0.35 = +35%
+  auraDamagePct?: number;
+  auraRangePct?: number;
+  payout?: number; // 熔炉每波产出
+}
+
+export interface TowerBalance {
+  levels: [TowerLevelStats, TowerLevelStats, TowerLevelStats];
+  specA: TowerLevelStats;
+  specB: TowerLevelStats;
+}
+
+export interface EnemyBalance {
+  hp: number;
+  speed: number; // 格/秒
+  bounty: number;
+  leakDamage: number;
+  armor?: number; // 每发固定减伤
+  flying?: boolean;
+  shield?: number;
+}
+
+export interface WaveGroup {
+  kind: EnemyKind;
+  count: number;
+  /** 本组中精英数量（从组内第一个起算；DESIGN 波次表写死的精英，如第 16 波）。 */
+  eliteCount?: number;
+}
+
+export interface WaveBalance {
+  groups: WaveGroup[];
+  interval: number; // 生成间隔秒
+}
+
+export interface BalanceTable {
+  startGold: number;
+  coreHp: number;
+  prepSeconds: number;
+  earlyCallGoldPerSec: number;
+  earlyCallCap: number;
+  interestRate: number;
+  interestCap: number;
+  gateCloseCost: number;
+  gateCooldownSeconds: number;
+  gateBountyBonusPerGate: number; // 0.55
+  sellRate: number;
+  furnaceSellRate: number;
+  furnaceCap: number;
+  obstacleCount: number;
+  hpBase: number; // hpMult(w) = hpBase^(w-1)，调参旋钮①
+  bountyRatePerWave: number; // bountyMult(w) = 1 + rate*(w-1)
+  speedRatePerWave: number;
+  speedCap: number;
+  clearBonusBase: number;
+  clearBonusPerWave: number;
+  eliteHpMult: number;
+  eliteBountyMult: number;
+  reviveCoreHp: number;
+  reviveGold: number;
+  skills: {
+    overload: { cooldown: number; duration: number; fireRateMult: number };
+    arcStrike: { cooldown: number; radius: number; baseDamage: number; damagePerWave: number; stunSeconds: number };
+    killCooldownReduction: number;
+  };
+  difficulty: Record<Difficulty, { hpMult: number; bountyMult: number; eliteFromWave: number | null }>;
+  towers: Record<TowerKind, TowerBalance>;
+  enemies: Record<EnemyKind, EnemyBalance>;
+  waves: WaveBalance[]; // 20 波写死
+}

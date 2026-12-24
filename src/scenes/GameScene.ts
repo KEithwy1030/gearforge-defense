@@ -90,7 +90,10 @@ interface TowerView {
 interface EnemyView {
   c: Phaser.GameObjects.Container;
   sprite: Phaser.GameObjects.Sprite;
+  outline: Phaser.GameObjects.Sprite; // 深色剪影描边: 同色怪叠在一起也能分清轮廓
+  halo: Phaser.GameObjects.Image; // 精英/Boss 低曝光晕(普通怪隐藏)
   shadow: Phaser.GameObjects.Sprite;
+  sepX: number; sepY: number; // 渲染分离偏移(平滑跟随目标, 不抖)
   bar: Phaser.GameObjects.Graphics;
   ring: Phaser.GameObjects.Graphics;
   flashUntil: number;
@@ -399,7 +402,7 @@ export class GameScene extends Phaser.Scene {
         const x = this.px(c, r), y = this.py(c, r);
         const plate = this.add.image(x, y, 'floor-plate')
           .setDisplaySize(this.cell, this.cell)
-          .setTint((c + r) % 2 === 0 ? 0xcdb088 : 0xa98a63);
+          .setTint((c + r) % 2 === 0 ? 0xbea27a : 0x9c8060);
         bake.add(plate);
       }
     }
@@ -417,10 +420,21 @@ export class GameScene extends Phaser.Scene {
       const [c, r] = key2.split(',').map(Number);
       const vert = (isP(c, r - 1) || isP(c, r + 1)) && !(isP(c - 1, r) && isP(c + 1, r));
       const img = this.add.image(this.px(c, r), this.py(c, r), 'path-track')
-        .setDisplaySize(this.cell, this.cell).setTint(0xf2dcb2);
+        .setDisplaySize(this.cell, this.cell).setTint(0xb99a72);
       if (this.portrait ? !vert : vert) img.setRotation(Math.PI / 2);
       bake.add(img);
     }
+    // 路径压暗成深色走廊: 暖色敌人站在深底上才跳得出来(旧版路径与怪同为棕金, 糊成一片)
+    const pathShade = this.add.graphics();
+    for (const key2 of paths) {
+      const [c, r] = key2.split(',').map(Number);
+      const dc = this.portrait ? r : c, dr = this.portrait ? c : r;
+      pathShade.fillStyle(0x180f07, 0.42)
+        .fillRect(dc * this.cell + 2, dr * this.cell + 2, this.cell - 4, this.cell - 4);
+      pathShade.lineStyle(1.5, 0x000000, 0.35)
+        .strokeRect(dc * this.cell + 2, dr * this.cell + 2, this.cell - 4, this.cell - 4);
+    }
+    bake.add(pathShade);
     (['A', 'B'] as const).filter((g) => MAPS[this.currentMap].gates[g]).forEach((g) => {
       const open = gates?.[g] ?? false;
       const corr = MAPS[this.currentMap].gates[g]!.corridor;
@@ -895,7 +909,7 @@ export class GameScene extends Phaser.Scene {
         }
         d -= segs[i];
       }
-      const size = ENEMIES[e.kind].size * (this.cell / 64) * 1.32 * (0.9 + (this.previewEnemies.indexOf(e) % 5) * 0.055);
+      const size = ENEMIES[e.kind].size * (this.cell / 64) * 1.12 * (0.9 + (this.previewEnemies.indexOf(e) % 5) * 0.055);
       e.sprite.setPosition(this.px(x, y), this.py(x, y) + this.cell * 0.34 + Math.sin(time / 180 + e.t * 40) * 2)
         .setDisplaySize(size, size);
     }
@@ -2116,6 +2130,54 @@ export class GameScene extends Phaser.Scene {
         this.towerViews.delete(id);
       }
     }
+    // 敌人渲染分离(表现层, sim 位置零改动): 近距邻居互斥 + 按 id 金色角环绕错位,
+    // 目标偏移在下方平滑跟随(时间常数 ~110ms)不抖; 血条/敌意圈/影都在容器内, 随偏移走。
+    const sepTarget = new Map<number, { x: number; y: number }>();
+    {
+      const pos = state.enemies.map((e) => ({
+        e, x: this.px(e.x, e.y), y: this.py(e.x, e.y),
+        r: Math.min(this.cell * 0.66, ENEMIES[e.kind].size * (this.cell / 64) * 0.44) * (e.elite ? 1.2 : 1),
+        boss: e.kind === 'juggernaut' || e.kind === 'rustKing',
+      }));
+      // 迭代松弛: 在虚拟位置上反复互斥, 团内部的力不再互相抵消, 整团摊成盘面
+      const vx = pos.map((a) => a.x), vy = pos.map((a) => a.y);
+      const near = pos.map(() => 0);
+      for (let iter = 0; iter < 6; iter++) {
+        for (let i = 0; i < pos.length; i++) {
+          for (let j = i + 1; j < pos.length; j++) {
+            const a = pos[i], b = pos[j];
+            let dx = vx[j] - vx[i], dy = (vy[j] - vy[i]) * 1.4; // 纵向压缩: 椭圆分离不推出路径行
+            const want = (a.r + b.r) * 0.95;
+            let d = Math.hypot(dx, dy);
+            if (d >= want) continue;
+            if (iter === 0) { near[i]++; near[j]++; }
+            if (d < 0.01) { // 同格重合: 按 id 对确定方向, 每对固定不乱跳
+              const ang = Math.min(a.e.id, b.e.id) * 2.399963 + (Math.max(a.e.id, b.e.id) % 7) * 0.9;
+              dx = Math.cos(ang); dy = Math.sin(ang); d = 1;
+            }
+            const sep = (want - Math.min(d, want)) * 0.85;
+            const wa = a.boss ? 0 : a.e.elite ? 0.35 : 1;
+            const wb = b.boss ? 0 : b.e.elite ? 0.35 : 1;
+            const ws = wa + wb || 1;
+            vx[i] -= (dx / d) * sep * (wa / ws); vy[i] -= (dy / d) * sep * (wa / ws) / 1.4;
+            vx[j] += (dx / d) * sep * (wb / ws); vy[j] += (dy / d) * sep * (wb / ws) / 1.4;
+          }
+        }
+      }
+      const acc = pos.map((a, i) => ({ x: vx[i] - a.x, y: vy[i] - a.y, near: near[i] }));
+      pos.forEach((a, i) => {
+        const crowdK = Math.min(1, acc[i].near / 2.5); // 独行怪不偏移, 成团才环绕散开
+        const ang = a.e.id * 2.399963; // 金色角: 相邻 id 方向互不重合, 稳定错位
+        const rad = this.cell * (0.13 + 0.045 * (Math.abs(a.e.id * 29) % 3)) * crowdK
+          * (a.boss ? 0 : a.e.elite ? 0.5 : 1);
+        let ox = acc[i].x + Math.cos(ang) * rad;
+        let oy = acc[i].y + Math.sin(ang) * rad * 0.7;
+        const cap = this.cell * (a.boss ? 0 : a.e.elite ? 0.4 : 0.66);
+        const m = Math.hypot(ox, oy);
+        if (m > cap && m > 0) { ox *= cap / m; oy *= cap / m; }
+        sepTarget.set(a.e.id, { x: ox, y: oy });
+      });
+    }
     // 敌人
     const seenE = new Set<number>();
     for (const e of state.enemies) {
@@ -2132,19 +2194,26 @@ export class GameScene extends Phaser.Scene {
         const tintV = e.kind === 'summoner' ? 0xc99aff
           : [0xffffff, 0xffe2c4, 0xd8e6ff, 0xffd2c2, 0xe6ffd9][Math.abs(e.id * 37) % 5];
         sprite.setTint(tintV);
-        const shadow = this.add.sprite(this.cell * 0.06, this.cell * 0.38, asset)
-          .setOrigin(0.5, 1).setTintFill(0x140b04).setAlpha(0.3);
+        const shadow = this.add.sprite(this.cell * 0.1, this.cell * 0.4, asset)
+          .setOrigin(0.5, 1).setTintFill(0x0d0602).setAlpha(0.34);
         if (this.anims.exists(animKey)) { shadow.play(animKey); shadow.anims.setProgress((e.id % 4) / 4); }
+        // 描边: 同帧深色剪影放大一圈垫底, 重叠时靠暗边分个体(逐帧抄 sprite 帧号)
+        const outline = this.add.sprite(0, this.cell * 0.34, asset)
+          .setOrigin(0.5, 1).setTintFill(0x170c04).setAlpha(0.66);
+        const halo = this.add.image(0, -this.cell * 0.12, 'fx-glow')
+          .setTint(e.elite ? 0xffd75d : 0xff7a55).setAlpha(0)
+          .setBlendMode(Phaser.BlendModes.ADD);
         const bar = this.add.graphics();
-        c.add([ring, shadow, sprite, bar]);
+        c.add([ring, halo, shadow, outline, sprite, bar]);
         c.setScale(0.5);
         this.tweens.add({ targets: c, scaleX: 1, scaleY: 1, duration: 200, ease: 'Back.easeOut' });
         this.enemyC.add(c);
         v = {
-          c, sprite, shadow, bar, ring, flashUntil: 0, hitT0: 0, hitAmp: 0, knockX: 0, knockY: 0,
+          c, sprite, outline, halo, shadow, sepX: 0, sepY: 0,
+          bar, ring, flashUntil: 0, hitT0: 0, hitAmp: 0, knockX: 0, knockY: 0,
           ghostFrac: 1, barPopUntil: 0, bornAt: nowMs, lastX: e.x, lastY: e.y,
           lane: ((Math.abs(e.id * 37) % 5) - 2) / 2,
-          scaleV: 0.82 + (Math.abs(e.id * 53) % 5) * 0.1, tintV, dirX: 1, dirY: 0, // r9 大小差 0.82~1.22
+          scaleV: 0.9 + (Math.abs(e.id * 53) % 5) * 0.055, tintV, dirX: 1, dirY: 0, // 大小差收窄 0.9~1.12, 大个子不再吞邻居
           kind: e.kind, elite: e.elite,
         };
         this.enemyViews.set(e.id, v);
@@ -2155,17 +2224,20 @@ export class GameScene extends Phaser.Scene {
       const perpX = this.portrait ? -v.dirX : -v.dirY;
       const perpY = this.portrait ? -v.dirY : v.dirX;
       const bossKind = e.kind === 'juggernaut' || e.kind === 'rustKing';
-      const laneOff = (bossKind ? 0 : v.lane) * this.cell * 0.3; // 车道 ±0.3 格, 群怪不糊成一团
-      // r9 沿轨错位 ±0.16 格：大群不再挤成一列火车（纯视觉，不改 sim）
-      const alongOff = bossKind ? 0 : (((Math.abs(e.id * 29) % 5) - 2) / 2) * this.cell * 0.16;
+      const laneOff = (bossKind ? 0 : v.lane) * this.cell * 0.15; // 基础车道减半, 分离主力交给 sepTarget
+      const alongOff = bossKind ? 0 : (((Math.abs(e.id * 29) % 5) - 2) / 2) * this.cell * 0.08;
       const dirPx = this.portrait ? v.dirY : v.dirX;
       const dirPy = this.portrait ? v.dirX : v.dirY;
-      const tx = this.px(e.x, e.y) + perpX * laneOff + dirPx * alongOff;
-      const ty = this.py(e.x, e.y) + perpY * laneOff + dirPy * alongOff;
+      const sepT = sepTarget.get(e.id) ?? { x: 0, y: 0 };
+      const sepK = 1 - Math.exp(-deltaMs / 110); // 平滑跟随: 邻居进出不跳位
+      v.sepX += (sepT.x - v.sepX) * sepK;
+      v.sepY += (sepT.y - v.sepY) * sepK;
+      const tx = this.px(e.x, e.y) + perpX * laneOff + dirPx * alongOff + v.sepX;
+      const ty = this.py(e.x, e.y) + perpY * laneOff + dirPy * alongOff + v.sepY;
       v.c.x += (tx - v.c.x) * lerpK;
       v.c.y += (ty - v.c.y) * lerpK;
       v.lastX = e.x; v.lastY = e.y;
-      const baseSize = ENEMIES[e.kind].size * (this.cell / 64) * 1.22 * (e.elite ? 1.4 : 1) * v.scaleV;
+      const baseSize = ENEMIES[e.kind].size * (this.cell / 64) * (bossKind ? 1.14 : 1.0) * (e.elite ? 1.34 : 1) * v.scaleV; // 体型微缩: 一格内塞得下两个个体
       // 步态与行走动画同周期(普通 8fps×4帧=500ms, Boss 5fps×4帧=800ms), 脚步与压扁对齐不滑步
       const walkPeriod = bossKind ? 800 : 500;
       const walkPh = (time / walkPeriod) * Math.PI * 2 + (e.id % 4) * Math.PI / 2;
@@ -2182,8 +2254,17 @@ export class GameScene extends Phaser.Scene {
       ).setY(this.cell * 0.34 + bob)
         .setX(v.knockX * hitK * this.cell * 0.16);
       v.shadow.setDisplaySize(baseSize * (1 + hitK * 0.22), baseSize * (1 - hitK * 0.2))
-        .setPosition(this.cell * 0.06 + v.knockX * hitK * this.cell * 0.16, this.cell * 0.38)
+        .setPosition(this.cell * 0.1 + v.knockX * hitK * this.cell * 0.16, this.cell * 0.4)
         .setFlipX(v.sprite.flipX);
+      if (String(v.outline.frame.name) !== String(v.sprite.frame.name)) v.outline.setFrame(v.sprite.frame.name);
+      v.outline.setDisplaySize(baseSize * 1.11 * (1 + hitK * 0.22 + walkSquash), baseSize * 1.11 * (1 - hitK * 0.2 - walkSquash))
+        .setPosition(v.sprite.x, v.sprite.y).setFlipX(v.sprite.flipX);
+      // 精英/Boss 醒目但不过曝: 低 alpha 光晕呼吸 + 下方金/红双圈(见 ring), 不加全屏闪
+      if (e.elite || bossKind) {
+        const hp2 = 0.15 + Math.sin(time / 300 + e.id) * 0.045;
+        v.halo.setDisplaySize(baseSize * 1.6, baseSize * 1.6)
+          .setPosition(0, this.cell * 0.34 - baseSize * 0.48).setAlpha(hp2);
+      } else if (v.halo.alpha > 0) v.halo.setAlpha(0);
       if (Math.abs(dirPx) > 0.25) v.sprite.setFlipX(dirPx < 0);
       if (nowMs < v.flashUntil) v.sprite.setTintFill(0xfff0d0); // 暖白闪, 不纯白过曝
       else if (e.stunLeft > 0) v.sprite.setTint(0xffe27a);
@@ -2196,16 +2277,22 @@ export class GameScene extends Phaser.Scene {
       }
       // 底影 + 敌意圈（收细收淡，不再抢主体）；精英金圈 + 护盾圈
       v.ring.clear();
-      v.ring.fillStyle(0x000000, 0.5)
-        .fillEllipse(0, this.cell * 0.36, this.cell * 0.92 * v.scaleV, this.cell * 0.32);
-      v.ring.lineStyle(Math.max(2, this.cell * 0.05), 0xff6a55, 0.75)
-        .strokeEllipse(0, this.cell * 0.36, this.cell * 0.9 * v.scaleV, this.cell * 0.34);
-      if (e.elite) {
-        const pulse = 0.52 + Math.sin(time / 260) * 0.03;
-        v.ring.lineStyle(3, 0xffd75d, 0.95).strokeCircle(0, -this.cell * 0.05, this.cell * pulse);
+      const footW = Math.min(this.cell * 1.5, baseSize * 0.82);
+      v.ring.fillStyle(0x000000, 0.55)
+        .fillEllipse(0, this.cell * 0.37, footW, footW * 0.34);
+      v.ring.lineStyle(Math.max(1.8, this.cell * 0.038), 0xff6a55, 0.62)
+        .strokeEllipse(0, this.cell * 0.37, footW, footW * 0.34);
+      if (e.elite || bossKind) {
+        const pulse = 1 + Math.sin(time / 260 + e.id) * 0.045;
+        const col = bossKind ? 0xff7a55 : 0xffd75d;
+        v.ring.lineStyle(3, col, 0.95)
+          .strokeEllipse(0, this.cell * 0.37, footW * 1.22 * pulse, footW * 0.42 * pulse);
+        v.ring.lineStyle(1.6, 0xfff3cf, 0.55)
+          .strokeEllipse(0, this.cell * 0.37, footW * 1.38 * pulse, footW * 0.48 * pulse);
       }
       if (e.shield > 0) {
-        v.ring.lineStyle(2, 0x7ac7ff, 0.8).strokeCircle(0, -this.cell * 0.12, this.cell * 0.5);
+        v.ring.lineStyle(2, 0x7ac7ff, 0.8)
+          .strokeCircle(0, this.cell * 0.34 - baseSize * 0.48, baseSize * 0.55);
       }
       // 血条：白条残影追赶（伤害可读）+ 受击弹跳
       v.ghostFrac += (frac - v.ghostFrac) * Math.min(1, deltaMs / 260);
@@ -2213,9 +2300,10 @@ export class GameScene extends Phaser.Scene {
       v.bar.clear();
       if (e.hp < e.hpMax || e.shield > 0) {
         const pop = nowMs < v.barPopUntil ? 1.25 : 1;
-        const wBar = Math.max(30, baseSize * 0.78) * pop;
+        const wBar = Math.max(28, baseSize * 0.72) * pop;
         const hBar = 7 * pop;
-        const yBar = -this.cell * 0.72 - (e.kind === 'rustKing' || e.kind === 'juggernaut' ? this.cell * 0.55 : 0);
+        const yBar = this.cell * 0.34 - baseSize - this.cell * 0.13; // 贴头顶, 随容器偏移走
+        v.bar.fillStyle(0x0d0803, 0.92).fillRoundedRect(-wBar / 2 - 1, yBar - 1, wBar + 2, hBar + 2, 3);
         v.bar.fillStyle(0x14100c, 0.82).fillRoundedRect(-wBar / 2, yBar, wBar, hBar, 3);
         v.bar.fillStyle(0xffffff, 0.85)
           .fillRoundedRect(-wBar / 2 + 1, yBar + 1, (wBar - 2) * v.ghostFrac, hBar - 2, 2);
@@ -2226,7 +2314,7 @@ export class GameScene extends Phaser.Scene {
           v.bar.fillStyle(0x7ac7ff, 0.95).fillRoundedRect(-wBar / 2 + 1, yBar - 6, (wBar - 2) * Math.min(1, e.shield / (e.hpMax * 0.5)), 4, 2);
         }
       }
-      v.c.setDepth(10 + (this.portrait ? tx : ty) / this.cell + v.lane * 0.05); // r9 按屏幕纵深排序
+      v.c.setDepth(10 + (this.portrait ? tx : ty) / this.cell + (e.id % 97) * 0.0004); // 按偏移后屏幕纵深排序, 同高按 id 稳定
     }
     for (const [id, v] of [...this.enemyViews]) {
       if (!seenE.has(id)) { v.c.destroy(); this.enemyViews.delete(id); }

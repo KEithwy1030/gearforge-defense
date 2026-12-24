@@ -112,14 +112,14 @@ export class Hud {
       #story-banner{top:54px;width:min(430px,92vw);padding:5px 14px;background:rgba(26,20,14,.78)}
       #story-title{display:inline;font-size:14px;margin-right:8px}
       #story-body{display:inline;font-size:12px}
-      #hint-bar{bottom:118px;font-size:13.5px;padding:6px 18px}
+      #hint-bar{font-size:13.5px}
       /* r9：工坊面板悬浮在底部按钮排上方，与过载/工坊/召唤按钮零重叠、同屏一键可达 */
       #bottom-bar{z-index:18}
-      #hud.workshop-open #build-sheet{bottom:98px;width:min(680px,calc(100vw - 20px));
-        border-radius:18px;border-bottom:1px solid var(--panel-line)}
+      #hud.workshop-open #build-sheet{bottom:calc(100px + env(safe-area-inset-bottom));
+        width:min(680px,72vw)}
       #hud.workshop-open #next-wave-btn{transform:none}
       #hud.workshop-open #next-wave-btn:active{transform:translateY(3px)}
-      #hud.workshop-open #hint-bar{bottom:auto;top:96px}
+      #hud.workshop-open #hint-bar{left:auto;right:12px;transform:none;max-width:min(300px,34vw)}
       #hud.workshop-open .build-card{padding:6px 8px}
       #hud.workshop-open .ws-icon{width:34px;height:34px}
       #hud.workshop-open .build-card .ds{min-height:0;font-size:11.5px}
@@ -151,8 +151,11 @@ export class Hud {
         overflow-wrap:break-word;line-height:1.35;margin-top:2px}
       #spec-ready-btn{background:linear-gradient(180deg,#b8ffd2,#37d67a);border-color:#eafff2;
         box-shadow:0 4px 0 #14713c,0 10px 24px rgba(0,0,0,.55)}
-      @media (max-width:560px){#spend-rail{right:6px;left:6px;bottom:196px;align-items:flex-end}
-        .spend-pill{padding:7px 11px 6px;max-width:calc(100vw - 12px)}
+      @media (max-width:560px){#spend-rail{right:6px;left:auto;bottom:calc(200px + env(safe-area-inset-bottom));align-items:flex-end}
+        .spend-pill{padding:7px 11px 6px;max-width:min(62vw,360px)}
+        /* 快花牌在场时提示/吐司缩到左侧，不与牌叠压、不压 dock */
+        #hud:has(.spend-pill.on) #hint-bar{max-width:34vw}
+        body:has(.spend-pill.on) #toast{max-width:34vw}
         .spend-pill .sp-main{font-size:15px}.spend-pill .sp-sub{font-size:11px}}
 
       /* 可发现性：常驻三入口 dock（建塔/升级/技能）+ 红点 */
@@ -171,20 +174,26 @@ export class Hud {
       .dock-btn.ready .dot{display:block}
       .skill-btn.has-dot::after{content:'';position:absolute;top:2px;right:2px;width:14px;height:14px;
         border-radius:50%;background:#ff3b30;border:2px solid #fff;z-index:3}
-      #gold-canbuy{position:absolute;left:12px;top:58px;z-index:18;pointer-events:none;
+      #gold-canbuy{position:absolute;left:12px;top:58px;z-index:28;pointer-events:none;
         background:rgba(26,20,14,.88);border:1px solid var(--panel-line);border-radius:999px;
         padding:5px 13px;font-size:12.5px;font-weight:900;color:var(--brass-hi);white-space:nowrap;
-        max-width:min(640px,92vw);overflow:hidden;text-overflow:ellipsis}
-      #codex-hud-btn{position:absolute;left:12px;top:94px;z-index:18;pointer-events:auto;cursor:pointer;
+        max-width:min(640px,92vw);overflow:hidden;text-overflow:ellipsis;
+        min-height:44px;display:flex;align-items:center}
+      #codex-hud-btn{position:absolute;left:12px;top:108px;z-index:28;pointer-events:auto;cursor:pointer;
         background:rgba(26,20,14,.88);border:1px solid var(--panel-line);border-radius:999px;
         padding:6px 13px;font-size:12.5px;font-weight:900;color:var(--ink);white-space:nowrap}
       #codex-hud-btn b{color:var(--good)}
-      #coach-card{position:absolute;left:50%;transform:translateX(-50%);bottom:176px;z-index:26;
-        width:min(540px,94vw);background:linear-gradient(180deg,#3a2812,#241708);
-        border:2px solid var(--brass-hi);border-radius:18px;padding:14px 18px 12px;text-align:center;
+      #coach-card{position:absolute;left:12px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:26;
+        width:min(400px,calc(100vw - 24px));max-height:36dvh;overflow-y:auto;
+        background:linear-gradient(180deg,rgba(58,40,18,.94),rgba(36,23,8,.94));
+        border:2px solid var(--brass-hi);border-radius:18px;padding:12px 16px 10px;text-align:center;
         box-shadow:0 0 34px rgba(255,215,93,.45),0 18px 44px rgba(0,0,0,.75);display:none;pointer-events:auto}
       #coach-card.on{display:block;animation:coachIn .3s ease-out}
-      @keyframes coachIn{from{transform:translateX(-50%) translateY(16px) scale(.96);opacity:0}}
+      @keyframes coachIn{from{transform:translateY(16px) scale(.96);opacity:0}}
+      /* 引导卡占 dock 位时 dock 让开，避免叠压；引导按钮本身就是入口 */
+      #hud:has(#coach-card.on) #spend-dock{visibility:hidden}
+      /* 事件抽屉打开时 dock/快花栏让开，不被抽屉半盖 */
+      body:has(#event-overlay.on) #spend-dock,body:has(#event-overlay.on) #spend-rail{visibility:hidden}
       #coach-title{font-family:var(--display);font-size:23px;color:var(--brass-hi);line-height:1.2}
       #coach-body{font-size:14px;font-weight:700;line-height:1.5;margin:6px 0 11px}
       #coach-go{font-size:17px;font-weight:900;color:#241a08;padding:10px 30px;border:none;border-radius:999px;
@@ -200,23 +209,21 @@ export class Hud {
         #spend-dock{left:6px;right:6px;bottom:142px;flex-direction:row;gap:6px}
         .dock-btn{flex:1 1 0;min-width:0;max-width:none;padding:6px 8px 5px}
         .dock-btn .dk-main{font-size:13px}.dock-btn .dk-sub{font-size:10px}
-        #gold-canbuy{top:104px;left:6px;right:6px;max-width:none;font-size:11px;padding:4px 9px}
+        #gold-canbuy{top:100px;left:6px;right:6px;max-width:none;font-size:11px;padding:4px 9px}
         #codex-hud-btn{top:56px;right:6px;left:auto;font-size:11px;padding:5px 9px;
           min-height:44px;display:flex;align-items:center}
-        #story-banner{top:136px;width:94vw}
-        #hud:has(#resonance-chip.on) #story-banner{top:172px}
+        #story-banner{top:148px;width:94vw}
+        #hud:has(#resonance-chip.on) #story-banner{top:198px}
         #bottom-bar{z-index:14}
         #hud.workshop-open #bottom-bar{z-index:18}
-        #hud.sheet-open #gold-canbuy,#hud.sheet-open #codex-hud-btn,
-        #hud.sheet-open #resonance-chip,#hud.sheet-open #story-banner{display:none!important}
+        /* 面板打开不藏金币入口/共鸣红条/图鉴：抽屉在左下，顶栏入口照常可见可点 */
         #codex-hud-btn{gap:5px}
-        #hint-bar{top:232px;bottom:auto;width:max-content;max-width:94vw;white-space:normal;text-align:center;
-          border-radius:14px;font-size:12.5px;padding:6px 12px}
         #hud.sheet-open #hint-bar{display:none}
-        #coach-card{bottom:202px;padding:11px 13px 9px}#coach-title{font-size:19px}
+        #coach-card{left:6px;bottom:calc(142px + env(safe-area-inset-bottom));
+          width:min(73vw,400px);padding:10px 12px 8px}#coach-title{font-size:19px}
         #coach-body{font-size:12.5px}#build-note{font-size:11px;overflow-wrap:break-word}
-        #hud.workshop-open #build-sheet{bottom:142px;width:calc(100vw - 12px);
-          max-height:calc(100dvh - 160px);overflow-y:auto}
+        #hud.workshop-open #build-sheet{bottom:calc(142px + env(safe-area-inset-bottom));
+          width:min(73vw,calc(100vw - 12px));max-height:38dvh;overflow-y:auto}
         #hud.workshop-open #hint-bar{display:none}
         #hud.workshop-open .build-card .ds{display:block;-webkit-line-clamp:none;overflow:visible}}
       #workshop-btn{border-radius:18px;width:64px;height:74px}
@@ -274,23 +281,28 @@ export class Hud {
       .gf-ic-play{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M7%204.5v15l13-7.5z%27%20fill%3D%27%23ffd75d%27%2F%3E%3C%2Fsvg%3E")}
       .gf-ic-target{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%278.5%27%20fill%3D%27none%27%20stroke%3D%27%23ff6a55%27%20stroke-width%3D%272.4%27%2F%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%273%27%20fill%3D%27%23ff5a47%27%2F%3E%3C%2Fsvg%3E")}
       /* r8 事件卡：实底衬+高对比，绝不透明压字 */
-      #event-overlay{background:rgba(8,5,3,.78)!important}
-      #event-title{background:#241708;border:2px solid #d9a441;border-radius:999px;
-        padding:7px 30px;color:#ffd75d;font-family:var(--display);font-size:26px;
+      #event-overlay{background:linear-gradient(180deg,rgba(8,5,3,0) 52%,rgba(8,5,3,.34))!important}
+      #event-title{background:rgba(36,23,8,.92);border:2px solid #d9a441;border-radius:999px;
+        padding:5px 20px;color:#ffd75d;font-family:var(--display);font-size:20px;
         box-shadow:0 10px 30px rgba(0,0,0,.75)}
-      #event-cards{background:#1c1208;border:2px solid rgba(217,164,65,.85);border-radius:20px;
-        padding:18px;box-shadow:0 22px 55px rgba(0,0,0,.85)}
-      .event-card{background:linear-gradient(180deg,#3a2812,#241708)!important;
+      #event-cards{background:rgba(28,18,8,.9);backdrop-filter:blur(5px);
+        border:2px solid rgba(217,164,65,.85);border-radius:18px;
+        padding:12px;box-shadow:0 22px 55px rgba(0,0,0,.85)}
+      .event-card{background:linear-gradient(180deg,rgba(58,40,18,.94),rgba(36,23,8,.94))!important;
         border:2px solid #d9a441!important;box-shadow:inset 0 1px 0 rgba(255,233,176,.35),0 12px 28px rgba(0,0,0,.7);
-        min-height:132px}
+        min-height:104px}
       .event-card:hover,.event-card:focus-visible{border-color:#ffd75d!important;filter:brightness(1.14)}
-      .event-card h3{color:#ffe9b0!important;font-size:23px!important;text-shadow:0 2px 5px #000}
-      .event-card .gain{color:#8dffb8!important;font-size:15.5px;text-shadow:0 1px 3px #000}
-      .event-card .cost{color:#ffc4b8!important;font-size:15.5px;text-shadow:0 1px 3px #000}
-      .event-card .ev-ic{width:40px;height:40px;margin-bottom:8px;
+      .event-card h3{color:#ffe9b0!important;font-size:20px!important;text-shadow:0 2px 5px #000}
+      .event-card .gain{color:#8dffb8!important;font-size:14px;text-shadow:0 1px 3px #000}
+      .event-card .cost{color:#ffc4b8!important;font-size:14px;text-shadow:0 1px 3px #000}
+      .event-card .ev-ic{width:28px;height:28px;margin-bottom:5px;
         background:url(assets/decor-gears.png) center/contain no-repeat}
-      .build-card{background:rgba(46,32,16,.96)!important}
-      .sheet{background:rgba(30,21,12,.97)!important}
+      @media (max-width:560px){.event-card{min-height:92px;padding:9px 10px}
+        .event-card h3{font-size:16px!important}
+        .event-card .gain,.event-card .cost{font-size:12.5px}
+        #event-title{font-size:18px}}
+      .build-card{background:rgba(46,32,16,.88)!important}
+      .sheet{background:rgba(30,21,12,.9)!important}
       /* 压力可视化：深压红晕脉冲 / 核心危急心跳红晕（DOM 层，盖棋盘不盖面板） */
       #pressure-vignette{position:fixed;inset:0;z-index:11;pointer-events:none;opacity:0;
         transition:opacity .35s;background:radial-gradient(ellipse at center,
@@ -305,7 +317,7 @@ export class Hud {
         font-size:17px;box-shadow:0 0 28px rgba(255,59,48,.85);white-space:nowrap}
       #core-alarm.on{display:block;animation:coreHeartbeat .88s ease-in-out infinite}
       #hud.core-critical #hud-lives{color:#ff3b30;animation:coreHeartbeat .88s ease-in-out infinite}
-      @media (max-width:560px){#core-alarm{top:206px;font-size:14px;padding:5px 14px}}
+      @media (max-width:560px){#core-alarm{top:236px;font-size:14px;padding:5px 14px}}
       /* 结算追赶感：绝境反杀+下一个解锁差多少常驻卡 / 新解锁大卡 */
       .gf-settle-card{background:linear-gradient(180deg,rgba(90,50,10,.55),rgba(40,24,8,.55));
         border:2px solid var(--brass-hi,#ffd75d);border-radius:16px;padding:7px 12px;margin:5px 0;
@@ -326,17 +338,21 @@ export class Hud {
       #gold-canbuy{pointer-events:auto;cursor:pointer}
       /* 共鸣牌可发现性：得牌飞牌卡 + 首次气泡 + 深压提示条可点 */
       #resonance-chip{pointer-events:auto;cursor:pointer}
+      #resonance-chip.on{display:flex;align-items:center;justify-content:center;min-height:44px}
       #resonance-chip.urge{background:rgba(140,25,10,.94);border:2px solid #ff8a7a;color:#ffe9e0;
         font-size:16px;padding:7px 20px;animation:resUrge .55s ease-in-out infinite}
       @keyframes resUrge{50%{box-shadow:0 0 34px rgba(255,59,48,1),inset 0 0 14px rgba(255,59,48,.65)}} /* 只动光晕不漂移，点击目标恒定 */
       #resonance-btn.dim{opacity:.55}
       #resonance-btn.pop{animation:resPop .45s ease-out}
       @keyframes resPop{35%{transform:scale(1.22);box-shadow:0 0 34px rgba(125,255,178,1)}}
-      #res-card-fly{position:fixed;left:50%;top:30%;z-index:45;pointer-events:none;
-        transform:translate(-50%,-50%);text-align:center;padding:16px 30px 13px;border-radius:18px;
+      #res-card-fly{position:fixed;right:104px;bottom:calc(118px + env(safe-area-inset-bottom));
+        z-index:45;pointer-events:none;max-width:min(360px,72vw);
+        transform:translate(50%,50%);text-align:center;padding:13px 24px 11px;border-radius:18px;
         background:linear-gradient(180deg,#3a5a28,#1e3412);border:3px solid #7dffb2;
         box-shadow:0 0 44px rgba(125,255,178,.85),0 18px 44px rgba(0,0,0,.8)}
-      #res-card-fly .rc-main{font-family:var(--display);font-size:34px;color:#eafff2;line-height:1.15}
+      #res-card-fly .rc-main{font-family:var(--display);font-size:30px;color:#eafff2;line-height:1.15}
+      @media (max-width:560px){#res-card-fly{right:76px;bottom:calc(214px + env(safe-area-inset-bottom))}
+        #res-card-fly .rc-main{font-size:24px}}
       #res-card-fly .rc-sub{font-size:15px;font-weight:900;color:#b8ffd2;margin-top:3px}
       #res-coach{position:fixed;z-index:44;pointer-events:none;display:none;transform:translateX(-50%);
         background:linear-gradient(180deg,#3a2812,#241708);border:2px solid var(--brass-hi);
@@ -349,7 +365,7 @@ export class Hud {
       @keyframes resCoachBob{50%{margin-top:-5px}}
       body:has(#resonance-chip.urge) #core-alarm{top:106px}
       @media (max-width:560px){#resonance-chip.urge{font-size:14px;padding:6px 14px}
-        body:has(#resonance-chip.urge) #core-alarm{top:206px}}
+        body:has(#resonance-chip.urge) #core-alarm{top:236px}}
     `;
     document.head.appendChild(style);
     // 压力红晕 + 核心危急牌（表现层自建 DOM，不改 index.html）
@@ -871,6 +887,9 @@ export class Hud {
 
   // ---------- 选格 / 菜单 ----------
   onCell(col: number, row: number): void {
+    // 事件抽屉非交互区点穿棋盘，但事件未选完前棋盘点击不生效（不误开建塔面板/捷径门）
+    if ($('event-overlay').classList.contains('on')
+      || $('codex-overlay').classList.contains('on')) return;
     this.workshopOpen = false;
     const s = this.deps.getState();
     if (!s) return;
@@ -1524,10 +1543,10 @@ export class Hud {
       const dx = (br.left + br.width / 2) - (cr.left + cr.width / 2);
       const dy = (br.top + br.height / 2) - (cr.top + cr.height / 2);
       const anim = card.animate([
-        { transform: 'translate(-50%,-50%) scale(.55)', opacity: 0, offset: 0 },
-        { transform: 'translate(-50%,-50%) scale(1.12)', opacity: 1, offset: 0.18 },
-        { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.62 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.22)`, opacity: 0.9, offset: 1 },
+        { transform: 'translate(50%,50%) scale(.55)', opacity: 0, offset: 0 },
+        { transform: 'translate(50%,50%) scale(1.12)', opacity: 1, offset: 0.18 },
+        { transform: 'translate(50%,50%) scale(1)', opacity: 1, offset: 0.62 },
+        { transform: `translate(calc(50% + ${dx}px), calc(50% + ${dy}px)) scale(.22)`, opacity: 0.9, offset: 1 },
       ], { duration: 1400, easing: 'ease-in-out' });
       anim.onfinish = finish;
       window.setTimeout(() => { if (card.isConnected) finish(); }, 1750); // 动画被打断也收尾

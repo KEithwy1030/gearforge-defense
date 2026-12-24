@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>Gearforge Defense</title>
 <link rel="icon" type="image/png" href="assets/icon-coin.png" />
 <style>
@@ -31,7 +31,7 @@
     background:var(--panel);border:1px solid var(--panel-line);font-size:17px;font-weight:900}
   #pause-btn{right:12px}#mute-btn{right:64px}#speed-btn{right:116px;font-size:14px}
   #airdrop-btn{left:12px;width:auto;border-radius:999px;padding:0 14px;font-size:13px;color:var(--brass-hi)}
-  #boss-bar{position:absolute;bottom:104px;left:50%;transform:translateX(-50%);width:min(520px,86vw);display:none;text-align:center;z-index:11}
+  #boss-bar{position:absolute;bottom:calc(104px + env(safe-area-inset-bottom));right:12px;width:min(420px,44vw);display:none;text-align:center;z-index:11;pointer-events:none}
   #boss-bar.on{display:block}
   #boss-name{font-weight:900;color:var(--danger);text-shadow:0 2px 6px #000;font-size:14px}
   #boss-track{height:12px;border-radius:999px;background:rgba(0,0,0,.65);border:1px solid var(--danger);overflow:hidden}
@@ -46,9 +46,12 @@
     font-size:min(44px,9vw);color:var(--brass-hi);text-align:center;pointer-events:none;white-space:nowrap;
     text-shadow:0 0 24px rgba(217,164,65,.6),0 3px 0 #6b4a12,0 6px 16px rgba(0,0,0,.85);opacity:0;transition:opacity .3s}
   #wave-banner.on{opacity:1}
-  #hint-bar{position:absolute;bottom:150px;left:50%;transform:translateX(-50%);background:var(--panel);
-    border:1px solid var(--panel-line);border-radius:999px;padding:6px 16px;font-weight:700;font-size:13px;
-    display:none;white-space:nowrap;max-width:94vw}
+  #hint-bar{position:absolute;bottom:calc(108px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    background:rgba(26,20,14,.88);border:1px solid var(--panel-line);border-radius:14px;padding:6px 16px;
+    font-weight:700;font-size:13px;display:none;white-space:normal;text-align:center;max-width:min(460px,52vw);
+    max-height:44px;overflow:hidden;pointer-events:none;z-index:17;line-height:1.35}
+  /* 面板打开时提示让到右侧技能排上方，不压抽屉、不压核心 */
+  #hud.sheet-open #hint-bar{left:auto;right:12px;transform:none;max-width:min(300px,34vw)}
   #hint-bar.on{display:block}
   #bottom-bar{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
     display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
@@ -65,9 +68,7 @@
     box-shadow:0 4px 0 #6b4a12,0 10px 24px rgba(0,0,0,.5)}
   #next-wave-btn small{display:block;font-size:12px;font-weight:800}
   #next-wave-btn{transition:transform .22s}
-  #hud.sheet-open #next-wave-btn{transform:translateY(-248px)}
   #next-wave-btn:active{transform:translateY(3px)}
-  #hud.sheet-open #next-wave-btn:active{transform:translateY(-245px)}
   #next-wave-btn.hidden{visibility:hidden}
   #skill-btns{display:flex;gap:8px;pointer-events:auto}
   .skill-btn{position:relative;width:62px;height:62px;border-radius:50%;overflow:hidden;background:var(--panel);
@@ -86,7 +87,7 @@
   #global-oc-btn .oc-stacks{display:block;font-size:15px;font-weight:900;color:var(--good);line-height:1.15}
   #resonance-chip{position:absolute;top:58px;left:50%;transform:translateX(-50%);display:none;
     background:rgba(90,60,8,.92);border:1px solid var(--brass-hi);border-radius:999px;
-    padding:5px 16px;font-weight:900;font-size:14px;color:var(--brass-hi);z-index:13;
+    padding:5px 16px;font-weight:900;font-size:14px;color:var(--brass-hi);z-index:28;
     white-space:normal;text-align:center;width:max-content;max-width:min(520px,94vw);line-height:1.3}
   #resonance-chip.on{display:block;animation:ocPulse 1s ease-in-out infinite}
   #global-oc-btn .oc-icon{display:block;font-size:17px;line-height:1.05;margin-top:3px}
@@ -95,21 +96,25 @@
   #global-oc-btn.urge{animation:ocPulse 1s ease-in-out infinite;border-color:var(--brass-hi)}
   @keyframes ocPulse{50%{box-shadow:0 0 22px rgba(255,215,93,.95);transform:scale(1.09)}}
   .build-card.recommended{border-color:var(--brass-hi);box-shadow:0 0 14px rgba(255,215,93,.6)}
-  .build-card .rec-tag{color:var(--brass-hi);font-weight:900;font-size:11px}
-  .sheet{position:absolute;left:50%;transform:translate(-50%,120%);bottom:0;width:min(780px,100vw);
-    background:var(--panel);border:1px solid var(--panel-line);border-bottom:none;border-radius:18px 18px 0 0;
-    padding:12px 14px calc(14px + env(safe-area-inset-bottom));transition:transform .22s;pointer-events:auto;z-index:15}
-  .sheet.on{transform:translate(-50%,0)}
-  .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .build-card .rec-tag{color:var(--brass-hi);font-weight:900;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sheet{position:absolute;left:12px;transform:translateY(130%);bottom:calc(100px + env(safe-area-inset-bottom));
+    width:min(680px,72vw);max-height:min(44dvh,360px);overflow-y:auto;overscroll-behavior:contain;
+    background:rgba(26,20,14,.9);backdrop-filter:blur(5px);border:1px solid var(--panel-line);
+    border-radius:18px;padding:10px 12px 12px;z-index:15;box-shadow:0 18px 44px rgba(0,0,0,.55);
+    pointer-events:none;visibility:hidden;transition:transform .22s,visibility 0s .22s}
+  .sheet.on{transform:none;pointer-events:auto;visibility:visible;transition:transform .22s}
+  .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
   .sheet-title{font-family:var(--display);color:var(--brass-hi);font-size:19px}
   .sheet-close{background:none;border:1px solid var(--panel-line);border-radius:50%;width:44px;height:44px;flex:0 0 44px;font-size:16px}
   #build-cards{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;padding-bottom:2px}
   .build-card{min-width:0;border-radius:14px;background:rgba(255,215,93,.06);border:1px solid var(--panel-line);
     padding:8px 6px;text-align:center}
-  .build-card img{width:52px;height:52px;object-fit:contain;pointer-events:none}
+  .build-card img{width:40px;height:40px;object-fit:contain;pointer-events:none}
+  .build-card>div:first-child{width:40px!important;height:40px!important;background-size:auto 40px!important}
   .build-card .nm{font-weight:900;font-size:13px;line-height:1.2}
   .build-card .cost{color:var(--brass-hi);font-weight:900;font-size:14px}
-  .build-card .ds{color:var(--ink-dim);font-size:11px;line-height:1.3;min-height:28px}
+  .build-card .ds{color:var(--ink-dim);font-size:11px;line-height:1.3;min-height:0;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .build-card.cant,.build-card.locked-card{opacity:.5}
   #tower-actions{display:flex;gap:9px;flex-wrap:wrap}
   .act-btn{flex:1 1 140px;border-radius:14px;padding:11px 10px;font-weight:900;font-size:15px;
@@ -152,15 +157,21 @@
   .settlement-actions button{min-height:48px;padding:10px 12px;font-size:16px;white-space:normal;line-height:1.25}
   .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 22px;text-align:left;margin:6px 0}
   .stat-grid b{color:var(--brass-hi);float:right}
-  #toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);z-index:30;background:var(--panel);
-    border:1px solid var(--panel-line);border-radius:18px;padding:9px 20px;font-weight:700;opacity:0;
-    transition:opacity .25s;pointer-events:none;white-space:normal;text-align:center;max-width:94vw;line-height:1.35}
+  #toast{position:fixed;right:12px;bottom:calc(154px + env(safe-area-inset-bottom));z-index:30;
+    background:rgba(26,20,14,.92);border:1px solid var(--panel-line);border-radius:14px;padding:8px 14px;
+    font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;white-space:normal;
+    text-align:center;max-width:min(360px,40vw);max-height:68px;overflow:hidden;line-height:1.35}
   #toast.on{opacity:1}
   #leak-vignette{position:fixed;inset:0;z-index:12;pointer-events:none;opacity:0;
     box-shadow:inset 0 0 46px 6px rgba(255,40,20,.55);transition:opacity .15s}
   #leak-vignette.on{opacity:1}
-  #event-cards{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
-  .event-card{width:min(230px,84vw);border-radius:16px;padding:18px 16px;text-align:left;
+  #event-overlay{justify-content:flex-end;align-items:flex-start;pointer-events:none;
+    background:linear-gradient(180deg,rgba(10,8,5,0) 52%,rgba(10,8,5,.34));
+    padding:0 12px calc(100px + env(safe-area-inset-bottom));gap:8px}
+  #event-title,#event-cards{pointer-events:auto}
+  #event-cards{display:flex;gap:10px;flex-wrap:nowrap;justify-content:flex-start;
+    width:min(680px,72vw);max-height:40dvh;overflow-y:auto}
+  .event-card{flex:1 1 0;min-width:0;border-radius:16px;padding:12px 14px;text-align:left;
     background:rgba(255,215,93,.06);border:1px solid var(--panel-line)}
   .event-card h3{margin:0 0 10px;font-family:var(--display);color:var(--brass-hi);font-weight:400;font-size:21px}
   .event-card .gain{color:var(--good);font-weight:800;line-height:1.45}
@@ -183,7 +194,7 @@
     .game-title{font-size:min(44px,11vw)}
     #title-overlay{padding-top:14px}
     #boss-bar{bottom:100px}
-    #hint-bar{bottom:146px;white-space:normal;text-align:center;border-radius:14px}
+    #hint-bar{bottom:calc(108px + env(safe-area-inset-bottom))}
   }
   @media (max-width:900px){
     .hud-stat .lbl{display:none}
@@ -197,9 +208,15 @@
     .hud-btn{width:44px;height:44px;top:6px}
     #pause-btn{right:6px}#mute-btn{right:56px}#speed-btn{right:106px}
     #airdrop-btn{left:6px;top:56px;font-size:11px;padding:0 10px;max-width:48vw;white-space:nowrap}
-    #resonance-chip{top:136px;font-size:12.5px;padding:5px 12px}
-    #boss-bar{top:168px;bottom:auto;width:92vw}
-    #toast{bottom:196px}
+    #resonance-chip{top:148px;font-size:12.5px;padding:5px 12px}
+    #boss-bar{top:228px;bottom:auto;right:6px;width:min(300px,72vw)}
+    /* 提示/吐司固定在 dock 上方的左侧槽位：限高、点穿，永不压 dock 与底栏按钮 */
+    #toast{left:6px;right:auto;bottom:calc(250px + env(safe-area-inset-bottom));
+      max-width:min(68vw,340px);max-height:64px;text-align:left;font-size:13px;padding:7px 12px}
+    #hint-bar{left:6px;right:auto;transform:none;bottom:calc(200px + env(safe-area-inset-bottom));
+      width:max-content;max-width:min(68vw,340px);max-height:42px;text-align:left;
+      font-size:12px;padding:5px 10px}
+    #hud.sheet-open #hint-bar{display:none}
     /* 底栏两行：行1 捷径门 + 开波（弹性宽，文字不竖排）；行2 五个技能钮均分整宽，共鸣不出屏 */
     #bottom-bar{flex-wrap:wrap;align-items:stretch;padding:8px 6px calc(8px + env(safe-area-inset-bottom));gap:6px}
     #gate-btns{order:1;gap:5px}
@@ -216,23 +233,25 @@
     #global-oc-btn .oc-icon>span{width:18px!important;height:18px!important}
     #global-oc-btn .oc-stacks{font-size:12px}
     #global-oc-btn .oc-cost{font-size:10px}
-    .sheet{max-height:calc(100dvh - 150px);overflow-y:auto}
+    .sheet{left:6px;bottom:calc(142px + env(safe-area-inset-bottom));width:min(73vw,calc(100vw - 12px));
+      max-height:38dvh;padding:8px 9px 10px}
+    .sheet-title{font-size:17px}
     .settlement-panel{padding:14px 14px;gap:8px}
     .settlement-panel h2{font-size:24px}
     #settlement-body{font-size:14px}
     .settlement-actions button{font-size:15px;min-height:46px;padding:9px 8px}
     /* 手机建造卡两行全可见（2026-12-24：原横滑 4/7 屏外） */
     #build-cards{grid-template-columns:repeat(4,1fr);gap:6px}
-    .build-card{padding:6px 3px}
-    .build-card>div:first-child{width:40px!important;height:40px!important;background-size:auto 40px!important}
-    .build-card .nm{font-size:12px}
+    .build-card{padding:5px 2px}
+    .build-card>div:first-child{width:30px!important;height:30px!important;background-size:auto 30px!important}
+    .build-card .nm{font-size:11.5px}
     .build-card .cost{font-size:13px}
     .build-card .ds{font-size:10px;min-height:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-    #hud.sheet-open #next-wave-btn{transform:translateY(-336px)}
-    #hud.sheet-open #next-wave-btn:active{transform:translateY(-333px)}
+    #event-overlay{padding:0 6px calc(142px + env(safe-area-inset-bottom))}
+    #event-cards{width:min(73vw,calc(100vw - 12px));max-height:36dvh}
   }
 </style>
-  <script type="module" crossorigin src="./assets/index-uGFub5S2.js"></script>
+  <script type="module" crossorigin src="./assets/index-Dvl2Hb4D.js"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -339,8 +358,8 @@
   </div>
 </div>
 
-<div id="event-overlay" class="overlay" style="background:rgba(10,8,5,.45)">
-  <h2 id="event-title" style="font-family:var(--display);color:var(--brass-hi);margin:0;font-size:30px">Choose one</h2>
+<div id="event-overlay" class="overlay">
+  <h2 id="event-title" style="font-family:var(--display);color:var(--brass-hi);margin:0;font-size:22px">Choose one</h2>
   <div id="event-cards"></div>
 </div>
 

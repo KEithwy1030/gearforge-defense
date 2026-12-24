@@ -14,7 +14,7 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;background:var(--bg);height:100%;overflow:hidden;font-family:var(--body);
     color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none}
-  button{font-family:var(--body);cursor:pointer;color:var(--ink)}
+  button{font-family:var(--body);cursor:pointer;color:var(--ink);min-height:44px}
   button:disabled{opacity:.45;cursor:default}
   #app{position:fixed;inset:0}#app canvas{display:block}
   #hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
@@ -27,9 +27,9 @@
   #hud-gold-wrap{display:inline-block}
   #hud-gold-wrap.pulse{animation:pulse .35s}
   @keyframes pulse{40%{transform:scale(1.3)}}
-  .hud-btn{pointer-events:auto;position:absolute;top:10px;width:42px;height:42px;border-radius:50%;
+  .hud-btn{pointer-events:auto;position:absolute;top:10px;width:44px;height:44px;border-radius:50%;
     background:var(--panel);border:1px solid var(--panel-line);font-size:17px;font-weight:900}
-  #pause-btn{right:12px}#mute-btn{right:62px}#speed-btn{right:112px;font-size:14px}
+  #pause-btn{right:12px}#mute-btn{right:64px}#speed-btn{right:116px;font-size:14px}
   #airdrop-btn{left:12px;width:auto;border-radius:999px;padding:0 14px;font-size:13px;color:var(--brass-hi)}
   #boss-bar{position:absolute;bottom:104px;left:50%;transform:translateX(-50%);width:min(520px,86vw);display:none;text-align:center;z-index:11}
   #boss-bar.on{display:block}
@@ -86,7 +86,8 @@
   #global-oc-btn .oc-stacks{display:block;font-size:15px;font-weight:900;color:var(--good);line-height:1.15}
   #resonance-chip{position:absolute;top:58px;left:50%;transform:translateX(-50%);display:none;
     background:rgba(90,60,8,.92);border:1px solid var(--brass-hi);border-radius:999px;
-    padding:5px 16px;font-weight:900;font-size:14px;color:var(--brass-hi);z-index:13;white-space:nowrap}
+    padding:5px 16px;font-weight:900;font-size:14px;color:var(--brass-hi);z-index:13;
+    white-space:normal;text-align:center;width:max-content;max-width:min(520px,94vw);line-height:1.3}
   #resonance-chip.on{display:block;animation:ocPulse 1s ease-in-out infinite}
   #global-oc-btn .oc-icon{display:block;font-size:17px;line-height:1.05;margin-top:3px}
   #global-oc-btn .oc-cost{color:var(--brass-hi);font-weight:900;font-size:11px}
@@ -101,7 +102,7 @@
   .sheet.on{transform:translate(-50%,0)}
   .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
   .sheet-title{font-family:var(--display);color:var(--brass-hi);font-size:19px}
-  .sheet-close{background:none;border:1px solid var(--panel-line);border-radius:50%;width:34px;height:34px;font-size:16px}
+  .sheet-close{background:none;border:1px solid var(--panel-line);border-radius:50%;width:44px;height:44px;flex:0 0 44px;font-size:16px}
   #build-cards{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;padding-bottom:2px}
   .build-card{min-width:0;border-radius:14px;background:rgba(255,215,93,.06);border:1px solid var(--panel-line);
     padding:8px 6px;text-align:center}
@@ -134,19 +135,26 @@
   .title-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
   #lang-btn{position:absolute;top:16px;right:16px;z-index:21}
   #mode-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-  .mode-btn{font-size:14px;font-weight:800;padding:8px 18px;border-radius:999px;background:var(--panel);
+  .mode-btn{font-size:14px;font-weight:800;padding:11px 18px;border-radius:999px;background:var(--panel);
     border:1px solid var(--panel-line)}
   .mode-btn.sel{border-color:var(--brass-hi);color:var(--brass-hi)}
   .panel{background:var(--panel);border:1px solid var(--panel-line);border-radius:18px;padding:24px 26px;
     max-width:min(520px,94vw);max-height:88vh;overflow-y:auto;display:flex;flex-direction:column;gap:13px;align-items:center}
   .panel h2{margin:0;font-family:var(--display);color:var(--brass-hi);font-weight:400;font-size:28px}
   .setting-row{display:flex;justify-content:space-between;align-items:center;gap:32px;width:100%;font-weight:700}
-  #settlement-body{width:100%;font-weight:700;line-height:1.65;font-size:15px}
-  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 22px;text-align:left;margin:8px 0}
+  /* 结算：正文内部滚动，四个动作按钮固定在面板底部首屏可达（2026-12-24 QA 超高出屏） */
+  #settlement-overlay{padding:12px}
+  .settlement-panel{width:min(560px,96vw);max-height:calc(100dvh - 24px);overflow:hidden;
+    padding:18px 20px;gap:10px}
+  #settlement-body{width:100%;font-weight:700;line-height:1.5;font-size:14.5px;
+    overflow-y:auto;min-height:0;padding-right:4px;scrollbar-width:thin}
+  .settlement-actions{flex:0 0 auto;width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .settlement-actions button{min-height:48px;padding:10px 12px;font-size:16px;white-space:normal;line-height:1.25}
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 22px;text-align:left;margin:6px 0}
   .stat-grid b{color:var(--brass-hi);float:right}
   #toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);z-index:30;background:var(--panel);
-    border:1px solid var(--panel-line);border-radius:999px;padding:9px 20px;font-weight:700;opacity:0;
-    transition:opacity .25s;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+    border:1px solid var(--panel-line);border-radius:18px;padding:9px 20px;font-weight:700;opacity:0;
+    transition:opacity .25s;pointer-events:none;white-space:normal;text-align:center;max-width:94vw;line-height:1.35}
   #toast.on{opacity:1}
   #leak-vignette{position:fixed;inset:0;z-index:12;pointer-events:none;opacity:0;
     box-shadow:inset 0 0 46px 6px rgba(255,40,20,.55);transition:opacity .15s}
@@ -158,7 +166,7 @@
   .event-card .gain{color:var(--good);font-weight:800;line-height:1.45}
   .event-card .cost{color:#ffb0a5;font-weight:800;line-height:1.45;margin-top:6px}
   .codex-tabs{display:flex;gap:7px;flex-wrap:wrap;justify-content:center}
-  .codex-tab{font-size:14px;font-weight:800;padding:7px 16px;border-radius:999px;
+  .codex-tab{font-size:14px;font-weight:800;padding:10px 16px;border-radius:999px;
     background:rgba(255,215,93,.06);border:1px solid var(--panel-line)}
   .codex-tab.sel{border-color:var(--brass-hi);color:var(--brass-hi)}
   #codex-body{width:100%;text-align:left;max-height:52vh;overflow-y:auto}
@@ -168,7 +176,7 @@
   .codex-row .ds{color:var(--ink-dim);font-size:12.5px;line-height:1.4}
   .codex-row.locked-row{opacity:.55}
   .codex-row .tag{margin-left:auto;font-size:12px;font-weight:900;color:var(--brass-hi);white-space:nowrap}
-  .codex-row button.tag{background:none;border:1px solid var(--panel-line);border-radius:999px;padding:6px 12px}
+  .codex-row button.tag{background:none;border:1px solid var(--panel-line);border-radius:999px;padding:10px 14px;min-height:44px}
   #howto-body{text-align:left;line-height:1.65;font-weight:700;white-space:pre-line;font-size:14.5px}
   @media (orientation:portrait){
     #bottom-bar{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
@@ -177,23 +185,42 @@
     #boss-bar{bottom:100px}
     #hint-bar{bottom:146px;white-space:normal;text-align:center;border-radius:14px}
   }
-  @media (max-width:560px){
-    .hud-bar{gap:7px;padding:6px 10px;font-size:12.5px;top:8px;left:44%}
+  @media (max-width:900px){
     .hud-stat .lbl{display:none}
-    .hud-btn{width:38px;height:38px;top:8px}
-    #pause-btn{right:8px}#mute-btn{right:52px}#speed-btn{right:96px}
-    #airdrop-btn{left:8px;font-size:11px;padding:0 10px}
-    .gate-btn{width:46px;height:50px;font-size:12px}
-    #gate-btns{gap:5px}
-    #next-wave-btn{font-size:14px;padding:11px 12px}
-    .skill-btn{width:47px;height:54px}
-    .skill-btn span{font-size:9px}
-    #skill-btns{gap:5px}
-    #global-oc-btn{width:58px;height:60px}
-    #global-oc-btn .oc-icon{font-size:15px;margin-top:2px}
+    .hud-bar{gap:9px;font-size:13.5px}
+  }
+  @media (max-width:560px){
+    /* 顶栏三行不叠压：行1 金币/生命/波次 + 速度/静音/暂停；行2 空投 + 图鉴（hud.ts）；
+       行3 金币能买什么（hud.ts）；共鸣 chip 行4。互不遮挡、文字不截断。 */
+    .hud-bar{left:6px;transform:none;gap:6px;padding:6px 9px;font-size:12.5px;top:6px;
+      max-width:calc(100vw - 152px)}
+    .hud-btn{width:44px;height:44px;top:6px}
+    #pause-btn{right:6px}#mute-btn{right:56px}#speed-btn{right:106px}
+    #airdrop-btn{left:6px;top:56px;font-size:11px;padding:0 10px;max-width:48vw;white-space:nowrap}
+    #resonance-chip{top:136px;font-size:12.5px;padding:5px 12px}
+    #boss-bar{top:168px;bottom:auto;width:92vw}
+    #toast{bottom:196px}
+    /* 底栏两行：行1 捷径门 + 开波（弹性宽，文字不竖排）；行2 五个技能钮均分整宽，共鸣不出屏 */
+    #bottom-bar{flex-wrap:wrap;align-items:stretch;padding:8px 6px calc(8px + env(safe-area-inset-bottom));gap:6px}
+    #gate-btns{order:1;gap:5px}
+    .gate-btn{width:52px;height:50px;font-size:12px;padding:2px}
+    .gate-btn small{font-size:10px;white-space:nowrap;letter-spacing:-.3px}
+    #next-wave-btn{order:1;flex:1 1 auto;min-width:0;font-size:15px;padding:9px 10px}
+    #next-wave-btn small{font-size:11px}
+    #skill-btns{order:2;flex:1 1 100%;gap:5px;justify-content:space-between}
+    .skill-btn{flex:1 1 0;min-width:44px;max-width:74px;width:auto;height:62px}
+    .skill-btn img{width:20px;height:20px;margin:2px auto 0}
+    .skill-btn span{font-size:9px;line-height:1.1;white-space:normal;padding:0 2px}
+    #global-oc-btn{width:auto;height:62px}
+    #global-oc-btn .oc-icon{font-size:14px;margin-top:1px}
+    #global-oc-btn .oc-icon>span{width:18px!important;height:18px!important}
     #global-oc-btn .oc-stacks{font-size:12px}
-    #bottom-bar{padding:8px 6px calc(8px + env(safe-area-inset-bottom));gap:5px}
-    #story-banner{top:50px}
+    #global-oc-btn .oc-cost{font-size:10px}
+    .sheet{max-height:calc(100dvh - 150px);overflow-y:auto}
+    .settlement-panel{padding:14px 14px;gap:8px}
+    .settlement-panel h2{font-size:24px}
+    #settlement-body{font-size:14px}
+    .settlement-actions button{font-size:15px;min-height:46px;padding:9px 8px}
     /* 手机建造卡两行全可见（2026-12-24：原横滑 4/7 屏外） */
     #build-cards{grid-template-columns:repeat(4,1fr);gap:6px}
     .build-card{padding:6px 3px}
@@ -205,7 +232,7 @@
     #hud.sheet-open #next-wave-btn:active{transform:translateY(-333px)}
   }
 </style>
-  <script type="module" crossorigin src="./assets/index-C8CIRCkT.js"></script>
+  <script type="module" crossorigin src="./assets/index-4hNo0ecm.js"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -231,8 +258,8 @@
 
   <div id="bottom-bar">
     <div id="gate-btns">
-      <button id="gate-a-btn" class="gate-btn">A 🔒<small>+40%</small></button>
-      <button id="gate-b-btn" class="gate-btn">B 🔒<small>+40%</small></button>
+      <button id="gate-a-btn" class="gate-btn">A 🔒<small>+8%</small></button>
+      <button id="gate-b-btn" class="gate-btn">B 🔒<small>+4%</small></button>
     </div>
     <button id="next-wave-btn">Call Wave 1<small></small></button>
     <div id="skill-btns">
@@ -240,10 +267,10 @@
         <img src="assets/icon-skill-overdrive.png" alt="" /><span id="skill-overload-name">Overload</span>
         <span class="cd"></span>
       </button>
-      <button id="global-oc-btn" class="skill-btn" title="All-Tower Overcharge: +15% damage to every tower, repeatable">
-        <span class="oc-icon">⚙️</span><span id="global-oc-name">All-Tower +15%</span>
+      <button id="global-oc-btn" class="skill-btn" title="All-Tower Overcharge: +10% damage to every tower, max 8 stacks">
+        <span class="oc-icon">⚙️</span><span id="global-oc-name">All-Tower +10%</span>
         <span id="global-oc-stacks" class="oc-stacks">Lv0</span>
-        <span id="global-oc-cost" class="oc-cost">100g</span>
+        <span id="global-oc-cost" class="oc-cost">45g</span>
       </button>
       <button id="skill-arc-btn" class="skill-btn">
         <img src="assets/icon-skill-meteor.png" alt="" /><span id="skill-arc-name">Arc Strike</span>
@@ -275,6 +302,7 @@
   <button id="start-btn" class="big-btn" data-i18n="start">Start</button>
   <div class="title-row">
     <button id="codex-btn" class="ghost-btn">Codex &amp; Unlocks</button>
+    <button id="shop-btn" class="ghost-btn">Core Shop</button>
     <button id="settings-btn" class="ghost-btn" data-i18n="settings">Settings</button>
     <button id="howto-btn" class="ghost-btn" data-i18n="howToPlay">How to Play</button>
   </div>
@@ -337,12 +365,12 @@
 </div>
 
 <div id="settlement-overlay" class="overlay">
-  <div class="panel">
+  <div class="panel settlement-panel">
     <h2 id="settlement-title">Battle Report</h2>
     <div id="settlement-body"></div>
-    <button id="double-btn" class="big-btn">Double cores</button>
-    <button id="share-btn" class="ghost-btn">Share score card</button>
-    <div class="title-row">
+    <div class="settlement-actions">
+      <button id="double-btn" class="big-btn">Double cores</button>
+      <button id="share-btn" class="ghost-btn">Share score card</button>
       <button id="restart-btn" class="ghost-btn" data-i18n="restart">Restart</button>
       <button id="quit-btn" class="ghost-btn" data-i18n="quit">Quit to Title</button>
     </div>

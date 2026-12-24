@@ -153,6 +153,8 @@ async function main() {
       evolutionsUsed: s?.evolutionsUsed ?? null,
       resonanceBtn: txt('resonance-btn'),
       resonanceDeepClass: document.getElementById('resonance-btn')?.classList.contains('deep') ?? false,
+      resonanceUrge: (() => { const c = document.getElementById('resonance-chip');
+        return c?.classList.contains('urge') ? c.textContent.trim() : ''; })(),
       airdropsLeft: s?.airdropsLeft ?? null,
       goldFrom: s ? {
         bounty: Math.round(s.stats.goldFromBounty), gateBonus: Math.round(s.stats.goldFromGateBonus),
@@ -430,6 +432,13 @@ async function main() {
       discover('resonanceCardInHand', `wave=${u.wave} charges=${u.resonanceCharges} btn="${u.resonanceBtn}"`);
     if (u.deepPressure >= 5 || u.resonanceDeepClass)
       discover('deepPressureSeen', `wave=${u.wave} deep=${u.deepPressure} core=${u.coreHp}/${u.coreHpMax}`);
+    // 陌生人看到顶部红色大提示条「现在放！」会点它——只认界面提示，不读 sim 状态决策
+    if (u.resonanceUrge) {
+      discover('resonancePlayNowSeen', u.resonanceUrge);
+      await act('resonance', `play-now banner: ${u.resonanceUrge}`,
+        () => click('#resonance-chip'));
+      continue;
+    }
     if (!R.discovered.upgradeUsed && u.towers.some((t) => /Lv[234]/.test(t)))
       discover('upgradeUsed', u.towers.join(','));
     if (u.coach) {

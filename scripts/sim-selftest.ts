@@ -9,7 +9,7 @@ import {
   ACHIEVEMENT_DESPERATE_COMEBACKS, ACHIEVEMENT_GATE_BONUS_GOLD, ACHIEVEMENT_INTEREST_GOLD,
   ACHIEVEMENT_RICH_END_GOLD, ALL_TOWERS, BASE_EVENT_POOL, CHALLENGE_AFFIXES,
   DEFAULT_BALANCE, DESPERATE_BOUNTY_BONUS, DESPERATE_CHARGE_MULT, EVOLUTION_CAP, EVOLUTION_COST,
-  GLOBAL_OVERCHARGE_CAP, HEARTGEAR_OVERCLOCK_COST, MAPS,
+  GLOBAL_OVERCHARGE_CAP, HEARTGEAR_OVERCLOCK_COST, MAPS, OVERLOAD_BRANCH_COST,
   OVERCHARGE_CAP, RELICS, Rng, UNLOCK_CATALOG, corePlatingCost, createSim,
   deriveRunAvailability, evaluateAchievements, evaluateUnlocks,
   evolutionCost, firstSpecCost, globalOverchargeCost, overchargeCost, pathCells,
@@ -1073,7 +1073,10 @@ function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
     : [];
   let planIdx = 0;
   const gateAWave = 6 + rng.int(3); // 6–8 波开 A 门（引导后认真玩家）
-  const newcomerGateCurious = rng.next() < 0.65; // 新人被提示怂恿开门试贪（漏怪来源）
+  // 新人开门好奇率：开门费 190 金≈首局全部起始金，照推荐建的第一次玩家多数不会
+  // 第 6 波就付费试贪（旧 65% 实测开门组死波中位 14 vs 不开门 17，是机器人自杀项）；
+  // 保留三成好奇者，且只在核心健康时试（见 newcomer 分支）。
+  const newcomerGateCurious = rng.next() < 0.3;
   const gateBWave = 11 + rng.int(4); // 11–14 波开 B 门
   const earlyWait = 3 + rng.next() * 4; // 布防等 3–7 秒再提前开波
   let prepStartTick = 0;
@@ -1094,11 +1097,13 @@ function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
   let firstEvolutionWave: number | null = null;
   // r9 次优真人参数：随机塔位、延迟花钱（攒到阈值才动、一次只点一下、间隔数秒）、
   // 升级摊给随机塔、专精随机选 A/B、不开门（少数好奇开 A）、不看广告复活。
-  const humanSpendAt = 220 + rng.next() * 160; // 钱包攒到 220–380 才开始花（QA 死时剩 657–815）
+  const humanSpendAt = 215 + rng.next() * 140; // 钱包攒到 215–355 才开始花（QA 死时剩 657–815，仍偏囤）
   const humanGateCurious = rng.next() < 0.2;
   const humanPrepWait = 5 + rng.next() * 8;
   let humanLastActTick = -999;
   let humanDelayTicks = 0;
+  let newcomerLastActTick = -999;
+  let newcomerDelayTicks = 0;
   let lastPhase = sim.state.phase;
   let lastWave = sim.state.wave;
   const maxTicks = 30 * 60 * 25;
@@ -1326,6 +1331,11 @@ function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
             ['sniper', 0.95], ['beacon', 0.975], ['furnace', 1]];
         const roll = rng.next();
         let kindPick = kinds.find(([, p]) => roll <= p)![0];
+        // 被黄蜂漏过几次后真人会补防空（学习反应）：漏蜂 ≥3 且电弧 <2 座时半数改建电弧
+        if ((s.stats.leakedKinds.wasp ?? 0) >= 3
+          && s.towers.filter((t) => t.kind === 'tesla').length < 2 && rng.next() < 0.5) {
+          kindPick = 'tesla';
+        }
         if (s.gold < BALANCE.towers[kindPick].levels[0].cost) kindPick = 'rivet';
         if (s.gold < BALANCE.towers[kindPick].levels[0].cost) return false;
         const legal = legalCells(sim);
@@ -1351,21 +1361,23 @@ function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
         const t = cands[rng.int(cands.length)]; // 摊升级，不集中喂一座
         return act({ type: 'upgrade', towerId: t.id })[0].type !== 'actionRejected';
       };
-      // 首专精：有 3 级塔且钱包够（留 100 储备）或拖到第 7 波后，才想起来点；A/B 掷骰子
+      // 首专精：折扣价只有 30–50 金且发共鸣牌，塔面板常驻提示——次优真人拖几波会点，
+      // 不会攒到「价+250」才点（旧口径把首专精拖进 9–10 波压迫期，是死亡集中来源之一）；
+      // A/B 仍掷骰子、选哪座仍随机。
       const lvl3 = s.towers.filter((t) => t.level === 3);
       if (lvl3.length && s.stats.specsChosen === 0) {
         const t = lvl3[rng.int(lvl3.length)];
         const spec: SpecId = rng.next() < 0.5 ? 'A' : 'B';
         const base = (spec === 'A' ? BALANCE.towers[t.kind].specA : BALANCE.towers[t.kind].specB).cost;
         const cost = firstSpecCost(base);
-        if (s.gold >= cost + 250 || (s.wave >= 8 && s.gold >= cost + 60)) {
+        if (s.gold >= cost + 180 || (s.wave >= 8 && s.gold >= cost + 40)) {
           if (act({ type: 'chooseSpec', towerId: t.id, spec })[0].type !== 'actionRejected') { done(); return; }
         }
-      } else if (lvl3.length && s.gold >= 320 && rng.next() < 0.5) {
+      } else if (lvl3.length && s.gold >= 280 && rng.next() < 0.6) {
         const t = lvl3[rng.int(lvl3.length)];
         const spec: SpecId = rng.next() < 0.5 ? 'A' : 'B';
         const cost = (spec === 'A' ? BALANCE.towers[t.kind].specA : BALANCE.towers[t.kind].specB).cost;
-        if (s.gold >= cost + 120
+        if (s.gold >= cost + 80
           && act({ type: 'chooseSpec', towerId: t.id, spec })[0].type !== 'actionRejected') { done(); return; }
       }
       if (humanGateCurious && !s.gates.A && s.wave >= 8 && s.gold >= 220 && s.gates.cooldownLeft <= 0) {
@@ -1373,15 +1385,32 @@ function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
       }
       if (s.towers.length < 2 && s.gold >= 50) { if (buildRandom()) done(); return; }
       if (s.towers.length < 3 && s.gold >= 80) { if (buildRandom()) done(); return; }
-      const evoT = s.towers.find((t) => t.level === 4 && s.gold >= evolutionCost(t.kind) + 80);
-      if (evoT && s.evolutionsUsed < EVOLUTION_CAP && rng.next() < 0.5) {
+      // 进化攒钱牌常驻 HUD（还差多少金），次优真人攒够大概率会点（旧口径进化率仅 1%，
+      // 等于假定真人永远看不见常驻卡）；仍有三成拖延、选座不挑（find 第一座）。
+      const evoT = s.towers.find((t) => t.level === 4 && s.gold >= evolutionCost(t.kind) + 40);
+      if (evoT && s.evolutionsUsed < EVOLUTION_CAP && rng.next() < 0.7) {
         if (act({ type: 'evolve', towerId: evoT.id })[0].type !== 'actionRejected') { done(); return; }
+      }
+      // 工坊卡置顶可见：核心告急时偶尔买护甲、钱多时偶尔定过载分支（旧口径两件永不买，
+      // 与「工坊置顶卡」的实际界面不符）；概率与储备都保留次优性。
+      if (s.coreHp <= 9 && s.gold >= corePlatingCost(s.corePlating) + 120 && rng.next() < 0.5) {
+        if (act({ type: 'buyCorePlating' })[0].type !== 'actionRejected') { done(); return; }
+      }
+      if (s.wave >= 11 && s.overloadBranch === null && s.gold >= OVERLOAD_BRANCH_COST + 260
+        && rng.next() < 0.5) {
+        const branch = s.coreHp <= 10 ? 'duration' : 'rapid';
+        if (act({ type: 'chooseOverloadBranch', branch })[0].type !== 'actionRejected') { done(); return; }
       }
       if (s.gold >= humanSpendAt) {
         const roll = rng.next();
-        const ok = roll < 0.6 && s.towers.length < 9 ? buildRandom()
-          : roll < 0.9 ? (upgradeRandom() || buildRandom())
-            : act({ type: 'overchargeAll' })[0].type !== 'actionRejected'; // 钱多到扎眼才点全塔过载
+        const ok = roll < 0.55 && s.towers.length < 9 ? buildRandom()
+          : roll < 0.85 ? (upgradeRandom() || buildRandom())
+            : roll < 0.93 ? act({ type: 'overchargeAll' })[0].type !== 'actionRejected' // 钱多到扎眼才点全塔过载
+              : (() => { // 偶尔点单塔过载（塔面板按钮）
+                const t = s.towers.filter((x) => x.overcharge < OVERCHARGE_CAP)
+                  .sort((a, b) => b.level - a.level)[0];
+                return t ? act({ type: 'overcharge', towerId: t.id })[0].type !== 'actionRejected' : false;
+              })();
         if (ok) done();
         return;
       }
@@ -1391,12 +1420,53 @@ function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
         act({ type: 'callWaveEarly' }); done();
       }
     } else if (kind === 'newcomer') {
-      // 新人：只按引导建塔（迫击炮->铆钉->第3波冰冻提示），其余随机升级/专精，不开门不复活
+      // 新人：按引导/推荐建塔（迫击炮->铆钉->第3波冰冻->电弧），之后照推荐位补塔、
+      // 随机升级/专精（A/B 掷骰子），偶尔放技能，不复活。真实性口径（本轮修）：
+      // 补塔选当前最少的塔种（推荐会提示多样性，且同种≥3 有饱和克制，随机堆同种是
+      // 机器人自杀项）；工坊置顶卡/进化攒钱牌常驻可见，钱够会买分支/进化/单塔过载，
+      // 不会带着 659 金（旧口径晚死局剩金中位）死掉；开门只三成好奇者且核心健康才试。
       const guide: [TowerKind, number, number][] = [['mortar', 9, 3], ['rivet', 9, 2], ['cryo', 7, 3], ['tesla', 8, 3]];
       const nextGuide = guide.find(([k, c, r]) => !s.towers.some((t) => t.col === c && t.row === r)
         && (k !== 'cryo' || s.wave >= 3) && (k !== 'tesla' || s.wave >= 6));
+      // 真人摩擦：建/升/工坊动作间隔 1.5–3.5 秒一次（旧口径每 0.5 秒多动作是超人手速，
+      // 修完真实性后胜率冲到 35% 反超认真首局，证明摩擦才是新人与认真的分界）
+      if (s.tick - newcomerLastActTick < newcomerDelayTicks) {
+        if (s.phase === 'combat' && s.skillCooldowns.overload <= 0 && rng.next() < 0.7
+          && (s.enemies.length >= 10 || s.enemies.some((e) => e.kind === 'juggernaut'))) {
+          act({ type: 'useOverload' });
+        }
+        if (rng.next() < 0.6) maybeUseResonance(5, 14); // 偶尔想起共鸣牌（盲测攒 2 张不用）
+        return;
+      }
+      newcomerLastActTick = s.tick;
+      newcomerDelayTicks = Math.round((1.5 + rng.next() * 2) * 30);
+      const buildDiverse = (): boolean => {
+        const kinds: TowerKind[] = ['rivet', 'mortar', 'cryo', 'tesla'];
+        const countOf = (k: TowerKind) => s.towers.filter((t) => t.kind === k).length;
+        // 七成照推荐补最少的塔种，三成凭手感乱选（可能堆同种吃饱和）
+        const kindPick = rng.next() < 0.7
+          ? [...kinds].sort((a, b) => countOf(a) - countOf(b))[0]
+          : kinds[rng.int(kinds.length)];
+        if (s.gold < BALANCE.towers[kindPick].levels[0].cost) return false;
+        const legal = legalCells(sim);
+        const legalSet = new Set(legal.map((c) => `${c.col},${c.row}`));
+        const prime = PRIME_CELLS.filter(([c, r]) => legalSet.has(`${c},${r}`));
+        // 七成落推荐位，三成落在路径附近的随手位
+        const near = legal.filter((c) => [...PATH_SET].some((k) => {
+          const [pc, pr] = k.split(',').map(Number);
+          return Math.hypot(pc - c.col, pr - c.row) <= 2.2;
+        }));
+        const cell = rng.next() < 0.7 && prime.length
+          ? prime[0]
+          : near.length ? (() => { const c = near[rng.int(near.length)]; return [c.col, c.row] as [number, number]; })()
+            : prime[0];
+        if (!cell) return false;
+        return act({ type: 'build', kind: kindPick, col: cell[0], row: cell[1] })[0].type !== 'actionRejected';
+      };
       if (nextGuide && s.gold >= BALANCE.towers[nextGuide[0]].levels[0].cost) {
         act({ type: 'build', kind: nextGuide[0], col: nextGuide[1], row: nextGuide[2] });
+      } else if (s.wave >= 8 && s.towers.length < 8 && s.gold >= 240 && rng.next() < 0.5) {
+        buildDiverse(); // 中段照推荐位补到 8 座（旧口径只在随机抽中满级塔时才补，常年 4–6 座）
       } else if (s.towers.length > 0 && rng.next() < 0.8) {
         const t = s.towers[rng.int(s.towers.length)];
         if (t.level === 3) {
@@ -1406,30 +1476,41 @@ function runBot(kind: BotKind, seed: number, firstKind?: TowerKind): BotResult {
           if (s.gold >= cost) act({ type: 'chooseSpec', towerId: t.id, spec });
         } else if (t.level < 3 && s.gold >= BALANCE.towers[t.kind].levels[t.level as 1 | 2].cost + 30) {
           act({ type: 'upgrade', towerId: t.id });
-        } else if (s.gold >= 220 && s.towers.length < 7) {
-          const kinds: TowerKind[] = ['rivet', 'mortar', 'cryo', 'tesla'];
-          const legal = new Set(legalCells(sim).map((c) => `${c.col},${c.row}`));
-          const cell = PRIME_CELLS.find(([c, r]) => legal.has(`${c},${r}`));
-          if (cell) act({ type: 'build', kind: kinds[rng.int(kinds.length)], col: cell[0], row: cell[1] });
+        } else if (s.gold >= 220 && s.towers.length < 8) {
+          buildDiverse();
         }
       }
-      // 工坊/进化卡常驻可见（QA盲测真被点）：核心告急买护甲、攒够进化主力塔
-      if (s.coreHp <= 10 && s.gold >= corePlatingCost(s.corePlating) + 60) {
+      // 工坊/进化卡常驻可见（QA盲测真被点）：核心告急买护甲、攒够进化主力塔、
+      // 过载分支定型、富余金币走全塔/单塔过载与终极项目，不带进结算
+      if (s.coreHp <= 8 && s.gold >= corePlatingCost(s.corePlating) + 60) {
         act({ type: 'buyCorePlating' });
       } else {
-        const evoT = s.towers.find((t) => t.level === 4
-          && s.gold >= evolutionCost(t.kind) + 80);
+        const evoT = [...s.towers].filter((t) => t.level === 4
+          && s.gold >= evolutionCost(t.kind) + 40)
+          .sort((a, b) => (a.kind === 'mortar' ? 0 : a.kind === 'tesla' ? 1 : 2)
+            - (b.kind === 'mortar' ? 0 : b.kind === 'tesla' ? 1 : 2))[0];
         if (evoT && s.evolutionsUsed < EVOLUTION_CAP) act({ type: 'evolve', towerId: evoT.id });
-        else if (s.gold >= 320) act({ type: 'overchargeAll' }); // 常驻全塔过载，不囤500+
+        else if (s.wave >= 10 && s.overloadBranch === null
+          && s.gold >= OVERLOAD_BRANCH_COST + 140) {
+          act({ type: 'chooseOverloadBranch', branch: s.coreHp <= 10 ? 'duration' : 'rapid' });
+        } else if (!s.heartgearOverclock && s.gold >= HEARTGEAR_OVERCLOCK_COST + 100) {
+          act({ type: 'buyHeartgearOverclock' });
+        } else if (s.gold >= 320 && s.globalOvercharge < GLOBAL_OVERCHARGE_CAP) {
+          act({ type: 'overchargeAll' }); // 常驻全塔过载，不囤500+
+        } else if (s.gold >= 420) {
+          const t = [...s.towers].filter((x) => x.overcharge < OVERCHARGE_CAP)
+            .sort((a, b) => b.level - a.level || a.overcharge - b.overcharge)[0];
+          if (t) act({ type: 'overcharge', towerId: t.id });
+        }
       }
-      if (newcomerGateCurious && !s.gates.A && s.wave >= 6 && s.gold >= 170
-        && s.gates.cooldownLeft <= 0) act({ type: 'toggleGate', gate: 'A' });
-      if (s.phase === 'combat' && s.skillCooldowns.overload <= 0
+      if (newcomerGateCurious && !s.gates.A && s.wave >= 7 && s.coreHp >= 15
+        && s.gold >= 260 && s.gates.cooldownLeft <= 0) act({ type: 'toggleGate', gate: 'A' });
+      if (s.phase === 'combat' && s.skillCooldowns.overload <= 0 && rng.next() < 0.7
         && (s.enemies.length >= 10 || s.enemies.some((e) => e.kind === 'juggernaut'))) {
         act({ type: 'useOverload' });
       }
-      maybeUseResonance(5, 14);
-      if (s.phase === 'prep' && (s.tick - prepStartTick) / 30 >= 2) act({ type: 'callWaveEarly' });
+      if (rng.next() < 0.6) maybeUseResonance(5, 14);
+      if (s.phase === 'prep' && (s.tick - prepStartTick) / 30 >= 4) act({ type: 'callWaveEarly' });
     } else if (kind === 'buildOnly') {
       // 只建塔机器人（翻盘结构轮新增）：金币只花在建新塔——不升级/不专精/不开门/
       // 不买任何出口；技能与共鸣牌照常按（玩家按钮），事件随机选、不复活。

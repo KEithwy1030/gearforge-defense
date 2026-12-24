@@ -92,6 +92,10 @@ export class Hud {
   private sellRateOverride: number | null = null; // 黑市零件：卖塔返还 40%
   // 可发现性修复（2026-12-24 老k真人判定：设计存在但玩家不知道）
   private dockKey = '';
+  private lastResCharges = -1; // 共鸣牌张数跟踪：增张即演飞牌（事件/状态双路去重）
+  private resCelebratedAt = 0;
+  private resPromptWave = -1; // 深压「现在放」提示音每波只响一次
+  private resCoachTimer = 0;
   private coachKind: 'upgrade' | 'skill' | 'spec' | null = null;
   private coachShown = new Set<string>(); // 本局已演过（买不起时不循环刷屏，买得起再演）
   private coachDone: Record<string, boolean> = (() => {
@@ -317,6 +321,35 @@ export class Hud {
       .gf-unlock-big>div:first-child{font-size:26px!important}
       @keyframes gfCardIn{from{opacity:0;transform:scale(.92) translateY(10px)}}
       #settlement-body{overflow-y:auto;max-height:calc(100dvh - 196px);scrollbar-width:thin}
+      /* HUD 密度：顶栏只留图标+数字；金币条可点直达工坊（金币用途入口不砍） */
+      .hud-stat .lbl{display:none}
+      #gold-canbuy{pointer-events:auto;cursor:pointer}
+      /* 共鸣牌可发现性：得牌飞牌卡 + 首次气泡 + 深压提示条可点 */
+      #resonance-chip{pointer-events:auto;cursor:pointer}
+      #resonance-chip.urge{background:rgba(140,25,10,.94);border:2px solid #ff8a7a;color:#ffe9e0;
+        font-size:16px;padding:7px 20px;animation:resUrge .55s ease-in-out infinite}
+      @keyframes resUrge{50%{box-shadow:0 0 34px rgba(255,59,48,1),inset 0 0 14px rgba(255,59,48,.65)}} /* 只动光晕不漂移，点击目标恒定 */
+      #resonance-btn.dim{opacity:.55}
+      #resonance-btn.pop{animation:resPop .45s ease-out}
+      @keyframes resPop{35%{transform:scale(1.22);box-shadow:0 0 34px rgba(125,255,178,1)}}
+      #res-card-fly{position:fixed;left:50%;top:30%;z-index:45;pointer-events:none;
+        transform:translate(-50%,-50%);text-align:center;padding:16px 30px 13px;border-radius:18px;
+        background:linear-gradient(180deg,#3a5a28,#1e3412);border:3px solid #7dffb2;
+        box-shadow:0 0 44px rgba(125,255,178,.85),0 18px 44px rgba(0,0,0,.8)}
+      #res-card-fly .rc-main{font-family:var(--display);font-size:34px;color:#eafff2;line-height:1.15}
+      #res-card-fly .rc-sub{font-size:15px;font-weight:900;color:#b8ffd2;margin-top:3px}
+      #res-coach{position:fixed;z-index:44;pointer-events:none;display:none;transform:translateX(-50%);
+        background:linear-gradient(180deg,#3a2812,#241708);border:2px solid var(--brass-hi);
+        border-radius:14px;padding:8px 16px;font-size:15px;font-weight:900;color:#ffe9b0;
+        box-shadow:0 0 28px rgba(255,215,93,.6),0 12px 30px rgba(0,0,0,.7);white-space:nowrap;
+        animation:resCoachBob .7s ease-in-out infinite}
+      #res-coach.on{display:block}
+      #res-coach::after{content:'';position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);
+        border:5px solid transparent;border-top:6px solid var(--brass-hi);border-bottom:none}
+      @keyframes resCoachBob{50%{margin-top:-5px}}
+      body:has(#resonance-chip.urge) #core-alarm{top:106px}
+      @media (max-width:560px){#resonance-chip.urge{font-size:14px;padding:6px 14px}
+        body:has(#resonance-chip.urge) #core-alarm{top:206px}}
     `;
     document.head.appendChild(style);
     // 压力红晕 + 核心危急牌（表现层自建 DOM，不改 index.html）
@@ -424,6 +457,7 @@ export class Hud {
       + '<span id="resonance-name"></span><span class="res-charges" id="resonance-charges">×0</span>'
       + '<span class="res-sub" id="resonance-sub"></span>';
     resBtn.addEventListener('click', () => {
+      this.hideResCoach();
       this.deps.audio.unlock();
       const s = this.deps.getState();
       if (!s) return;
@@ -447,6 +481,8 @@ export class Hud {
       }
     });
     $('skill-btns').appendChild(resBtn);
+    // 深压提示条本身就是大号打牌按钮（陌生人不用找小按钮）
+    $('resonance-chip').addEventListener('click', () => resBtn.click());
     // r10 快花栏：专精提示在上、快速强化在下，战斗中常驻可点
     const rail = document.createElement('div');
     rail.id = 'spend-rail';
@@ -543,7 +579,9 @@ export class Hud {
   // ---------- 可发现性：三入口 dock / 金币提示 / 图鉴进度 / 首局引导链 ----------
   private installDiscoverability(): void {
     const hud = $('hud');
-    const chip = document.createElement('div'); chip.id = 'gold-canbuy'; hud.appendChild(chip);
+    const chip = document.createElement('div'); chip.id = 'gold-canbuy';
+    chip.addEventListener('click', () => { this.deps.audio.unlock(); this.workshopBtn?.click(); });
+    hud.appendChild(chip);
     const codexBtn = document.createElement('button'); codexBtn.id = 'codex-hud-btn';
     codexBtn.addEventListener('click', () => { this.deps.audio.unlock(); this.openCodex(); });
     hud.appendChild(codexBtn);
@@ -672,7 +710,7 @@ export class Hud {
   private codexProgressText(): string {
     const data = this.deps.codexData();
     const a = collectionCount(data.unlocks, data.achievements);
-    return `${t('collection', { a, b: META_CATALOG.length })} · ⚙${data.cores}`;
+    return t('collection', { a, b: META_CATALOG.length }); // 核心数在图鉴面板/标题屏，常驻不重复
   }
 
   private renderDiscoverability(s: SimState): void {
@@ -699,7 +737,7 @@ export class Hud {
       };
       setDock('dock-build-btn', mobile && !zh ? `Build ${buildCost}g+`
         : `${zh ? '建塔' : 'Build'} · ${buildCost}g${zh ? '起' : '+'}`,
-        mobile && !zh ? 'tap a pad' : v('dockBuildSub', { n: buildCost }), s.gold >= buildCost);
+        v('dockBuildSub'), s.gold >= buildCost);
       const evo = this.evolutionCandidate(s);
       if (!up && evo) {
         const name = L(towerDisplay(evo.tower.kind).name);
@@ -725,11 +763,7 @@ export class Hud {
       }
       const skillReady = s.phase === 'combat' && cd <= 0;
       setDock('dock-skill-btn', mobile && !zh ? v('overload') : `${zh ? '技能' : 'Skill'} · ${v('overload')}`,
-        mobile
-          ? (skillReady ? (zh ? '就绪 · 点我放' : 'Ready · tap')
-            : cd > 0 ? (zh ? `${cd}秒后 · +150%` : `In ${cd}s · +150%`)
-            : (zh ? '战斗中 · +150%' : 'Combat · +150%'))
-          : skillReady ? v('dockSkillReady')
+        skillReady ? v('dockSkillReady')
           : cd > 0 ? v('dockSkillCd', { n: cd }) : v('dockSkillPrep'),
         skillReady);
       // 金币旁显性提示能买什么（只列买得起的，全买不起列最近的一个）
@@ -745,19 +779,10 @@ export class Hud {
       if (s.gold >= 50) buys.push(v('goldBuyWorkshop'));
       const chip = document.getElementById('gold-canbuy');
       if (chip) {
-        if (mobile) {
-          // 手机整宽一行只列前三项 + 折核心短句，不再被右缘截断
-          const leftShort = zh
-            ? `折 ${leftoverCores(s.gold)}/${LEFTOVER_CORE_CAP} 核心`
-            : `→ ${leftoverCores(s.gold)}/${LEFTOVER_CORE_CAP} cores`;
-          const list = buys.slice(0, 2).join(' · ');
-          chip.textContent = list
-            ? `${zh ? '金币能买：' : 'Gold buys: '}${list} · ${leftShort}` : leftShort;
-        } else {
-          const left = t('leftoverChip', { n: leftoverCores(s.gold), cap: LEFTOVER_CORE_CAP });
-          chip.textContent = buys.length
-            ? `${v('goldCanBuy', { list: buys.join(' · ') })} · ${left}` : left;
-        }
+        // 常驻只留「能买什么+价」前三项；折核心说明收进工坊面板/结算。点条直达工坊。
+        chip.textContent = buys.length
+          ? v('goldCanBuy', { list: buys.slice(0, 3).join(' · ') })
+          : (zh ? `金币能买：攒${buildCost}建塔` : `Gold buys: save ${buildCost}g`);
         (chip as HTMLElement).style.display = phase ? '' : 'none';
       }
       const codexBtn = document.getElementById('codex-hud-btn');
@@ -807,6 +832,8 @@ export class Hud {
     this.quickKey = ''; this.specKey = ''; this.specTarget = null;
     this.evolveKey = ''; this.evolveTarget = null; this.pinnedEvolveId = null;
     this.dockKey = ''; this.coachShown.clear(); this.hideCoach();
+    this.lastResCharges = -1; this.resPromptWave = -1; this.hideResCoach();
+    document.getElementById('res-card-fly')?.remove();
     this.gatePaid = { A: false, B: false }; this.nextSpecFree = false; this.sellRateOverride = null;
     this.closeSheets();
     $('airdrop-btn').style.opacity = '1';
@@ -1364,11 +1391,12 @@ export class Hud {
           // 主行只放目标+价，副行「还差多少 · 规则 · 通用收益」带分隔，不再挤成一行截断
           const main = zh ? `进化${name} · ${evo.cost}金` : `Evolve ${name} · ${evo.cost}g`;
           const need = s.gold >= evo.cost
-            ? (zh ? '可以进化了 · 点我' : 'Ready · tap to evolve')
-            : (zh ? `还差 ${Math.ceil(evo.cost - s.gold)} 金` : `Need ${Math.ceil(evo.cost - s.gold)}g more`);
+            ? (zh ? '可以进化了 · 点我' : 'Ready · tap')
+            : (zh ? `还差 ${Math.ceil(evo.cost - s.gold)} 金 · 点开看规则` : `Need ${Math.ceil(evo.cost - s.gold)}g · tap for rules`);
+          void rule;
           this.evolveBtn.innerHTML =
             `<span class="sp-main"><span class="gf-ic gf-ic-star"></span>${esc(main)}</span>`
-            + `<span class="sp-sub">${esc(need)} · ${esc(rule)} · ${esc(L(EVOLUTION_COMMON))}</span>`;
+            + `<span class="sp-sub">${esc(need)}</span>`;
         }
       }
       this.evolveBtn.classList.toggle('on', show);
@@ -1389,8 +1417,8 @@ export class Hud {
             `<span class="sp-main"><span class="gf-ic gf-ic-star"></span>${esc(zh
               ? `${name} 可专精 · ${first.cost}金` : `${name} spec ready · ${first.cost}g`)}</span>`
             + `<span class="sp-sub">${esc(zh
-              ? (resonance ? '点这里选专精 → 得共鸣牌（手动打：全塔+80%·12秒）' : '点这里选专精')
-              : (resonance ? 'Tap to specialize → Resonance card (manual: +80% · 12s)' : 'Tap to specialize'))}</span>`;
+              ? (resonance ? '点我选专精 → 得共鸣牌' : '点我选专精')
+              : (resonance ? 'Tap: spec → Resonance card' : 'Tap to specialize'))}</span>`;
         }
       }
       this.specBtn.classList.toggle('on', !!first);
@@ -1408,9 +1436,8 @@ export class Hud {
             `<span class="sp-main"><span class="gf-ic gf-ic-bolt"></span>${esc(zh
               ? `快速强化 -${approx}金` : `Quick Boost -${approx}g`)}</span>`
             + `<span class="sp-sub">${esc(plan
-              ? (zh ? `自动买最优 · 先买${plan.label} · 连点花光`
-                : `Auto-buys best · next ${plan.label} · tap again to drain`)
-              : (zh ? '金币留给专精/进化' : 'Gold reserved for spec/evolution'))}</span>`;
+              ? (zh ? `先买${plan.label} · 连点花光` : `Next: ${plan.label}`)
+              : (zh ? '金币留给专精/进化' : 'Saved for spec/evolution'))}</span>`;
         }
       }
       this.quickBtn.classList.toggle('on', show);
@@ -1438,18 +1465,73 @@ export class Hud {
     const chargeMax = (s as unknown as { resonanceChargeMax?: number }).resonanceChargeMax;
     if (chEl) chEl.textContent = chargeMax
       ? `×${info.charges}/${chargeMax}` : t('resonanceCharges', { n: info.charges });
+    const pressured = info.deep || this.readPressureHud(s).critical;
     if (subEl) {
       subEl.textContent = active
         ? t('resonanceActive', { n: Math.ceil(s.resonanceLeft ?? 0) })
-        : info.deep && info.charges > 0 ? t('resonanceDeepTap')
-        : info.deep ? (getLanguage() === 'zh' ? '深压中' : 'DEEP')
-        : info.charges > 0 ? t('resonanceTap') : '';
+        : pressured && info.charges > 0 ? t('resonanceDeepTap')
+        : info.charges > 0 ? t('resonanceEffect') : '';
     }
     btn.classList.toggle('ready', info.charges > 0 || active);
-    btn.classList.toggle('deep', info.deep && !active);
+    btn.classList.toggle('deep', pressured && info.charges > 0 && !active);
+    btn.classList.toggle('dim', info.charges <= 0 && !active);
+    btn.classList.toggle('has-dot', info.charges > 0 && !active);
     (btn as HTMLButtonElement).title = active
       ? t('resonanceActive', { n: Math.ceil(s.resonanceLeft ?? 0) })
       : info.charges > 0 ? t('resonanceReady') : t('resonanceEmpty');
+  }
+
+  private hideResCoach(): void {
+    window.clearTimeout(this.resCoachTimer);
+    document.getElementById('res-coach')?.classList.remove('on');
+  }
+
+  /** 得牌瞬间：中央大字牌面飞入手牌按钮，陌生人不用读说明就知道「我有牌了、牌在这」。
+   *  首次得牌再加一句气泡指向按钮说什么时候放（localStorage 只教一次）。 */
+  private celebrateResonance(): void {
+    const now = performance.now();
+    if (now - this.resCelebratedAt < 1200) return; // 事件路与状态路同一次发牌只演一遍
+    this.resCelebratedAt = now;
+    this.deps.audio.playSfx('resonance');
+    document.getElementById('res-card-fly')?.remove();
+    const card = document.createElement('div');
+    card.id = 'res-card-fly';
+    card.innerHTML = `<div class="rc-main"><span class="gf-ic gf-ic-star" style="width:30px;height:30px"></span>${esc(t('resonanceGained'))}</div>`
+      + `<div class="rc-sub">${esc(t('resonanceEffect'))} · ${esc(getLanguage() === 'zh' ? '被压时打' : 'play when pressed')}</div>`;
+    document.body.appendChild(card);
+    const btn = document.getElementById('resonance-btn');
+    const finish = () => {
+      card.remove();
+      if (!btn) return;
+      btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop');
+      window.setTimeout(() => btn.classList.remove('pop'), 500);
+      if (!this.coachDone.resonance) {
+        this.markCoachDone('resonance');
+        let bubble = document.getElementById('res-coach');
+        if (!bubble) { bubble = document.createElement('div'); bubble.id = 'res-coach'; document.body.appendChild(bubble); }
+        const r = btn.getBoundingClientRect();
+        bubble.textContent = t('resonanceCoach');
+        bubble.classList.add('on'); // 先上屏量宽，钳制中心防手机右缘截断
+        const half = bubble.offsetWidth / 2 + 6;
+        bubble.style.left = `${Math.min(window.innerWidth - half, Math.max(half, r.left + r.width / 2))}px`;
+        bubble.style.top = `${r.top - 52}px`;
+        window.clearTimeout(this.resCoachTimer);
+        this.resCoachTimer = window.setTimeout(() => this.hideResCoach(), 7000);
+      }
+    };
+    if (btn && card.animate) {
+      const cr = card.getBoundingClientRect(); const br = btn.getBoundingClientRect();
+      const dx = (br.left + br.width / 2) - (cr.left + cr.width / 2);
+      const dy = (br.top + br.height / 2) - (cr.top + cr.height / 2);
+      const anim = card.animate([
+        { transform: 'translate(-50%,-50%) scale(.55)', opacity: 0, offset: 0 },
+        { transform: 'translate(-50%,-50%) scale(1.12)', opacity: 1, offset: 0.18 },
+        { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.62 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.22)`, opacity: 0.9, offset: 1 },
+      ], { duration: 1400, easing: 'ease-in-out' });
+      anim.onfinish = finish;
+      window.setTimeout(() => { if (card.isConnected) finish(); }, 1750); // 动画被打断也收尾
+    } else window.setTimeout(finish, 900);
   }
 
   /** 压力读数（与场景同口径）：深压认 sim 字段，绝境新字段可选链防御式读取。 */
@@ -1566,8 +1648,7 @@ export class Hud {
     $('hud-lives').textContent = `${s.coreHp}`;
     $('hud-wave').textContent = t('wave', { n: s.wave });
     $('hud-enemies').textContent = s.phase === 'combat'
-      ? (window.innerWidth < 560 ? `${s.enemiesRemaining ?? s.enemies.length}`
-        : v('enemiesLeft', { n: s.enemiesRemaining ?? s.enemies.length })) : '';
+      ? `👾${s.enemiesRemaining ?? s.enemies.length}` : ''; // 图标+数字，不占文字密度
     // 开波按钮
     const btn = $('next-wave-btn') as HTMLButtonElement;
     if (s.phase === 'prep') {
@@ -1639,15 +1720,25 @@ export class Hud {
     // （resonancePending 在生效未接敌时也为 true，不能拿它判在手）。
     const chip = $('resonance-chip');
     const zhChip = getLanguage() === 'zh';
+    const resInfo = this.readResonance(s);
+    // 张数增了就演飞牌（事件路已演的同一次发牌被时间窗去重）
+    if (this.lastResCharges >= 0 && resInfo.charges > this.lastResCharges) this.celebrateResonance();
+    this.lastResCharges = resInfo.charges;
+    const prChip = this.readPressureHud(s);
     if ((s.resonanceLeft ?? 0) > 0) {
-      chip.classList.add('on');
+      chip.classList.add('on'); chip.classList.remove('urge');
       chip.textContent = zhChip
-        ? `⚡ 共鸣 ${Math.ceil(s.resonanceLeft ?? 0)}秒 · 伤害+80%`
-        : `⚡ Resonance ${Math.ceil(s.resonanceLeft ?? 0)}s · +80% dmg`;
-    } else if (this.readResonance(s).charges > 0) {
-      chip.classList.add('on');
-      chip.textContent = zhChip ? '⚡ 共鸣牌在手 · 点我打出（12秒）' : '⚡ Resonance card ready — tap!';
-    } else chip.classList.remove('on');
+        ? `⚡ ${Math.ceil(s.resonanceLeft ?? 0)}秒 · +80%`
+        : `⚡ ${Math.ceil(s.resonanceLeft ?? 0)}s · +80%`;
+    } else if (resInfo.charges > 0 && s.phase === 'combat' && (prChip.deep || prChip.critical)) {
+      // 深压/绝境且有牌：大号红提示条出现，点条即打牌；每波只响一次提示音
+      chip.classList.add('on', 'urge');
+      chip.textContent = `⚡ ${t('resonancePlayNow')}`;
+      if (this.resPromptWave !== s.wave) {
+        this.resPromptWave = s.wave;
+        this.deps.audio.playSfx('resonance');
+      }
+    } else chip.classList.remove('on', 'urge');
     // 新人引导：1 座塔且金币够建第二座时提示位置
     if (!this.secondTowerHintShown && s.towers.length === 1 && s.gold >= 50
       && (s.phase === 'prep' || s.phase === 'combat')) {
@@ -1786,11 +1877,10 @@ export class Hud {
         }
         default: {
           const ext = ev as unknown as { type: string; stacks?: number; coreHp?: number;
-            coreHpMax?: number; wave?: number; gold?: number };
+            coreHpMax?: number; wave?: number; gold?: number; charges?: number };
           if (ext.type === 'resonanceCharged') {
-            this.deps.toast(getLanguage() === 'zh'
-              ? '共鸣牌 +1：被压时手动点「共鸣」打出（全塔+80%·12秒）'
-              : 'Resonance card +1 — tap Resonance when pressed (+80% · 12s)');
+            if ((ext.charges ?? 0) > this.lastResCharges) this.celebrateResonance();
+            else this.deps.toast(t('resonanceFull'));
           } else if (ext.type === 'resonanceActivated') {
             const pr = this.readPressureHud(s);
             if (pr.deep || pr.critical) this.waveWasDeep.add(s.wave);

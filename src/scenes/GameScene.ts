@@ -51,20 +51,25 @@ const PROJ_ASSET: Partial<Record<TowerKind, string>> = {
   rivet: 'fx-shell', mortar: 'fx-mortar-bomb', cryo: 'fx-ice', sniper: 'fx-tracer', furnace: 'fx-shell',
 };
 
-// 每种塔的攻击节奏（r6 爽感重做）：蓄力时长/后坐时长/踢力/压扁量/炮口闪光色，节奏各不相同
+// 每种塔的攻击节奏：蓄力窗(秒)/后坐弹簧恢复(ms)/踢力/压扁量/闪光色/攻击帧停留(ms)。
+// 攻击帧自带炮口火光，只停一瞬(55-130ms)就回待机帧，恢复靠弹簧形变——旧版停 300ms+ 是冻结帧。
 const KIND_FX: Record<TowerKind, { charge: number; recoil: number; kick: number; squash: number; muzzle: number; color: number; frameHold: number }> = {
-  rivet:   { charge: 0.07, recoil: 110, kick: 0.05, squash: 0.10, muzzle: 0.55, color: 0xffc85e, frameHold: 70 },
-  mortar:  { charge: 0.42, recoil: 420, kick: 0.16, squash: 0.30, muzzle: 1.15, color: 0xff9a5e, frameHold: 300 },
-  cryo:    { charge: 0.22, recoil: 240, kick: 0.04, squash: 0.16, muzzle: 0.8,  color: 0x9fd8ff, frameHold: 180 },
-  tesla:   { charge: 0.30, recoil: 200, kick: 0.03, squash: 0.12, muzzle: 0.9,  color: 0x9fe8ff, frameHold: 150 },
-  sniper:  { charge: 0.55, recoil: 460, kick: 0.22, squash: 0.26, muzzle: 1.3,  color: 0xffe9b0, frameHold: 340 },
-  furnace: { charge: 0.30, recoil: 320, kick: 0.10, squash: 0.22, muzzle: 1.0,  color: 0xff7a3c, frameHold: 240 },
-  beacon:  { charge: 0.40, recoil: 360, kick: 0.0,  squash: 0.14, muzzle: 0.9,  color: 0xffd75d, frameHold: 260 },
+  rivet:   { charge: 0.07, recoil: 150, kick: 0.06, squash: 0.11, muzzle: 0.5,  color: 0xffc85e, frameHold: 55 },
+  mortar:  { charge: 0.42, recoil: 470, kick: 0.17, squash: 0.30, muzzle: 0.85, color: 0xff9a5e, frameHold: 95 },
+  cryo:    { charge: 0.22, recoil: 260, kick: 0.04, squash: 0.16, muzzle: 0.65, color: 0x9fd8ff, frameHold: 110 },
+  tesla:   { charge: 0.30, recoil: 230, kick: 0.03, squash: 0.13, muzzle: 0.7,  color: 0x9fe8ff, frameHold: 130 },
+  sniper:  { charge: 0.55, recoil: 510, kick: 0.23, squash: 0.26, muzzle: 0.9,  color: 0xffe9b0, frameHold: 85 },
+  furnace: { charge: 0.30, recoil: 340, kick: 0.11, squash: 0.22, muzzle: 0.8,  color: 0xff7a3c, frameHold: 130 },
+  beacon:  { charge: 0.40, recoil: 360, kick: 0.0,  squash: 0.14, muzzle: 0.7,  color: 0xffd75d, frameHold: 160 },
 };
+/** 后坐/受击弹簧曲线：t=0 即峰值(与弹丸离膛、命中同帧)，衰减过冲一小段再回正。
+ *  旧版 sin 曲线峰值在中段，塔/怪总在命中后 ~100ms 才变形，读作慢半拍。 */
+const springK = (u: number): number => Math.exp(-3.4 * u) * Math.cos(u * Math.PI * 1.55);
 interface TowerView {
   c: Phaser.GameObjects.Container;
   rig: Phaser.GameObjects.Container;
   sprite: Phaser.GameObjects.Sprite;
+  shadow: Phaser.GameObjects.Sprite;
   glow: Phaser.GameObjects.Image;
   baseGlow: Phaser.GameObjects.Image;
   muzzle: Phaser.GameObjects.Image;
@@ -85,6 +90,7 @@ interface TowerView {
 interface EnemyView {
   c: Phaser.GameObjects.Container;
   sprite: Phaser.GameObjects.Sprite;
+  shadow: Phaser.GameObjects.Sprite;
   bar: Phaser.GameObjects.Graphics;
   ring: Phaser.GameObjects.Graphics;
   flashUntil: number;
@@ -99,8 +105,10 @@ interface ProjView {
   img: Phaser.GameObjects.Image;
   halo: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Image | null;
-  reticle: Phaser.GameObjects.Image | null;
+  reticle: Phaser.GameObjects.Graphics | null;
   lastTrailAt: number;
+  fromX: number; fromY: number; // 发射点(格坐标)，算抛物线进度用
+  totalDist: number;
 }
 
 export class GameScene extends Phaser.Scene {
@@ -377,7 +385,7 @@ export class GameScene extends Phaser.Scene {
       const lx = -this.ox + w * (0.12 + i * 0.19), ly = -this.oy + h * 0.07;
       const lamp = this.add.image(lx, ly, 'decor-lamp').setDisplaySize(54, 54).setAlpha(0.95);
       const glow = this.add.image(lx, ly + 8, 'fx-glow').setDisplaySize(190, 190)
-        .setTint(0xffb36b).setAlpha(0.24).setBlendMode(Phaser.BlendModes.ADD);
+        .setTint(0xffb36b).setAlpha(0.17).setBlendMode(Phaser.BlendModes.ADD);
       this.staticC.add([glow, lamp]); this.lampGlows.push(glow);
     }
     // 棋盘静态层烘焙：钢板地面棋盘格 + 轨道路径（按走向旋转）+ 黄铜角标建造位 + 装饰密度
@@ -391,18 +399,17 @@ export class GameScene extends Phaser.Scene {
         const x = this.px(c, r), y = this.py(c, r);
         const plate = this.add.image(x, y, 'floor-plate')
           .setDisplaySize(this.cell, this.cell)
-          .setTint((c + r) % 2 === 0 ? 0xdec39c : 0xc0a37e);
+          .setTint((c + r) % 2 === 0 ? 0xcdb088 : 0xa98a63);
         bake.add(plate);
       }
     }
     // 暖光池（烘焙）：三团，治内圈空暗
     const glowG = this.add.graphics();
-    glowG.fillStyle(0xffb36b, 0.22).fillEllipse(this.px(6.5, 2.5), this.py(6.5, 2.5), this.cell * 9, this.cell * 3);
-    glowG.fillStyle(0xff9a5e, 0.24).fillEllipse(this.px(5.5, 5.5), this.py(5.5, 5.5), this.cell * 9, this.cell * 3);
-    glowG.fillStyle(0xffd75d, 0.18).fillEllipse(this.px(11, 6), this.py(11, 6), this.cell * 5.5, this.cell * 2.8);
-    glowG.fillStyle(0xffc85e, 0.16).fillEllipse(this.px(1.5, 3.5), this.py(1.5, 3.5), this.cell * 4, this.cell * 4.5);
-    glowG.fillStyle(0xffb36b, 0.15).fillEllipse(this.px(12, 1.5), this.py(12, 1.5), this.cell * 4.5, this.cell * 3);
-    glowG.fillStyle(0xffe9b0, 0.05).fillEllipse(this.px(6.5, 4), this.py(6.5, 4), this.cell * 13, this.cell * 8);
+    glowG.fillStyle(0xffb36b, 0.15).fillEllipse(this.px(6.5, 2.5), this.py(6.5, 2.5), this.cell * 9, this.cell * 3);
+    glowG.fillStyle(0xff9a5e, 0.16).fillEllipse(this.px(5.5, 5.5), this.py(5.5, 5.5), this.cell * 9, this.cell * 3);
+    glowG.fillStyle(0xffd75d, 0.12).fillEllipse(this.px(11, 6), this.py(11, 6), this.cell * 5.5, this.cell * 2.8);
+    glowG.fillStyle(0xffc85e, 0.11).fillEllipse(this.px(1.5, 3.5), this.py(1.5, 3.5), this.cell * 4, this.cell * 4.5);
+    glowG.fillStyle(0xffb36b, 0.1).fillEllipse(this.px(12, 1.5), this.py(12, 1.5), this.cell * 4.5, this.cell * 3);
     bake.add(glowG);
     // 路径轨道：邻居判定走向，横/竖/弯道
     const isP = (c: number, r: number) => paths.has(`${c},${r}`);
@@ -543,7 +550,7 @@ export class GameScene extends Phaser.Scene {
     }
     for (const [lc, lr] of [[2, 6], [11, 5], [6, 8], [3, 2], [8, 3], [6, 6], [12, 3]] as const) {
       bake.add(this.add.image(this.px(lc, lr), this.py(lc, lr), 'fx-glow')
-        .setDisplaySize(this.cell * 2.8, this.cell * 2.8).setTint(0xffb36b).setAlpha(0.26)
+        .setDisplaySize(this.cell * 2.8, this.cell * 2.8).setTint(0xffb36b).setAlpha(0.16)
         .setBlendMode(Phaser.BlendModes.ADD));
     }
     // 障碍装饰：实物 + 地面阴影 + 灯位光晕，密度拉满
@@ -586,6 +593,17 @@ export class GameScene extends Phaser.Scene {
       frameG.fillStyle(0xd9a441, 0.8).fillCircle(10 + i * (bw - 20) / 14, bh - 10, 3);
     }
     bake.add(frameG);
+    const vig = this.add.graphics();
+    const vd = Math.min(bw, bh) * 0.16;
+    vig.fillGradientStyle(0x0d0805, 0x0d0805, 0x0d0805, 0x0d0805, 0.34, 0.34, 0, 0)
+      .fillRect(0, 0, bw, vd);
+    vig.fillGradientStyle(0x0d0805, 0x0d0805, 0x0d0805, 0x0d0805, 0, 0, 0.38, 0.38)
+      .fillRect(0, bh - vd, bw, vd);
+    vig.fillGradientStyle(0x0d0805, 0x0d0805, 0x0d0805, 0x0d0805, 0.3, 0, 0.3, 0)
+      .fillRect(0, 0, vd, bh);
+    vig.fillGradientStyle(0x0d0805, 0x0d0805, 0x0d0805, 0x0d0805, 0, 0.3, 0, 0.3)
+      .fillRect(bw - vd, 0, vd, bh);
+    bake.add(vig);
     const rt = this.add.renderTexture(0, 0, bw, bh).setOrigin(0, 0);
     rt.draw(bake);
     bake.destroy(true);
@@ -882,12 +900,26 @@ export class GameScene extends Phaser.Scene {
         .setDisplaySize(size, size);
     }
     this.previewTowers.forEach((s, i) => {
-      const ph = time / 620 + i * 1.7;
-      s.setRotation(Math.sin(ph * 0.4) * 0.05);
       const base = this.cell * 1.45;
-      const firing = Math.sin(ph) > 0.86;
-      s.setDisplaySize(base * (firing ? 1.1 : 1 + Math.sin(ph) * 0.02), base * (firing ? 0.88 : 1 - Math.sin(ph) * 0.015));
-      s.setFrame(firing ? 1 : 0);
+      const period = 1500 + (i % 3) * 420; // 各塔错开的开火周期
+      const u = ((time + i * 613) % period) / period;
+      const chargeU = 0.82; // 周期末段蓄力, u 跨过 1 的瞬间开火
+      let sx = 1, sy = 1;
+      if (u > chargeU) { // 蓄力预压
+        const ck = (u - chargeU) / (1 - chargeU);
+        sx += ck * 0.05; sy -= ck * 0.06;
+        s.setFrame(0);
+      } else if (u < 0.3) { // 开火后弹簧后坐, 闪光帧只停前 55ms
+        const k = springK(u / 0.3);
+        sx += k * 0.13; sy -= k * 0.11;
+        s.setFrame(u * period < 60 ? 1 : 0);
+      } else {
+        s.setFrame(0);
+        const breath = Math.sin(time / 680 + i * 1.7) * 0.014;
+        sx -= breath; sy += breath;
+      }
+      s.setRotation(Math.sin(time / 2400 + i * 1.7) * 0.035);
+      s.setDisplaySize(base * sx, base * sy);
     });
   }
 
@@ -961,7 +993,7 @@ export class GameScene extends Phaser.Scene {
       .setPosition(this.ox + x, this.oy + y).setAlpha(1).setVisible(true)
       .setScale(1 + (opts.pop ?? 0));
     f.until = now + (opts.life ?? 850);
-    f.vy = -46;
+    f.vy = size >= 30 ? -78 : -58;
     f.pop = opts.pop ?? 0;
     f.popUntil = now + 190;
     f.prio = !!opts.prio;
@@ -973,6 +1005,7 @@ export class GameScene extends Phaser.Scene {
       if (!f.text.visible) continue;
       if (now > f.until) { f.text.setVisible(false); continue; }
       f.text.y += (f.vy * deltaMs) / 1000;
+      f.vy *= Math.max(0, 1 - deltaMs / 380);
       if (f.pop > 0) {
         const k = Math.max(0, (f.popUntil - now) / 190);
         f.text.setScale(1 + f.pop * k * k);
@@ -984,11 +1017,12 @@ export class GameScene extends Phaser.Scene {
     void time;
   }
 
-  private explosionFx(x: number, y: number, radiusCells: number, asset = 'fx-explosion'): void {
+  private explosionFx(x: number, y: number, radiusCells: number, asset = 'fx-explosion', tint?: number): void {
     if (!this.textures.exists(asset)) return;
     const img = this.add.image(x, y, asset)
       .setDisplaySize(radiusCells * this.cell * 1.7, radiusCells * this.cell * 1.7)
-      .setAlpha(0.95).setRotation(Math.random() * Math.PI * 2);
+      .setAlpha(0.92).setRotation(Math.random() * Math.PI * 2);
+    if (tint !== undefined) img.setTint(tint);
     this.fxC.add(img);
     this.tweens.add({
       targets: img, alpha: 0, scaleX: img.scaleX * 1.35, scaleY: img.scaleY * 1.35,
@@ -996,25 +1030,64 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /** 电弧链：逐跳点亮(每跳 22ms)，眼睛能跟上跳跃顺序；外层辉光+白色芯+中点分叉。 */
   private chainFx(points: { x: number; y: number }[]): void {
+    const lift = (pt: { x: number; y: number }, first: boolean) => ({
+      x: this.px(pt.x, pt.y),
+      y: this.py(pt.x, pt.y) - this.cell * (first ? 0.78 : 0.34),
+    });
+    for (let i = 1; i < points.length; i++) {
+      const a = lift(points[i - 1], i === 1), b = lift(points[i], false);
+      const draw = () => {
+        if (this.preview) return;
+        const g = this.add.graphics();
+        this.fxC.add(g);
+        const steps = 6;
+        const pts: { x: number; y: number }[] = [{ ...a }];
+        for (let s2 = 1; s2 < steps; s2++) {
+          const f = s2 / steps;
+          const jitter = Math.sin(f * Math.PI) * this.cell * 0.16;
+          pts.push({
+            x: a.x + (b.x - a.x) * f + (Math.random() - 0.5) * jitter * 2,
+            y: a.y + (b.y - a.y) * f + (Math.random() - 0.5) * jitter * 2,
+          });
+        }
+        pts.push({ ...b });
+        const stroke = (w: number, color: number, alpha: number) => {
+          g.lineStyle(w, color, alpha);
+          for (let s2 = 1; s2 < pts.length; s2++) g.lineBetween(pts[s2 - 1].x, pts[s2 - 1].y, pts[s2].x, pts[s2].y);
+        };
+        stroke(Math.max(5, this.cell * 0.13), 0x4fc3ff, 0.32);
+        stroke(Math.max(2.5, this.cell * 0.055), 0x9fe8ff, 0.95);
+        stroke(Math.max(1.2, this.cell * 0.024), 0xffffff, 0.95);
+        // 中点分叉小枝
+        const mid = pts[3];
+        g.lineStyle(Math.max(1.5, this.cell * 0.03), 0x9fe8ff, 0.55)
+          .lineBetween(mid.x, mid.y, mid.x + (Math.random() - 0.5) * this.cell * 0.9,
+            mid.y + (Math.random() - 0.3) * this.cell * 0.7);
+        this.burst('cyan', b.x, b.y, 4);
+        this.ringFx(b.x, b.y + this.cell * 0.1, 0.3, 0x9fe8ff, 0.65, 190);
+        this.tweens.add({ targets: g, alpha: 0, duration: 210, ease: 'Cubic.easeOut', onComplete: () => g.destroy() });
+      };
+      if (i === 1) draw();
+      else this.time.delayedCall((i - 1) * 22, draw);
+    }
+  }
+
+  /** 狙击磁轨束：瞬时命中必须有同帧可见弹道，否则伤害数字凭空出现。束+落点火花，240ms 余辉。 */
+  private beamFx(x0: number, y0: number, x1: number, y1: number, pierce: boolean): void {
+    const dx = x1 - x0, dy = y1 - y0;
+    const len = Math.hypot(dx, dy) || 1;
+    const ex = pierce ? x1 + (dx / len) * this.cell * 1.6 : x1;
+    const ey = pierce ? y1 + (dy / len) * this.cell * 1.6 : y1;
     const g = this.add.graphics();
     this.fxC.add(g);
-    g.lineStyle(Math.max(2, this.cell * 0.05), 0x9fe8ff, 0.95);
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1], b = points[i];
-      const steps = 5;
-      let px = this.px(a.x, a.y), py = this.py(a.x, a.y);
-      for (let s = 1; s <= steps; s++) {
-        const f = s / steps;
-        const ix = a.x + (b.x - a.x) * f;
-        const iy = a.y + (b.y - a.y) * f;
-        const nx = this.px(ix, iy) + (s < steps ? (Math.random() - 0.5) * this.cell * 0.3 : 0);
-        const ny = this.py(ix, iy) + (s < steps ? (Math.random() - 0.5) * this.cell * 0.3 : 0);
-        g.lineBetween(px, py, nx, ny);
-        px = nx; py = ny;
-      }
-    }
-    this.tweens.add({ targets: g, alpha: 0, duration: 170, onComplete: () => g.destroy() });
+    g.lineStyle(Math.max(6, this.cell * 0.16), 0xffb36b, 0.28).lineBetween(x0, y0, ex, ey);
+    g.lineStyle(Math.max(3, this.cell * 0.07), 0xffd75d, 0.85).lineBetween(x0, y0, ex, ey);
+    g.lineStyle(Math.max(1.4, this.cell * 0.03), 0xfff6dd, 1).lineBetween(x0, y0, ex, ey);
+    this.tweens.add({ targets: g, alpha: 0, duration: 250, ease: 'Cubic.easeOut', onComplete: () => g.destroy() });
+    this.burst('star', x1, y1, 8, true);
+    this.ringFx(x1, y1 + this.cell * 0.08, 0.42, 0xffd75d, 0.8, 240, true);
   }
 
   private coinFly(x: number, y: number): void {
@@ -1088,16 +1161,16 @@ export class GameScene extends Phaser.Scene {
     const len = Math.hypot(dx, dy) || 1;
     v.aimX = dx / len; v.aimY = dy / len;
     v.sprite.setFlipX(dx < -4);
-    // 炮口闪光：朝目标方向偏移到塔身前上方
+    // 炮口闪光：攻击帧已带火光，叠加层只补方向感，收小收淡防双闪过曝
     v.muzzle.setPosition(v.aimX * this.cell * 0.42, -this.cell * 0.72 + v.aimY * this.cell * 0.2)
       .setRotation(Math.atan2(v.aimY, v.aimX) + (Math.random() - 0.5) * 0.4)
-      .setDisplaySize(this.cell * fx.muzzle * 1.5, this.cell * fx.muzzle * 1.5)
-      .setTint(fx.color).setAlpha(1).setVisible(true);
+      .setDisplaySize(this.cell * fx.muzzle, this.cell * fx.muzzle)
+      .setTint(fx.color).setAlpha(0.55).setVisible(true);
     const mx = v.c.x + v.aimX * this.cell * 0.45, my = v.c.y - this.cell * 0.7;
     if (v.kind === 'mortar' || v.kind === 'furnace') {
       this.burst('smoke', mx, my, 5);
       this.ringFx(v.c.x, v.c.y + this.cell * 0.3, 0.55, 0xffc85e, 0.5, 260);
-      this.shakeFx(90, 0.0016);
+      this.shakeFx(70, 0.0011);
     } else if (v.kind === 'tesla') {
       this.burst('cyan', mx, my, 6);
     } else if (v.kind === 'cryo') {
@@ -1105,6 +1178,9 @@ export class GameScene extends Phaser.Scene {
     } else if (v.kind === 'sniper') {
       this.burst('amber', mx, my, 7);
       this.shakeFx(80, 0.0014);
+      // 瞬时命中同帧出磁轨束，束端=伤害数字出现处；专精A穿透束延长
+      this.beamFx(mx, my, this.px(targetX, targetY), this.py(targetX, targetY) - this.cell * 0.3,
+        v.level >= 4 && v.spec === 'A');
     } else if (v.kind === 'rivet') {
       if (Math.random() < 0.6) this.burst('gear', mx, my, 1); // 弹壳
     }
@@ -1118,7 +1194,7 @@ export class GameScene extends Phaser.Scene {
     if (v) {
       const ghost = this.add.sprite(x, y + this.cell * 0.34, v.sprite.texture.key, v.sprite.frame.name)
         .setOrigin(0.5, 1).setDisplaySize(v.sprite.displayWidth, v.sprite.displayHeight)
-        .setFlipX(v.sprite.flipX).setTintFill(0xffe9b0);
+        .setFlipX(v.sprite.flipX).setTintFill(0xffdf9e);
       this.fxC.add(ghost);
       this.tweens.add({
         targets: ghost, alpha: 0, scaleX: ghost.scaleX * (1.25 + tier * 0.15), scaleY: ghost.scaleY * 0.45,
@@ -1147,7 +1223,7 @@ export class GameScene extends Phaser.Scene {
   /** 环境动效：背景齿轮慢转、挂灯呼吸、路径流光、核心光晕、余烬上浮（粒子上限内）。 */
   private updateAmbient(time: number, deltaMs: number): void {
     for (const g of this.backdropGears) g.rotation += (g.getData('spd') as number) * deltaMs / 1000;
-    this.lampGlows.forEach((g, i) => g.setAlpha(0.13 + Math.sin(time / 700 + i * 1.9) * 0.045));
+    this.lampGlows.forEach((g, i) => g.setAlpha(0.1 + Math.sin(time / 700 + i * 1.9) * 0.035));
     if (this.coreGlow) {
       const crit = this.coreFracNow <= 0.35 && !this.preview;
       const beat = crit ? Math.max(0, Math.sin(time / 150)) ** 3 : 0;
@@ -1284,7 +1360,7 @@ export class GameScene extends Phaser.Scene {
     this.comebackUntil = now + 4200;
     this.slowmoUntil = Math.max(this.slowmoUntil, now + (desperate ? 680 : 520));
     const color = kind === 'resonance' ? 0x7dffb2 : 0xff9a5e;
-    this.cameras.main.flash(200, desperate ? 255 : 225, desperate ? 170 : 255, 140, false);
+    this.cameras.main.flash(130, desperate ? 255 : 225, desperate ? 170 : 255, 140, false);
     this.shakeFx(desperate ? 340 : 240, desperate ? 0.0055 : 0.004, true);
     const bw = (this.portrait ? ROWS : COLS) * this.cell;
     const bh = (this.portrait ? COLS : ROWS) * this.cell;
@@ -1314,7 +1390,7 @@ export class GameScene extends Phaser.Scene {
     this.waveWasDeep.delete(wave);
     const now = performance.now();
     this.slowmoUntil = Math.max(this.slowmoUntil, now + 560);
-    this.cameras.main.flash(220, 255, 230, 150, false);
+    this.cameras.main.flash(140, 255, 230, 150, false);
     const bw = (this.portrait ? ROWS : COLS) * this.cell;
     const bh = (this.portrait ? COLS : ROWS) * this.cell;
     this.shockwaveFx(bw / 2, bh / 2, 7.5, 0xffd75d, 1000);
@@ -1348,7 +1424,7 @@ export class GameScene extends Phaser.Scene {
           const foe = state.enemies.find((e) => e.id === ev.enemyId);
           const tier = tierOf(foe?.kind ?? v?.kind ?? 'scrapper', foe?.elite ?? v?.elite);
           if (v) {
-            v.flashUntil = performance.now() + (tier >= 2 ? 130 : 90);
+            v.flashUntil = performance.now() + (tier >= 3 ? 120 : tier === 2 ? 100 : 65);
             v.hitT0 = performance.now();
             v.hitAmp = Math.min(1, 0.35 + ev.amount / 90) * (tier >= 3 ? 0.45 : tier === 2 ? 0.7 : 1);
             v.barPopUntil = performance.now() + 160;
@@ -1397,7 +1473,7 @@ export class GameScene extends Phaser.Scene {
               const size = (ev.amount < 25 ? 17 : ev.amount < 60 ? 22 : ev.amount < 150 ? 28
                 : ev.amount < 350 ? 35 : 43) * lateK * (burstTier2 ? 1.5 : 1);
               const big = ev.amount >= 150 || (burstTier2 && ev.amount >= 60);
-              this.floater(hx + (Math.random() - 0.5) * (big ? 16 : 34),
+              this.floater(hx + ((floaterBatch % 3) - 1) * this.cell * 0.3 + (Math.random() - 0.5) * 12,
                 hy - this.cell * (0.12 + (floaterBatch % 3) * 0.18),
                 `${ev.amount}`, burstTier2 ? '#ffb36b' : big ? '#ffd75d' : ev.amount >= 60 ? '#ffdf8a' : '#ffe9b0',
                 size, { life: big ? 1150 : 720, pop: burstTier2 ? 0.8 : big ? 0.55 : ev.amount >= 60 ? 0.3 : 0, prio: big });
@@ -1406,21 +1482,29 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'chain': {
-          this.chainFx(ev.points);
-          for (const pt of ev.points.slice(1)) {
-            this.burst('cyan', this.px(pt.x, pt.y), this.py(pt.x, pt.y) - this.cell * 0.3, 3);
-          }
-          const last = ev.points[ev.points.length - 1];
-          if (last && hitFxBatch < 16) { hitFxBatch++; this.burst('cyan', this.px(last.x, last.y), this.py(last.x, last.y) - this.cell * 0.25, 5); }
+          this.chainFx(ev.points); // 节点火花随逐跳点亮同步出
           break;
         }
         case 'splash': {
           const x = this.px(ev.x, ev.y), y = this.py(ev.x, ev.y);
-          if (ev.kind === 'cryo' || ev.kind === 'beacon') this.explosionFx(x, y, ev.radius, 'fx-frost-ring');
-          else if (ev.kind === 'tesla') { this.explosionFx(x, y, ev.radius, 'fx-arc'); this.audio.playSfx('skill'); }
-          else { this.explosionFx(x, y, ev.radius); this.audio.playSfx('explosion'); }
+          if (ev.kind === 'cryo') {
+            this.explosionFx(x, y, ev.radius, 'fx-frost-ring');
+            this.burst('cyan', x, y - this.cell * 0.15, 9);
+            this.audio.playSfx('hit', 0.8);
+          } else if (ev.kind === 'beacon') {
+            this.explosionFx(x, y, ev.radius, 'fx-frost-ring', 0xffd75d);
+            this.ringFx(x, y, ev.radius, 0xffd75d, 0.65, 380, true);
+          } else if (ev.kind === 'tesla') { this.explosionFx(x, y, ev.radius, 'fx-arc'); this.audio.playSfx('skill'); }
+          else {
+            this.explosionFx(x, y, ev.radius);
+            this.audio.playSfx('explosion', ev.kind === 'furnace' ? 1.25 : 1);
+            if (ev.kind === 'furnace') { this.burst('red', x, y, 10); this.burst('smoke', x, y, 6); }
+          }
           this.burst(ev.kind === 'cryo' ? 'cyan' : 'amber', x, y, Math.round(10 * ev.radius));
-          if (ev.radius >= 0.9) this.ringFx(x, y, ev.radius, ev.kind === 'cryo' ? 0x9fd8ff : 0xff9a5e, 0.5, 300);
+          if (ev.radius >= 0.65) {
+            this.ringFx(x, y + this.cell * 0.1, ev.radius,
+              ev.kind === 'cryo' ? 0x9fd8ff : 0xff9a5e, 0.55, 300);
+          }
           break;
         }
         case 'enemyKilled': {
@@ -1454,7 +1538,7 @@ export class GameScene extends Phaser.Scene {
             this.ringFx(x, y, 2.2, 0xffd75d, 0.9, 620, true);
             this.ringFx(x, y, 1.4, 0xff9a5e, 0.8, 460, true);
             this.shakeFx(420, 0.007, true);
-            this.cameras.main.flash(220, 255, 240, 200);
+            this.cameras.main.flash(150, 255, 240, 200);
             this.slowmoUntil = performance.now() + 720;
             this.particleRain(100);
             this.centerBanner(t('bossDown'), '#ffd75d', 50, 2000);
@@ -1484,7 +1568,8 @@ export class GameScene extends Phaser.Scene {
             // 普通击杀按体型分级：小怪碎屑，大体型（重甲/分裂/护盾/召唤）带爆图+光环+烟
             const big = tier === 1;
             this.burst('gear', x, y, Math.round(6 * sizeK) + (big ? 5 : 0));
-            this.burst('amber', x, y, big ? 9 : 4);
+            this.burst('amber', x, y, big ? 9 : 5);
+            if (!big) this.ringFx(x, y + this.cell * 0.12, 0.42, 0xffc85e, 0.5, 220);
             if (big) {
               this.burst('smoke', x, y, 6);
               this.explosionFx(x, y, 0.95);
@@ -1607,7 +1692,7 @@ export class GameScene extends Phaser.Scene {
         case 'resonance': {
           // 工坊共鸣大场面：全塔光柱 + 核心冲击波横扫棋盘 + 粒子雨 + 短暂慢动作翻盘感
           this.audio.playSfx('resonance');
-          this.cameras.main.flash(170, 255, 225, 140, false);
+          this.cameras.main.flash(120, 255, 225, 140, false);
           this.slowmoUntil = performance.now() + 420;
           const rt = state.towers.find((x) => x.id === ev.towerId);
           if (rt) {
@@ -1646,7 +1731,7 @@ export class GameScene extends Phaser.Scene {
           } else if (ev.skill === 'overload') {
             // 全塔超载大场面：闪光+震屏+全塔光柱+冲击波+粒子雨+慢动作
             this.audio.playSfx('overload');
-            this.cameras.main.flash(160, 255, 190, 80, false);
+            this.cameras.main.flash(110, 255, 190, 80, false);
             this.cameras.main.shake(280, 0.004);
             this.slowmoUntil = performance.now() + 360;
             const bwO = (this.portrait ? ROWS : COLS) * this.cell;
@@ -1670,7 +1755,7 @@ export class GameScene extends Phaser.Scene {
             this.shockwaveFx(ax, ay, 2.2, 0x9fe8ff, 620);
             this.burst('cyan', ax, ay - this.cell * 0.3, 34, true);
             this.burst('star', ax, ay, 18, true);
-            this.cameras.main.flash(160, 180, 230, 255, false);
+            this.cameras.main.flash(110, 180, 230, 255, false);
             this.cameras.main.shake(240, 0.005);
             this.hitstop(90, 300);
           }
@@ -1698,7 +1783,7 @@ export class GameScene extends Phaser.Scene {
             }
           }
           if (bossWave) {
-            this.cameras.main.flash(200, 255, 215, 93, false);
+            this.cameras.main.flash(130, 255, 215, 93, false);
             const token = this.runToken;
             const bwW = (this.portrait ? ROWS : COLS) * this.cell;
             const bhW = (this.portrait ? COLS : ROWS) * this.cell;
@@ -1806,17 +1891,21 @@ export class GameScene extends Phaser.Scene {
         baseG.lineStyle(2, 0xffd75d, 0.4)
           .strokeEllipse(0, this.cell * 0.36, this.cell * 1.42, this.cell * 0.5);
         const baseGlow = this.add.image(0, this.cell * 0.36, 'fx-glow')
-          .setTint(KIND_FX[t.kind].color).setAlpha(0.34).setBlendMode(Phaser.BlendModes.ADD)
-          .setDisplaySize(this.cell * 2.15, this.cell * 1.25);
+          .setTint(KIND_FX[t.kind].color).setAlpha(0.17).setBlendMode(Phaser.BlendModes.ADD)
+          .setDisplaySize(this.cell * 1.85, this.cell * 1.05);
         const rig = this.add.container(0, this.cell * 0.34);
         const glow = this.add.image(0, -this.cell * 0.62, 'fx-glow')
           .setTint(KIND_FX[t.kind].color).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
         const tAsset = towerDisplay(t.kind).asset;
-        const sprite = this.add.sprite(0, 0, this.textures.exists(tAsset) ? tAsset : 'tower-cannon').setOrigin(0.5, 1);
+        const tTex = this.textures.exists(tAsset) ? tAsset : 'tower-cannon';
+        // 投影: 同帧黑影右下偏移, 塔从地面"立"起来(光影层次, 不遮读数)
+        const shadow = this.add.sprite(this.cell * 0.07, this.cell * 0.045, tTex)
+          .setOrigin(0.5, 1).setTintFill(0x140b04).setAlpha(0.34);
+        const sprite = this.add.sprite(0, 0, tTex).setOrigin(0.5, 1);
         if (t.kind === 'furnace') sprite.setTint(0xffb36b);
         const muzzle = this.add.image(0, -this.cell * 0.72, 'fx-muzzle')
           .setAlpha(0).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
-        rig.add([glow, sprite, muzzle]);
+        rig.add([glow, shadow, sprite, muzzle]);
         const pips = this.add.graphics();
         c.add([baseGlow, baseG, rig, pips]);
         // 建塔砸落：从上方落下 + 压扁回弹（首塔更夸张）
@@ -1835,7 +1924,7 @@ export class GameScene extends Phaser.Scene {
         });
         this.towerC.add(c);
         v = {
-          c, rig, sprite, glow, baseGlow, muzzle, overlay: null, pips, specBeam: null, specTag: null, aura, kind: t.kind,
+          c, rig, sprite, shadow, glow, baseGlow, muzzle, overlay: null, pips, specBeam: null, specTag: null, aura, kind: t.kind,
           attackUntil: 0, lastFireAt: 0, fireT0: 0, aimX: 1, aimY: 0, chargeK: 0,
           bornAt: nowMs, level: 0, spec: null, disabled: false,
         };
@@ -1843,11 +1932,15 @@ export class GameScene extends Phaser.Scene {
       }
       v.c.setPosition(this.px(t.col, t.row), this.py(t.col, t.row));
       const haloPulse = 1 + Math.sin(time / 520 + t.id * 1.9) * 0.07;
-      v.baseGlow.setDisplaySize(this.cell * 2.15 * haloPulse, this.cell * 1.25 * haloPulse)
+      v.baseGlow.setDisplaySize(this.cell * 1.85 * haloPulse, this.cell * 1.05 * haloPulse)
         .setY(this.cell * 0.36)
-        .setAlpha(0.3 + Math.sin(time / 520 + t.id * 1.9) * 0.08 + ((state.overloadLeft ?? 0) > 0 ? 0.18 : 0));
+        .setAlpha(0.15 + Math.sin(time / 520 + t.id * 1.9) * 0.04 + ((state.overloadLeft ?? 0) > 0 ? 0.12 : 0));
       const size = this.cell * 1.44 * (t.level >= 5 ? 1.16 : 1); // 进化外观：塔身变大一圈
       v.sprite.setDisplaySize(size, size);
+      v.shadow.setDisplaySize(size, size)
+        .setPosition(this.cell * 0.07, this.cell * 0.045)
+        .setFlipX(v.sprite.flipX)
+        .setFrame(v.sprite.frame.name);
       if (v.aura) {
         const range = towerDisplay('beacon').range[Math.min(3, t.level - 1)] + (t.level >= 5 ? 0.3 : 0);
         v.aura.setDisplaySize(range * 2 * this.cell, range * 1.25 * this.cell)
@@ -1952,6 +2045,13 @@ export class GameScene extends Phaser.Scene {
         if (d < nd) { nd = d; nearest = e; }
       }
       const hasTarget = nearest !== null && nd <= rangeCells + 0.4 && !disabled;
+      if (hasTarget && nearest) {
+        const adx = this.px(nearest.x, nearest.y) - v.c.x;
+        const ady = this.py(nearest.x, nearest.y) - v.c.y;
+        const alen = Math.hypot(adx, ady) || 1;
+        v.aimX += (adx / alen - v.aimX) * Math.min(1, deltaMs / 120);
+        v.aimY += (ady / alen - v.aimY) * Math.min(1, deltaMs / 120);
+      }
       if (hasTarget && nearest && nowMs - v.lastFireAt > 120) {
         const dx = this.px(nearest.x, nearest.y) - v.c.x;
         if (Math.abs(dx) > 6) v.sprite.setFlipX(dx < 0);
@@ -1966,38 +2066,41 @@ export class GameScene extends Phaser.Scene {
       const targetCharge = charging ? 1 - t.cooldownLeft / fx.charge : 0;
       v.chargeK += (targetCharge - v.chargeK) * Math.min(1, deltaMs / 45);
       const ck = v.chargeK;
-      v.glow.setDisplaySize(this.cell * (0.7 + ck * 1.5), this.cell * (0.7 + ck * 1.5))
-        .setAlpha(ck * 0.85).setY(-this.cell * 0.62);
+      v.glow.setDisplaySize(this.cell * (0.55 + ck * 0.95), this.cell * (0.55 + ck * 0.95))
+        .setAlpha(ck * 0.48).setY(-this.cell * 0.62)
+        .setX(v.aimX * ck * this.cell * 0.16);
       if (ck > 0.75 && Math.random() < 0.35) {
         this.burst(t.kind === 'cryo' || t.kind === 'tesla' ? 'cyan' : 'amber',
           v.c.x + (Math.random() - 0.5) * this.cell * 0.7, v.c.y - this.cell * 0.6, 1);
       }
-      // 后坐曲线：发射瞬间压扁+反冲位移，弹簧回弹过冲，再回正；叠加呼吸待机
+      // 后坐弹簧：发射同帧即最大压扁+反冲(与弹丸离膛对齐)，衰减过冲回正；
+      // 蓄力期反向预压+朝目标前倾，先蓄后放的因果一眼可读。
       const sinceFire = nowMs - v.fireT0;
       let squashK = 0, recoilK = 0;
       if (v.fireT0 > 0 && sinceFire < fx.recoil) {
-        const u = sinceFire / fx.recoil;
-        squashK = Math.sin(Math.min(1, u * 1.15) * Math.PI) * (1 - u * 0.35);
-        recoilK = Math.sin(Math.min(1, u * 1.3) * Math.PI) * (1 - u * 0.4);
+        squashK = springK(sinceFire / fx.recoil);
+        recoilK = squashK;
       }
       const breath = Math.sin(time / 680 + t.id * 1.7) * 0.016;
       const over = (state.overloadLeft ?? 0) > 0 || (state.resonanceLeft ?? 0) > 0;
-      const amp = over ? 1.35 : 1;
+      const amp = over ? 1.3 : 1;
+      const preSquash = ck * fx.squash * 0.38; // 蓄力预压按塔种: 迫击炮/狙击蓄得最明显
       v.rig.setScale(
-        1 + squashK * fx.squash * amp + ck * 0.05 - breath,
-        1 - squashK * fx.squash * 0.85 * amp - ck * 0.07 + breath,
+        1 + squashK * fx.squash * amp + preSquash - breath,
+        1 - squashK * fx.squash * 0.85 * amp - preSquash * 0.9 + breath,
       );
       if (!this.tweens.isTweening(v.rig)) {
         v.rig.setPosition(
-          -v.aimX * recoilK * fx.kick * this.cell,
-          this.cell * 0.34 - v.aimY * recoilK * fx.kick * this.cell * 0.6 - ck * this.cell * 0.03,
+          -v.aimX * recoilK * fx.kick * this.cell + v.aimX * ck * this.cell * 0.045,
+          this.cell * 0.34 - v.aimY * recoilK * fx.kick * this.cell * 0.6
+            + v.aimY * ck * this.cell * 0.03 - ck * this.cell * 0.02,
         );
       }
       // 炮口闪光快速衰减
       if (v.muzzle.visible) {
-        const mk = 1 - (nowMs - v.lastFireAt) / (fx.recoil * 0.55);
+        const mk = 1 - (nowMs - v.lastFireAt) / Math.max(70, fx.recoil * 0.34);
         if (mk <= 0) v.muzzle.setVisible(false).setAlpha(0);
-        else v.muzzle.setAlpha(mk).setScale(v.muzzle.scaleX * (1 + deltaMs / 260));
+        else v.muzzle.setAlpha(0.55 * mk).setScale(v.muzzle.scaleX * (1 + deltaMs / 320));
       }
       if (over && Math.random() < 0.1) {
         this.burst('star', v.c.x + (Math.random() - 0.5) * this.cell, v.c.y - this.cell * 0.7, 1);
@@ -2029,13 +2132,16 @@ export class GameScene extends Phaser.Scene {
         const tintV = e.kind === 'summoner' ? 0xc99aff
           : [0xffffff, 0xffe2c4, 0xd8e6ff, 0xffd2c2, 0xe6ffd9][Math.abs(e.id * 37) % 5];
         sprite.setTint(tintV);
+        const shadow = this.add.sprite(this.cell * 0.06, this.cell * 0.38, asset)
+          .setOrigin(0.5, 1).setTintFill(0x140b04).setAlpha(0.3);
+        if (this.anims.exists(animKey)) { shadow.play(animKey); shadow.anims.setProgress((e.id % 4) / 4); }
         const bar = this.add.graphics();
-        c.add([ring, sprite, bar]);
+        c.add([ring, shadow, sprite, bar]);
         c.setScale(0.5);
         this.tweens.add({ targets: c, scaleX: 1, scaleY: 1, duration: 200, ease: 'Back.easeOut' });
         this.enemyC.add(c);
         v = {
-          c, sprite, bar, ring, flashUntil: 0, hitT0: 0, hitAmp: 0, knockX: 0, knockY: 0,
+          c, sprite, shadow, bar, ring, flashUntil: 0, hitT0: 0, hitAmp: 0, knockX: 0, knockY: 0,
           ghostFrac: 1, barPopUntil: 0, bornAt: nowMs, lastX: e.x, lastY: e.y,
           lane: ((Math.abs(e.id * 37) % 5) - 2) / 2,
           scaleV: 0.82 + (Math.abs(e.id * 53) % 5) * 0.1, tintV, dirX: 1, dirY: 0, // r9 大小差 0.82~1.22
@@ -2049,7 +2155,7 @@ export class GameScene extends Phaser.Scene {
       const perpX = this.portrait ? -v.dirX : -v.dirY;
       const perpY = this.portrait ? -v.dirY : v.dirX;
       const bossKind = e.kind === 'juggernaut' || e.kind === 'rustKing';
-      const laneOff = (bossKind ? 0 : v.lane) * this.cell * 0.35; // r9 车道 ±0.35 格
+      const laneOff = (bossKind ? 0 : v.lane) * this.cell * 0.3; // 车道 ±0.3 格, 群怪不糊成一团
       // r9 沿轨错位 ±0.16 格：大群不再挤成一列火车（纯视觉，不改 sim）
       const alongOff = bossKind ? 0 : (((Math.abs(e.id * 29) % 5) - 2) / 2) * this.cell * 0.16;
       const dirPx = this.portrait ? v.dirY : v.dirX;
@@ -2059,22 +2165,27 @@ export class GameScene extends Phaser.Scene {
       v.c.x += (tx - v.c.x) * lerpK;
       v.c.y += (ty - v.c.y) * lerpK;
       v.lastX = e.x; v.lastY = e.y;
-      const baseSize = ENEMIES[e.kind].size * (this.cell / 64) * 1.3 * (e.elite ? 1.4 : 1) * v.scaleV;
+      const baseSize = ENEMIES[e.kind].size * (this.cell / 64) * 1.22 * (e.elite ? 1.4 : 1) * v.scaleV;
+      // 步态与行走动画同周期(普通 8fps×4帧=500ms, Boss 5fps×4帧=800ms), 脚步与压扁对齐不滑步
+      const walkPeriod = bossKind ? 800 : 500;
+      const walkPh = (time / walkPeriod) * Math.PI * 2 + (e.id % 4) * Math.PI / 2;
       const bob = e.flying ? Math.sin(time / 150 + e.id * 2) * this.cell * 0.08 - this.cell * 0.24
-        : Math.abs(Math.sin(time / 130 + e.id * 2.3)) * -this.cell * 0.035;
-      // 受击形变：压扁 + 击退偏移，180ms 弹簧恢复
+        : Math.abs(Math.sin(walkPh)) * -this.cell * 0.035;
+      // 受击形变：命中同帧即峰值压扁+击退，弹簧衰减(旧版峰值晚 95ms)
       const sinceHit = nowMs - v.hitT0;
       let hitK = 0;
-      if (v.hitT0 > 0 && sinceHit < 190) hitK = Math.sin((sinceHit / 190) * Math.PI) * v.hitAmp;
-      const walkSquash = Math.sin(time / 130 + e.id * 2.3) * 0.045;
+      if (v.hitT0 > 0 && sinceHit < 210) hitK = springK(sinceHit / 210) * v.hitAmp;
+      const walkSquash = e.flying ? 0 : Math.sin(walkPh * 2) * 0.04;
       v.sprite.setDisplaySize(
         baseSize * (1 + hitK * 0.22 + walkSquash),
         baseSize * (1 - hitK * 0.2 - walkSquash),
       ).setY(this.cell * 0.34 + bob)
         .setX(v.knockX * hitK * this.cell * 0.16);
-      const dx = tx - v.c.x;
-      if (Math.abs(dx) > 0.6) v.sprite.setFlipX(dx < 0);
-      if (nowMs < v.flashUntil) v.sprite.setTintFill(0xffffff);
+      v.shadow.setDisplaySize(baseSize * (1 + hitK * 0.22), baseSize * (1 - hitK * 0.2))
+        .setPosition(this.cell * 0.06 + v.knockX * hitK * this.cell * 0.16, this.cell * 0.38)
+        .setFlipX(v.sprite.flipX);
+      if (Math.abs(dirPx) > 0.25) v.sprite.setFlipX(dirPx < 0);
+      if (nowMs < v.flashUntil) v.sprite.setTintFill(0xfff0d0); // 暖白闪, 不纯白过曝
       else if (e.stunLeft > 0) v.sprite.setTint(0xffe27a);
       else if (e.slowPct > 0) v.sprite.setTint(0x9fd8ff);
       else v.sprite.setTint(v.tintV);
@@ -2121,7 +2232,7 @@ export class GameScene extends Phaser.Scene {
       if (!seenE.has(id)) { v.c.destroy(); this.enemyViews.delete(id); }
     }
     if (state.enemies.length > 1) this.enemyC.sort('depth'); // r9 深度排序真正生效（容器默认按加入序）
-    // 弹道：光晕 + 拖尾池（常开）+ 迫击炮地面影/落点圈
+    // 弹道：迫击炮真抛物线(抬升+地面影+收缩预警圈) / 熔渣小弧 / 直射弹朝向修正 + 拖尾池
     const seenP = new Set<number>();
     for (const p of state.projectiles) {
       seenP.add(p.id);
@@ -2130,46 +2241,83 @@ export class GameScene extends Phaser.Scene {
       if (!pv) {
         const projAsset = PROJ_ASSET[kind] ?? 'fx-shell';
         const halo = this.add.image(this.px(p.x, p.y), this.py(p.x, p.y), 'fx-glow')
-          .setTint(KIND_FX[kind].color).setAlpha(0.75).setBlendMode(Phaser.BlendModes.ADD);
+          .setTint(KIND_FX[kind].color).setAlpha(0.42).setBlendMode(Phaser.BlendModes.ADD);
         const img = this.add.image(this.px(p.x, p.y), this.py(p.x, p.y),
           this.textures.exists(projAsset) ? projAsset : 'particle-dot');
         this.projC.add([halo, img]);
         let shadow: Phaser.GameObjects.Image | null = null;
-        let reticle: Phaser.GameObjects.Image | null = null;
-        if (kind === 'mortar') {
+        let reticle: Phaser.GameObjects.Graphics | null = null;
+        if (kind === 'mortar' || kind === 'furnace') {
           shadow = this.add.image(this.px(p.x, p.y), this.py(p.x, p.y) + this.cell * 0.3, 'fx-glow')
-            .setTint(0x000000).setAlpha(0.45);
-          reticle = this.add.image(this.px(p.targetX, p.targetY), this.py(p.targetX, p.targetY), this.textures.exists('fx-shockwave') ? 'fx-shockwave' : 'fx-glow')
-            .setTint(0xff5a47).setAlpha(0.85)
-            .setDisplaySize(this.cell * 1.7, this.cell * 1.1);
-          this.projC.add([shadow, reticle]);
+            .setTint(0x000000).setAlpha(0.4);
+          this.projC.add(shadow);
         }
-        pv = { img, halo, shadow, reticle, lastTrailAt: 0 };
+        if (kind === 'mortar') {
+          reticle = this.add.graphics();
+          this.projC.add(reticle);
+        }
+        pv = {
+          img, halo, shadow, reticle, lastTrailAt: 0,
+          fromX: p.x, fromY: p.y,
+          totalDist: Math.max(0.4, Math.hypot(p.targetX - p.x, p.targetY - p.y)),
+        };
         this.projViews.set(p.id, pv);
         const tv = this.towerViews.get(p.fromTowerId);
         if (tv) this.fireFx(tv, p.targetX, p.targetY);
       }
-      const px2 = this.px(p.x, p.y), py2 = this.py(p.x, p.y);
-      const angle = Math.atan2(py2 - pv.img.y, px2 - pv.img.x);
-      if (Math.abs(px2 - pv.img.x) + Math.abs(py2 - pv.img.y) > 1) pv.img.setRotation(angle);
+      const gx = this.px(p.x, p.y), gy = this.py(p.x, p.y); // 地面投影点
+      // 飞行进度: 迫击炮目标固定, 按剩余距离算; 熔渣追踪弹近似
+      const remain = Math.hypot(p.targetX - p.x, p.targetY - p.y);
+      const prog = Phaser.Math.Clamp(1 - remain / pv.totalDist, 0, 1);
+      const arcCells = kind === 'mortar' ? Math.min(1.55, 0.6 + pv.totalDist * 0.26)
+        : kind === 'furnace' ? 0.42 : 0;
+      const liftPx = Math.sin(prog * Math.PI) * arcCells * this.cell;
+      const px2 = gx, py2 = gy - this.cell * 0.42 - liftPx; // 弹丸在塔口高度出发/落入敌身
+      // 朝向: 炮弹图弹头朝右; fx-shell 火焰在右(弹头朝左)须翻转; 冰晶尖朝上须转 90°
+      const dxPx = this.px(p.targetX, p.targetY) - this.px(pv.fromX, pv.fromY);
+      const groundDy = this.py(p.targetX, p.targetY) - this.py(pv.fromX, pv.fromY);
+      const dLift = Math.cos(prog * Math.PI) * Math.PI * arcCells * this.cell; // d(lift)/d(prog)
+      let angle = Math.atan2(groundDy - dLift, dxPx);
+      if (kind === 'rivet' || kind === 'furnace') angle += Math.PI;
+      else if (kind === 'cryo') angle += Math.PI / 2;
+      pv.img.setRotation(angle);
       pv.img.setPosition(px2, py2);
       pv.halo.setPosition(px2, py2);
-      const size = (kind === 'mortar' ? 44 : kind === 'sniper' ? 58 : kind === 'cryo' ? 40 : 34) * (this.cell / 64);
-      const arcK = kind === 'mortar'
-        ? Math.sin(Math.min(1, Math.max(0, 1 - Math.hypot(p.targetX - p.x, p.targetY - p.y) / 4.2)) * Math.PI) : 0;
-      pv.img.setDisplaySize(size * (1 + arcK * 0.55), size * (1 + arcK * 0.55));
-      pv.halo.setDisplaySize(size * 2.1, size * 2.1);
+      const size = (kind === 'mortar' ? 42 : kind === 'sniper' ? 58 : kind === 'cryo' ? 38 : 32) * (this.cell / 64);
+      const arcK = Math.sin(prog * Math.PI);
+      // 直射弹拉长成曳光; 迫击炮随高度微放大(近大远小), 不再夸张膨胀
+      if (kind === 'rivet') pv.img.setDisplaySize(size * 1.85, size * 0.62);
+      else if (kind === 'cryo') pv.img.setDisplaySize(size * 0.72, size * 1.25);
+      else pv.img.setDisplaySize(size * (1 + arcK * 0.3), size * (1 + arcK * 0.3));
+      pv.halo.setDisplaySize(size * 1.55, size * 1.55);
       if (pv.shadow) {
-        pv.shadow.setPosition(px2, py2 + this.cell * 0.34)
-          .setDisplaySize(size * (1.1 - arcK * 0.45), size * 0.45);
+        // 影子留在地面投影点, 越高越小越淡——高度感靠影子读
+        pv.shadow.setPosition(gx, gy + this.cell * 0.3)
+          .setDisplaySize(size * (1.15 - arcK * 0.55), size * 0.42)
+          .setAlpha(0.42 - arcK * 0.22);
       }
       if (pv.reticle) {
-        const pulse = 1 + Math.sin(time / 90) * 0.1;
-        pv.reticle.setPosition(this.px(p.targetX, p.targetY), this.py(p.targetX, p.targetY))
-          .setDisplaySize(this.cell * 1.7 * pulse, this.cell * 1.1 * pulse)
-          .setAlpha(0.6 + arcK * 0.4);
+        // 落点预警: 外圈随飞行收缩到溅射半径, 内填充渐浓, 临落点转亮——1 秒飞行全程可读
+        const tx2 = this.px(p.targetX, p.targetY), ty2 = this.py(p.targetX, p.targetY) + this.cell * 0.18;
+        const splashR = Math.max(0.55, p.splashRadius || 0.85) * this.cell;
+        const outerR = splashR * (1.62 - prog * 0.64);
+        const urgent = prog > 0.78;
+        pv.reticle.clear();
+        pv.reticle.fillStyle(0xff5a47, 0.05 + prog * 0.16)
+          .fillEllipse(tx2, ty2, splashR * 2, splashR * 1.24);
+        pv.reticle.lineStyle(Math.max(2, this.cell * 0.045), urgent ? 0xffd75d : 0xff7a5e, 0.55 + prog * 0.4)
+          .strokeEllipse(tx2, ty2, outerR * 2, outerR * 1.24);
+        pv.reticle.lineStyle(1.6, 0xff5a47, 0.5)
+          .strokeEllipse(tx2, ty2, splashR * 2, splashR * 1.24);
+        const tick = this.cell * 0.14;
+        pv.reticle.lineStyle(Math.max(2, this.cell * 0.04), 0xffd75d, 0.8);
+        for (const [sx2, sy2] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          pv.reticle.lineBetween(
+            tx2 + sx2 * (outerR + tick * 0.4), ty2 + sy2 * (outerR * 0.62 + tick * 0.4),
+            tx2 + sx2 * (outerR + tick * 1.5), ty2 + sy2 * (outerR * 0.62 + tick * 1.5));
+        }
       }
-      // 拖尾：池化光点，常开（过载/共鸣更密更大），总池封顶防爆
+      // 拖尾：池化光点（过载/共鸣更密），迫击炮拖烟感弱光; 总池封顶防爆
       const over2 = (state.overloadLeft ?? 0) > 0 || (state.resonanceLeft ?? 0) > 0;
       if (nowMs - pv.lastTrailAt > (over2 ? 16 : 30)) {
         pv.lastTrailAt = nowMs;
@@ -2183,8 +2331,8 @@ export class GameScene extends Phaser.Scene {
         if (slot) {
           slot.until = nowMs + (over2 ? 300 : 220);
           slot.img.setPosition(px2, py2).setTint(KIND_FX[kind].color)
-            .setDisplaySize(size * (over2 ? 1.5 : 1.1), size * (over2 ? 1.5 : 1.1))
-            .setAlpha(0.55).setVisible(true);
+            .setDisplaySize(size * (over2 ? 1.25 : 0.95), size * (over2 ? 1.25 : 0.95))
+            .setAlpha(kind === 'mortar' ? 0.26 : 0.4).setVisible(true);
           this.tweens.add({
             targets: slot.img, alpha: 0, scaleX: slot.img.scaleX * 0.4, scaleY: slot.img.scaleY * 0.4,
             duration: over2 ? 300 : 220, onComplete: () => slot?.img.setVisible(false),

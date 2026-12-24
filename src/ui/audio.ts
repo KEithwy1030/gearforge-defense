@@ -13,7 +13,9 @@ export type SfxName =
   | 'hit' | 'crit' | 'kill' | 'eliteKill' | 'streak'
   // r6：每种塔独立开火音 + 首杀/清波演出音
   | 'fire-rivet' | 'fire-mortar' | 'fire-cryo' | 'fire-tesla' | 'fire-sniper'
-  | 'fire-furnace' | 'fire-beacon' | 'firstKill' | 'waveClear';
+  | 'fire-furnace' | 'fire-beacon' | 'firstKill' | 'waveClear'
+  // 压力演出：核心心跳/深压警报/绝境反杀号角
+  | 'heartbeat' | 'alarm' | 'comeback';
 
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
@@ -568,6 +570,32 @@ export class AudioEngine {
         });
         this.noise({ dur: 0.5, gain: 0.06, filterFreq: 5000, filterTo: 1800, type: 'highpass', send: 0.4 });
         break;
+      case 'heartbeat': {
+        // 核心危急心跳：双 thump 低音，power 越大越重（核心越低血调用越频）
+        if (!this.gate(name, 320, true)) return;
+        [0, 0.16].forEach((d, i) => {
+          this.tone({ type: 'sine', from: i ? 58 : 66, to: 34, dur: 0.16, gain: (i ? 0.3 : 0.42) * pw, delay: d, partials: 0.08 });
+        });
+        break;
+      }
+      case 'alarm': {
+        // 深压警报：两声下行方波汽笛，不循环刷（场景层节流调用）
+        if (!this.gate(name, 900, true)) return;
+        [0, 0.34].forEach((d) => {
+          this.tone({ type: 'square', from: 740, to: 466, dur: 0.3, gain: 0.07, delay: d, filterFreq: 2200, partials: 0.25, send: 0.3 });
+        });
+        break;
+      }
+      case 'comeback': {
+        // 绝境反杀号角：上行大三和弦 + 冲击低音
+        if (!this.gate(name, 500, true)) return;
+        this.tone({ type: 'sine', from: 150, to: 40, dur: 0.7, gain: 0.36, partials: 0.1, send: 0.5 });
+        [0, 4, 7, 12, 16, 19].forEach((semi, i) => {
+          this.tone({ type: 'triangle', from: midiHz(62 + semi), dur: 0.55, gain: 0.11, delay: i * 0.09, humanize: 0.006, send: 0.55, echo: 0.35 });
+        });
+        this.noise({ dur: 0.6, gain: 0.07, filterFreq: 6000, filterTo: 2000, type: 'highpass', send: 0.45 });
+        break;
+      }
       case 'error':
         if (!this.gate(name, 120)) return;
         this.tone({ type: 'square', from: 220, to: 185, dur: 0.14, gain: 0.08, filterFreq: 1400 });

@@ -8,7 +8,10 @@
   Phaser loader 的 XHR/fetch/Image src、DOM innerHTML 的 <img>、
   以及内联 style 里的 background:url(assets/...)（建造卡缩略图）。
 基于最终 dist 重跑即可：先 `npm run build`，再 `python3 scripts/build_single.py`。
-验收：node scripts/blind60.mjs --dir crazygames-single（只 serve 单文件目录）。
+验收：node scripts/qa-discover.mjs --dir crazygames-single（只 serve 单文件目录，
+含默认英文断言）；node scripts/blind-discover.mjs --dir crazygames-single --lang en。
+默认英文：注入垫片在 bundle 前把未选过语言的新访客默认设为 en（CrazyGames
+声明项不靠域名猜测；?lang= 参数与玩家手动切换后的存档选择仍优先）。
 """
 import base64
 import json
@@ -126,6 +129,15 @@ shim = """
     var els = root.querySelectorAll ? root.querySelectorAll('img,[style],style') : [];
     for (var i = 0; i < els.length; i++) fixEl(els[i]);
   }
+  // 插入前先改写：MutationObserver 是微任务，背景图在插入瞬间就开始请求，
+  // 等观察者回调时 404 已发出（建塔卡缩略图实测）。append/insert 前同步 scan。
+  ['appendChild','insertBefore','replaceChild'].forEach(function(m){
+    var orig = Node.prototype[m];
+    Node.prototype[m] = function(node){
+      if (node && node.nodeType === 1) scan(node);
+      return orig.apply(this, arguments);
+    };
+  });
   new MutationObserver(function(muts){
     for (var i = 0; i < muts.length; i++) {
       var added = muts[i].addedNodes;
@@ -138,15 +150,36 @@ shim = """
 </script>
 """.replace("__ASSET_MAP__", json.dumps(assets))
 
+# ---- 默认英文垫片（必须在 bundle 之前）：新访客无 ?lang= 且没手动选过语言
+# 时默认 en。i18n 本体靠 hostname 含 crazygames 猜英文，iframe 域名不保证
+# 含该字样，单文件包直接定死默认值；玩家切中文后 localStorage 有记录，
+# 本垫片不再干预。----
+lang_shim = """
+<script>
+(function(){
+  try {
+    var param = new URLSearchParams(location.search).get('lang');
+    if (param !== 'en' && param !== 'zh'
+        && !localStorage.getItem('gearforge-defense:lang')) {
+      localStorage.setItem('gearforge-defense:lang', 'en');
+    }
+  } catch (e) { /* localStorage 不可用时落回 i18n 域名判定 */ }
+})();
+</script>
+"""
+
 # ---- JS bundle 内联（垫片必须在 bundle 之前）----
 m = re.search(r'<script[^>]+src="(\.?/?assets/[^"]+\.js)"[^>]*></script>', html)
 assert m, "bundle script tag not found in dist/index.html"
 bundle = open(os.path.join(DIST, m.group(1).removeprefix("./")), encoding="utf-8").read()
 bundle = bundle.replace("</script", "<\\/script")
-html = html[:m.start()] + shim + '<script type="module">\n' + bundle + "\n</script>" + html[m.end():]
+html = html[:m.start()] + lang_shim + shim + '<script type="module">\n' + bundle + "\n</script>" + html[m.end():]
 
 out_path = os.path.join(OUT, "index.html")
 open(out_path, "w", encoding="utf-8").write(html)
 size = os.path.getsize(out_path)
+import hashlib
 print(f"{out_path}  {size/1048576:.2f} MB  ({len(assets)} assets inlined, limit 50 MB)")
+print(f"sha256 {hashlib.sha256(html.encode('utf-8')).hexdigest()}")
+print("default language: en for new visitors (lang shim injected)")
 assert size <= MAX_BYTES, f"single file {size/1048576:.2f} MB exceeds 50 MB"

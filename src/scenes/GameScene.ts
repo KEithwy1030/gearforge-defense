@@ -9,8 +9,8 @@ import {
 } from '../view/contract';
 import { createGameSim } from '../view/adapter';
 import type { AudioEngine } from '../ui/audio';
-import { MAPS, isHeatCell, pathCells } from '../sim';
-import { getLanguage } from '../i18n';
+import { MAPS, evolutionCost, firstSpecCost, isHeatCell, pathCells } from '../sim';
+import { getLanguage, t } from '../i18n';
 
 export interface SceneHooks {
   onLoadProgress(p: number): void;
@@ -153,6 +153,7 @@ export class GameScene extends Phaser.Scene {
   private lastHitstopAt = 0;
   private lastShakeAt = 0;
   private runToken = 0;
+  private boardInputGuardUntil = 0; // 开局后短暂忽略棋盘点按：手机点「开始」合成鼠标事件穿透到棋盘会误开建塔面板盖住 dock
   private fpsEma = 60;
   private fpsFrames = 0;
   get fxStats(): { alive: number; cap: number; peakAlive: number; clampedBursts: number; fxScale: number; fps: number } {
@@ -172,6 +173,16 @@ export class GameScene extends Phaser.Scene {
   private currentMap: RunConfig['mapId'] = 'sCurve';
   private coreCell: [number, number] = CORE_CELL;
   private selectedCell: [number, number] | null = null;
+  // ---- 压力/翻盘演出（表现层本地跟踪，不写 sim） ----
+  private dangerG: Phaser.GameObjects.Graphics | null = null; // 路径末段警告（棋盘坐标）
+  private waveWasDeep = new Set<number>();
+  private desperateClears = 0;
+  private prevDeep = false;
+  private lastAlarmAt = 0;
+  private lastHeartbeatAt = 0;
+  private comebackUntil = 0; // 伤害数字爆发档窗口
+  private lastComebackFxAt = 0;
+  private coreFracNow = 1;
   private rangePreview: { col: number; row: number; range: number } | null = null;
 
   constructor() { super('game'); }
@@ -220,6 +231,8 @@ export class GameScene extends Phaser.Scene {
     this.projC = this.add.container(0, 0);
     this.fxC = this.add.container(0, 0);
     this.boardC.add([this.staticC, this.rangeG, this.selectG, this.towerC, this.enemyC, this.projC, this.fxC]);
+    this.dangerG = this.add.graphics().setDepth(5);
+    this.fxC.add(this.dangerG);
     this.screenC = this.add.container(0, 0).setDepth(50);
 
     const mkEmitter = (name: string, texture: string, tint: number, blend: string, maxParticles: number) => {
@@ -250,6 +263,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (performance.now() < this.boardInputGuardUntil) return;
       const dc = Math.floor((p.x - this.ox) / this.cell);
       const dr = Math.floor((p.y - this.oy) / this.cell);
       const col = this.portrait ? dr : dc;
@@ -678,6 +692,10 @@ export class GameScene extends Phaser.Scene {
 
   startRun(config: RunConfig, seed: number): void {
     this.runToken++;
+    this.boardInputGuardUntil = performance.now() + 450;
+    this.waveWasDeep.clear(); this.desperateClears = 0; this.prevDeep = false;
+    this.comebackUntil = 0; this.coreFracNow = 1;
+    (window as unknown as { __gfDesperateClears?: number }).__gfDesperateClears = 0;
     this.killTimes = []; this.lastStreakTier = 0; this.runKills = 0;
     this.clearPreview();
     this.clearEntities();
@@ -696,6 +714,7 @@ export class GameScene extends Phaser.Scene {
 
   stopToPreview(): void {
     this.runToken++;
+    this.prevDeep = false; this.coreFracNow = 1; this.dangerG?.clear();
     this.killTimes = []; this.lastStreakTier = 0;
     this.sim = null;
     this.currentMap = 'sCurve';
@@ -768,8 +787,8 @@ export class GameScene extends Phaser.Scene {
     if (!this.sim) return [];
     const events = this.sim.dispatch(action);
     // r10 最后5秒还在花钱/建造/升级（含一键快花）：补5秒宽限，别自动开波打断
-    const spendy = ['build', 'upgrade', 'chooseSpec', 'overcharge', 'overchargeAll',
-      'buyCorePlating', 'chooseOverloadBranch', 'placeWager'].includes(action.type);
+    const spendy = ['build', 'upgrade', 'chooseSpec', 'evolve', 'overcharge', 'overchargeAll',
+      'buyCorePlating', 'chooseOverloadBranch', 'placeWager', 'buyHeartgearOverclock'].includes(action.type);
     if (spendy && !events.some((e) => e.type === 'actionRejected')) this.prepGraceTopUp();
     this.processEvents(events);
     this.pushState(true);
@@ -819,6 +838,7 @@ export class GameScene extends Phaser.Scene {
       if (steps === 14) this.acc = 0;
       if (batch.length) this.processEvents(batch);
     }
+    this.updatePressureFx(time);
     this.syncEntities(time, deltaMs);
     this.updateFloaters(time, deltaMs);
     if (time - this.lastStatePush > 120) this.pushState(false);
@@ -1047,11 +1067,11 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private centerBanner(text: string, color = '#ffd75d', size = 44): void {
+  private centerBanner(text: string, color = '#ffd75d', size = 44, life = 1500, yFrac = 0.18): void {
     const bw = (this.portrait ? ROWS : COLS) * this.cell;
     const bh = (this.portrait ? COLS : ROWS) * this.cell;
     // 横幅固定棋盘上部 18%（特效糊团在中下部），prio 飘字 depth 最高不被盖
-    this.floater(bw / 2, bh * 0.18, text, color, size, { life: 1500, pop: 0.8, prio: true });
+    this.floater(bw / 2, bh * yFrac, text, color, size, { life, pop: 0.8, prio: true });
   }
 
   /** 塔开火完整序列：炮口闪光 + 后坐形变触发 + 弹壳/火花。towerFired 与弹道生成双路去重。 */
@@ -1129,9 +1149,12 @@ export class GameScene extends Phaser.Scene {
     for (const g of this.backdropGears) g.rotation += (g.getData('spd') as number) * deltaMs / 1000;
     this.lampGlows.forEach((g, i) => g.setAlpha(0.13 + Math.sin(time / 700 + i * 1.9) * 0.045));
     if (this.coreGlow) {
-      const k = 1 + Math.sin(time / 520) * 0.14;
-      this.coreGlow.setDisplaySize(this.cell * 3.4 * k, this.cell * 3.4 * k)
-        .setAlpha(0.34 + Math.sin(time / 520) * 0.1);
+      const crit = this.coreFracNow <= 0.35 && !this.preview;
+      const beat = crit ? Math.max(0, Math.sin(time / 150)) ** 3 : 0;
+      const k = 1 + Math.sin(time / 520) * 0.14 + beat * 0.35;
+      this.coreGlow.setTint(crit ? 0xff3b30 : 0xff9a5e)
+        .setDisplaySize(this.cell * 3.4 * k, this.cell * 3.4 * k)
+        .setAlpha(0.34 + Math.sin(time / 520) * 0.1 + beat * 0.3);
     }
     const route = MAPS[this.currentMap].routes[0];
     const segs: number[] = []; let total = 0;
@@ -1160,6 +1183,145 @@ export class GameScene extends Phaser.Scene {
       const bh = (this.portrait ? COLS : ROWS) * this.cell;
       this.burst('amber', Math.random() * bw, bh * (0.55 + Math.random() * 0.45), 1);
     }
+  }
+
+
+  /** 压力读数：sim 现有字段为准，A 路新增绝境字段可选链防御式读取。 */
+  private readPressure(state: SimState): { deep: boolean; critical: boolean; frac: number; nearest: number } {
+    const ext = state as SimState & { desperateState?: boolean | { active?: boolean }; inDesperation?: boolean };
+    const desperate = ext.inDesperation === true || ext.desperateState === true
+      || (typeof ext.desperateState === 'object' && ext.desperateState?.active === true);
+    const deep = desperate || state.isDeepPressure === true
+      || (typeof state.deepPressure === 'number' && state.deepPressure >= 5);
+    const frac = state.coreHpMax > 0 ? state.coreHp / state.coreHpMax : 1;
+    const nearest = state.enemies.reduce((m, e) => Math.max(m, e.pathProgress ?? 0), 0);
+    return { deep, critical: frac <= 0.35, frac, nearest };
+  }
+
+  /** 压力可视化：深压警报+核心心跳（≤35%）+路径末段高亮。红晕脉冲在 HUD DOM 层。 */
+  private updatePressureFx(time: number): void {
+    const g = this.dangerG;
+    if (!g) return;
+    g.clear();
+    if (this.preview || !this.sim) { this.coreFracNow = 1; return; }
+    const state = this.sim.state;
+    const { deep, critical, frac, nearest } = this.readPressure(state);
+    this.coreFracNow = frac;
+    const combat = state.phase === 'combat';
+    if (combat && deep) this.waveWasDeep.add(state.wave);
+    // 深压进入边沿：警报+报字（节流，持续深压不刷屏）
+    if (combat && deep && !this.prevDeep && time - this.lastAlarmAt > 6000) {
+      this.lastAlarmAt = time;
+      this.audio.playSfx('alarm');
+      this.centerBanner(t('pressureDeep'), '#ff6a55', 32, 1600);
+      this.shakeFx(180, 0.003, true);
+    }
+    this.prevDeep = combat && deep;
+    // 核心危急心跳：血越低跳越快；核心本体同步搏动+泛红
+    if (this.coreSprite) {
+      if (critical && combat) {
+        const beat = Math.max(0, Math.sin(time / 150)) ** 3;
+        const sz = this.cell * 2.05 * (1 + beat * 0.09);
+        this.coreSprite.setDisplaySize(sz, sz).setTint(0xff8a75);
+        const gap = frac <= 0.2 ? 620 : 880;
+        if (time - this.lastHeartbeatAt > gap) {
+          this.lastHeartbeatAt = time;
+          this.audio.playSfx('heartbeat', frac <= 0.2 ? 1.4 : 1);
+        }
+      } else {
+        this.coreSprite.setDisplaySize(this.cell * 2.05, this.cell * 2.05).clearTint();
+      }
+    }
+    // 路径末段高亮：最近敌人进度≥78% 或深压时，末 3.5 格红橙脉冲+指向核心的箭头+核心警戒环
+    if (!combat || (nearest < 0.78 && !deep)) return;
+    const route = MAPS[this.currentMap].routes[0];
+    const pts: { x: number; y: number }[] = [];
+    let remain = 3.5;
+    for (let i = route.length - 1; i > 0 && remain > 0; i--) {
+      const a = route[i - 1], b = route[i];
+      const seg = Math.hypot(b.x - a.x, b.y - a.y);
+      const take = Math.min(seg, remain);
+      const f = seg > 0 ? take / seg : 0;
+      if (pts.length === 0) pts.push({ x: this.px(b.x, b.y), y: this.py(b.x, b.y) });
+      pts.push({ x: this.px(b.x + (a.x - b.x) * f, b.y + (a.y - b.y) * f),
+                 y: this.py(b.x + (a.x - b.x) * f, b.y + (a.y - b.y) * f) });
+      remain -= take;
+    }
+    const pulse = 0.55 + Math.sin(time / 140) * 0.35;
+    const urgency = Math.min(1, Math.max(0, (nearest - 0.7) / 0.3)) * 0.5 + (deep ? 0.5 : 0);
+    g.lineStyle(this.cell * 0.36, 0xff3b30, 0.16 + pulse * 0.22 * urgency);
+    for (let i = 1; i < pts.length; i++) g.lineBetween(pts[i].x, pts[i].y, pts[i - 1].x, pts[i - 1].y);
+    g.lineStyle(this.cell * 0.15, 0xff7a3c, 0.35 + pulse * 0.45 * urgency);
+    for (let i = 1; i < pts.length; i++) g.lineBetween(pts[i].x, pts[i].y, pts[i - 1].x, pts[i - 1].y);
+    // 箭头：沿末段每 0.85 格一个，指向核心（pts[0] 方向）
+    g.fillStyle(0xffd75d, 0.5 + pulse * 0.5);
+    for (let i = 1; i < pts.length; i++) {
+      const dx = pts[i - 1].x - pts[i].x, dy = pts[i - 1].y - pts[i].y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
+      for (let d = this.cell * 0.45; d < len; d += this.cell * 0.85) {
+        const cxp = pts[i].x + ux * d, cyp = pts[i].y + uy * d;
+        const w2 = this.cell * 0.17;
+        g.fillTriangle(cxp + ux * w2, cyp + uy * w2,
+          cxp - uy * w2 - ux * w2 * 0.6, cyp + ux * w2 - uy * w2 * 0.6,
+          cxp + uy * w2 - ux * w2 * 0.6, cyp - ux * w2 - uy * w2 * 0.6);
+      }
+    }
+    const cx = this.px(this.coreCell[0], this.coreCell[1]);
+    const cy = this.py(this.coreCell[0], this.coreCell[1]);
+    g.lineStyle(Math.max(3, this.cell * 0.07), 0xff3b30, 0.55 + pulse * 0.45)
+      .strokeCircle(cx, cy, this.cell * (0.92 + Math.sin(time / 140) * 0.1));
+  }
+
+  /** 翻盘全屏演出：慢动作+冲击波+全塔光柱+粒子雨+大字；开伤害数字爆发档 4.2 秒。 */
+  private comebackFx(kind: 'resonance' | 'overload' | 'ultimate', desperate: boolean): void {
+    const now = performance.now();
+    if (now - this.lastComebackFxAt < 350) return; // 同批双事件（skillUsed+绝境）只演一次
+    this.lastComebackFxAt = now;
+    if (!this.sim) return;
+    const state = this.sim.state;
+    if (desperate || this.readPressure(state).deep) this.waveWasDeep.add(state.wave);
+    this.comebackUntil = now + 4200;
+    this.slowmoUntil = Math.max(this.slowmoUntil, now + (desperate ? 680 : 520));
+    const color = kind === 'resonance' ? 0x7dffb2 : 0xff9a5e;
+    this.cameras.main.flash(200, desperate ? 255 : 225, desperate ? 170 : 255, 140, false);
+    this.shakeFx(desperate ? 340 : 240, desperate ? 0.0055 : 0.004, true);
+    const bw = (this.portrait ? ROWS : COLS) * this.cell;
+    const bh = (this.portrait ? COLS : ROWS) * this.cell;
+    this.shockwaveFx(bw / 2, bh / 2, 7, color, 950);
+    this.shockwaveFx(this.px(this.coreCell[0], this.coreCell[1]),
+      this.py(this.coreCell[0], this.coreCell[1]), 5.5, 0xffd75d, 860);
+    this.ringFx(bw / 2, bh / 2, 3.2, color, 0.9, 700, true);
+    state.towers.forEach((tw, i) => {
+      this.time.delayedCall(i * 55, () => {
+        if (this.preview) return;
+        this.pillarFx(this.px(tw.col, tw.row), this.py(tw.col, tw.row), color, 3.2, 0.8, 820);
+        this.burst('star', this.px(tw.col, tw.row), this.py(tw.col, tw.row) - this.cell * 0.35, 12, true);
+      });
+    });
+    this.particleRain(desperate ? 96 : 72, kind === 'resonance' ? 'star' : 'amber');
+    this.centerBanner(
+      kind === 'resonance' ? t('desperateResonance') : t('desperateOverload'),
+      desperate ? '#ffb36b' : '#7dffb2', 56, 1900, 0.34);
+    this.audio.playSfx(kind === 'resonance' ? 'resonance' : 'overload');
+    if (desperate) this.audio.playSfx('comeback');
+  }
+
+  /** 清掉深压波：绝境反杀大字+粒子雨+慢动作，次数镜像给结算（HUD 读 window/stats）。 */
+  private desperateClearFx(wave: number): void {
+    this.desperateClears++;
+    (window as unknown as { __gfDesperateClears?: number }).__gfDesperateClears = this.desperateClears;
+    this.waveWasDeep.delete(wave);
+    const now = performance.now();
+    this.slowmoUntil = Math.max(this.slowmoUntil, now + 560);
+    this.cameras.main.flash(220, 255, 230, 150, false);
+    const bw = (this.portrait ? ROWS : COLS) * this.cell;
+    const bh = (this.portrait ? COLS : ROWS) * this.cell;
+    this.shockwaveFx(bw / 2, bh / 2, 7.5, 0xffd75d, 1000);
+    this.particleRain(110);
+    this.centerBanner(t('comebackClear'), '#ffd75d', 64, 2200, 0.34);
+    this.audio.playSfx('comeback');
+    void wave;
   }
 
   private processEvents(events: SimEvent[]): void {
@@ -1205,7 +1367,9 @@ export class GameScene extends Phaser.Scene {
             this.ringFx(hx, hy, 0.55, 0xffd75d, 0.9, 260, true);
             this.hitstop(75, 260);
             this.audio.playSfx('crit');
-            const critSize = Math.min(52, 36 + ev.amount / 14) * (state.wave >= 8 ? 1.18 : state.wave >= 5 ? 1.08 : 1);
+            const burstTier = performance.now() < this.comebackUntil;
+            const critSize = Math.min(64, 36 + ev.amount / 14) * (state.wave >= 8 ? 1.18 : state.wave >= 5 ? 1.08 : 1)
+              * (burstTier ? 1.4 : 1);
             this.floater(hx + (Math.random() - 0.5) * 18, hy - this.cell * 0.26,
               `${ev.amount}!`, '#ffd75d', critSize, { life: 1150, pop: 0.7, prio: true });
           } else if (hitFxBatch < 16) {
@@ -1225,16 +1389,18 @@ export class GameScene extends Phaser.Scene {
             } else {
               this.burst('amber', hx, hy, 2);
             }
-            if (ev.amount >= 12 && (floaterBatch < 5 || ev.amount >= 150)) {
+            const burstTier2 = performance.now() < this.comebackUntil;
+            if (ev.amount >= (burstTier2 ? 8 : 12)
+              && (floaterBatch < (burstTier2 ? 9 : 5) || ev.amount >= 150)) {
               floaterBatch++;
               const lateK = state.wave >= 8 ? 1.28 : state.wave >= 5 ? 1.14 : 1;
               const size = (ev.amount < 25 ? 17 : ev.amount < 60 ? 22 : ev.amount < 150 ? 28
-                : ev.amount < 350 ? 35 : 43) * lateK;
-              const big = ev.amount >= 150;
+                : ev.amount < 350 ? 35 : 43) * lateK * (burstTier2 ? 1.5 : 1);
+              const big = ev.amount >= 150 || (burstTier2 && ev.amount >= 60);
               this.floater(hx + (Math.random() - 0.5) * (big ? 16 : 34),
                 hy - this.cell * (0.12 + (floaterBatch % 3) * 0.18),
-                `${ev.amount}`, big ? '#ffd75d' : ev.amount >= 60 ? '#ffdf8a' : '#ffe9b0',
-                size, { life: big ? 1050 : 720, pop: big ? 0.55 : ev.amount >= 60 ? 0.3 : 0, prio: big });
+                `${ev.amount}`, burstTier2 ? '#ffb36b' : big ? '#ffd75d' : ev.amount >= 60 ? '#ffdf8a' : '#ffe9b0',
+                size, { life: big ? 1150 : 720, pop: burstTier2 ? 0.8 : big ? 0.55 : ev.amount >= 60 ? 0.3 : 0, prio: big });
             }
           }
           break;
@@ -1289,8 +1455,11 @@ export class GameScene extends Phaser.Scene {
             this.ringFx(x, y, 1.4, 0xff9a5e, 0.8, 460, true);
             this.shakeFx(420, 0.007, true);
             this.cameras.main.flash(220, 255, 240, 200);
-            this.slowmoUntil = performance.now() + 460;
+            this.slowmoUntil = performance.now() + 720;
+            this.particleRain(100);
+            this.centerBanner(t('bossDown'), '#ffd75d', 50, 2000);
             this.audio.playSfx('explosion', 1.7); this.audio.playSfx('boss');
+            this.audio.playSfx('comeback');
             [130, 270, 430].forEach((delay, i) => {
               this.time.delayedCall(delay, () => {
                 if (token !== this.runToken || this.preview) return;
@@ -1420,6 +1589,21 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'towerSold': this.audio.playSfx('coin'); break;
+        case 'towerEvolved': {
+          // 进化大场面：金柱+冲击波+星爆，比专精再大一档（外观变大变亮在 syncTowers）
+          this.audio.playSfx('upgrade'); this.audio.playSfx('victory');
+          const t = state.towers.find((x) => x.id === ev.towerId);
+          if (t) {
+            const ex = this.px(t.col, t.row); const ey = this.py(t.col, t.row);
+            this.pillarFx(ex, ey, 0xffd75d, 3.6, 0.9, 900);
+            this.shockwaveFx(ex, ey, 2.6, 0xffd75d, 640);
+            this.burst('star', ex, ey - this.cell * 0.4, 48, true);
+            this.burst('gear', ex, ey, 10);
+            this.explosionFx(ex, ey, 1.5, 'upgrade-halo');
+            this.shakeFx(140, 0.0024, true);
+          }
+          break;
+        }
         case 'resonance': {
           // 工坊共鸣大场面：全塔光柱 + 核心冲击波横扫棋盘 + 粒子雨 + 短暂慢动作翻盘感
           this.audio.playSfx('resonance');
@@ -1457,7 +1641,9 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'skillUsed': {
-          if (ev.skill === 'overload') {
+          if (ev.skill === 'overload' && state.overloadDesperate) {
+            this.comebackFx('overload', true);
+          } else if (ev.skill === 'overload') {
             // 全塔超载大场面：闪光+震屏+全塔光柱+冲击波+粒子雨+慢动作
             this.audio.playSfx('overload');
             this.cameras.main.flash(160, 255, 190, 80, false);
@@ -1494,6 +1680,7 @@ export class GameScene extends Phaser.Scene {
         case 'waveCleared': {
           // 清波演出分级：普通波核心星火+光环；Boss 波（10/14）全屏星雨+闪光
           this.audio.playSfx('waveClear');
+          if (this.waveWasDeep.has(ev.wave)) this.desperateClearFx(ev.wave);
           this.killTimes = []; this.lastStreakTier = 0;
           const cx = this.px(this.coreCell[0], this.coreCell[1]);
           const cy = this.py(this.coreCell[0], this.coreCell[1]);
@@ -1555,6 +1742,19 @@ export class GameScene extends Phaser.Scene {
         case 'runLost': this.audio.playSfx('defeat'); break;
         case 'actionRejected': this.audio.playSfx('error'); break;
         case 'airdropGranted': this.audio.playSfx('coin'); break;
+        case 'resonanceActivated': {
+          const pr = this.readPressure(state);
+          this.comebackFx('resonance', pr.deep || pr.critical || (ev.deepPressure ?? 0) >= 5);
+          break;
+        }
+        case 'overloadDesperate': this.comebackFx('overload', true); break;
+        case 'desperateActivated': this.comebackFx('ultimate', true); break;
+        case 'ultimateActivated': this.comebackFx('ultimate', true); break;
+        case 'desperateComeback': {
+          if (typeof ev.count === 'number') this.desperateClears = Math.max(this.desperateClears, ev.count - 1);
+          this.desperateClearFx(ev.wave);
+          break;
+        }
         default: break;
       }
     }
@@ -1646,10 +1846,10 @@ export class GameScene extends Phaser.Scene {
       v.baseGlow.setDisplaySize(this.cell * 2.15 * haloPulse, this.cell * 1.25 * haloPulse)
         .setY(this.cell * 0.36)
         .setAlpha(0.3 + Math.sin(time / 520 + t.id * 1.9) * 0.08 + ((state.overloadLeft ?? 0) > 0 ? 0.18 : 0));
-      const size = this.cell * 1.44;
+      const size = this.cell * 1.44 * (t.level >= 5 ? 1.16 : 1); // 进化外观：塔身变大一圈
       v.sprite.setDisplaySize(size, size);
       if (v.aura) {
-        const range = towerDisplay('beacon').range[Math.min(3, t.level - 1)];
+        const range = towerDisplay('beacon').range[Math.min(3, t.level - 1)] + (t.level >= 5 ? 0.3 : 0);
         v.aura.setDisplaySize(range * 2 * this.cell, range * 1.25 * this.cell)
           .setAlpha(0.32 + Math.sin(time / 420) * 0.1);
       }
@@ -1657,33 +1857,45 @@ export class GameScene extends Phaser.Scene {
         v.level = t.level; v.spec = t.spec;
         v.pips.clear();
         for (let i = 0; i < t.level; i++) {
-          v.pips.fillStyle(t.level === 4 ? 0xffd75d : 0xd9a441, 1)
-            .fillCircle((i - (t.level - 1) / 2) * this.cell * 0.17, this.cell * 0.5, Math.max(2.5, this.cell * 0.05));
+          v.pips.fillStyle(t.level >= 5 ? 0xfff3b0 : t.level === 4 ? 0xffd75d : 0xd9a441, 1)
+            .fillCircle((i - (t.level - 1) / 2) * this.cell * 0.17, this.cell * 0.5,
+              Math.max(2.5, this.cell * (t.level >= 5 ? 0.065 : 0.05)));
         }
-        if (t.level === 4 && !v.overlay && this.textures.exists(SPEC_OVERLAY[t.kind])) {
-          v.overlay = this.add.image(this.cell * 0.3, -this.cell * 0.95, SPEC_OVERLAY[t.kind])
-            .setDisplaySize(this.cell * 0.85, this.cell * 0.85);
+        if (t.level >= 4 && !v.overlay && this.textures.exists(SPEC_OVERLAY[t.kind])) {
+          v.overlay = this.add.image(this.cell * 0.3, -this.cell * 0.95, SPEC_OVERLAY[t.kind]);
           v.rig.add(v.overlay);
-          v.sprite.setTint(0xffd76e);
         }
+        if (v.overlay) {
+          const os = this.cell * (t.level >= 5 ? 1.12 : 0.85); // 进化徽记放大
+          v.overlay.setDisplaySize(os, os).setPosition(this.cell * 0.32, -this.cell * (t.level >= 5 ? 1.08 : 0.95));
+        }
+        if (t.level >= 5) v.sprite.setTint(0xffe9a8); // 进化更亮的金
+        else if (t.level === 4) v.sprite.setTint(0xffd76e);
       }
-      // r10 专精可达光柱：3级且金币够最便宜专精（首座半价）时塔身金色光柱+标签，
-      // 别让玩家错过共鸣；选完/钱不够立刻熄。纯视觉，不改 sim。
+      // 专精/进化可达光柱：3级够专精价（首座四分之一价、遗物⑦免费，与 sim/HUD 同口径）
+      // 或 4级够进化价且名额未满时，塔身金色光柱+标签。纯视觉，不改 sim。
       {
         const tdSpec = towerDisplay(t.kind);
         const specBase = Math.min(tdSpec.costs[3], tdSpec.costs[4]);
-        const specCost = (state.stats.specsChosen ?? 0) === 0 ? Math.ceil(specBase / 2) : specBase;
-        const specReady = t.level === 3 && state.gold >= specCost
-          && (state.phase === 'prep' || state.phase === 'combat');
-        if (specReady) {
+        const specCost = (state.stats.specsChosen ?? 0) === 0
+          ? ((state.relicIds ?? []).includes('relicSpec') ? 0 : firstSpecCost(specBase))
+          : specBase;
+        const inPhase = state.phase === 'prep' || state.phase === 'combat';
+        const specReady = t.level === 3 && state.gold >= specCost && inPhase;
+        const evoReady = t.level === 4 && inPhase
+          && (state.evolutionsUsed ?? 0) < (state.evolutionCap ?? 2)
+          && state.gold >= evolutionCost(t.kind);
+        if (specReady || evoReady) {
           if (!v.specBeam) {
             v.specBeam = this.add.graphics();
             v.c.addAt(v.specBeam, 1); // 塔身之后、底座光池之上
             const zh = getLanguage() === 'zh';
             const resonance = (state.stats.specsChosen ?? 0) === 0;
-            v.specTag = this.add.text(0, 0, zh
-              ? (resonance ? '可专精 · 共鸣!' : '可专精!')
-              : (resonance ? 'SPEC · RESONANCE!' : 'SPEC READY!'), {
+            v.specTag = this.add.text(0, 0, evoReady
+              ? (zh ? '可进化5级!' : 'EVOLVE Lv5!')
+              : zh
+                ? (resonance ? '可专精 · 共鸣牌!' : '可专精!')
+                : (resonance ? 'SPEC · RESONANCE CARD!' : 'SPEC READY!'), {
               fontFamily: 'sans-serif', fontSize: '15px', fontStyle: 'bold', color: '#241a08',
               backgroundColor: 'rgba(255,215,93,0.95)', padding: { x: 8, y: 3 },
             }).setOrigin(0.5, 1);
@@ -1703,9 +1915,11 @@ export class GameScene extends Phaser.Scene {
           v.specBeam.setVisible(true);
           if (v.specTag) {
             const zh2 = getLanguage() === 'zh';
-            const want = zh2
-              ? ((state.stats.specsChosen ?? 0) === 0 ? '可专精 · 共鸣!' : '可专精!')
-              : ((state.stats.specsChosen ?? 0) === 0 ? 'SPEC · RESONANCE!' : 'SPEC READY!');
+            const want = evoReady
+              ? (zh2 ? '可进化5级!' : 'EVOLVE Lv5!')
+              : zh2
+                ? ((state.stats.specsChosen ?? 0) === 0 ? '可专精 · 共鸣牌!' : '可专精!')
+                : ((state.stats.specsChosen ?? 0) === 0 ? 'SPEC · RESONANCE CARD!' : 'SPEC READY!');
             if (v.specTag.text !== want) v.specTag.setText(want);
           }
           v.specTag?.setVisible(true)
@@ -1724,6 +1938,7 @@ export class GameScene extends Phaser.Scene {
       if (disabled !== v.disabled) {
         v.disabled = disabled;
         if (disabled) v.sprite.setTint(0x6a6a6a);
+        else if (t.level >= 5) v.sprite.setTint(0xffe9a8);
         else if (t.level === 4) v.sprite.setTint(0xffd76e);
         else if (t.kind === 'furnace') v.sprite.setTint(0xffb36b);
         else v.sprite.clearTint();
@@ -1731,7 +1946,7 @@ export class GameScene extends Phaser.Scene {
       if (nowMs > v.attackUntil && String(v.sprite.frame.name) !== '0') v.sprite.setFrame(0);
       // 瞄准：找射程内最近敌人，翻面 + 微倾（不再整塔大角度旋转）
       let nearest: { x: number; y: number } | null = null; let nd = 99;
-      const rangeCells = towerDisplay(t.kind).range[Math.min(3, t.level - 1)] || 2.6;
+      const rangeCells = (towerDisplay(t.kind).range[Math.min(3, t.level - 1)] || 2.6) + (t.level >= 5 ? 0.2 : 0);
       for (const e of state.enemies) {
         const d = Math.hypot(e.x - t.col, e.y - t.row);
         if (d < nd) { nd = d; nearest = e; }

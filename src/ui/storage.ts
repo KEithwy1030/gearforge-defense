@@ -30,8 +30,14 @@ export interface Profile {
   runs: number;
   /** 工坊核心（局外货币，结算获得/翻倍） */
   cores: number;
-  /** 下一局装备的遗物 id */
+  /** 下一局装备的遗物 id（槽 1） */
   equippedRelic: string | null;
+  /** 遗物第二槽（核心商店 400 买断，买前 equippedRelic2 不生效） */
+  relicSlot2Unlocked: boolean;
+  /** 下一局装备的遗物 id（槽 2，需 relicSlot2Unlocked） */
+  equippedRelic2: string | null;
+  /** 已发放核心奖励的成就 id（防重复发；老存档成就在启动时补发一次） */
+  achievementCoresClaimed: string[];
   wins: number;
   hardWins: number;
   maxWave: number;
@@ -65,6 +71,9 @@ export function freshProfile(): Profile {
     runs: 0,
     cores: 0,
     equippedRelic: null,
+    relicSlot2Unlocked: false,
+    equippedRelic2: null,
+    achievementCoresClaimed: [],
     wins: 0,
     hardWins: 0,
     maxWave: 0,
@@ -133,6 +142,9 @@ function sanitize(raw: Record<string, unknown>): Profile {
     runs: Math.max(0, Math.floor(num(raw.runs, 0))),
     cores: Math.max(0, Math.floor(num(raw.cores, 0))),
     equippedRelic: typeof raw.equippedRelic === 'string' ? raw.equippedRelic : null,
+    relicSlot2Unlocked: raw.relicSlot2Unlocked === true,
+    equippedRelic2: typeof raw.equippedRelic2 === 'string' ? raw.equippedRelic2 : null,
+    achievementCoresClaimed: strArr(raw.achievementCoresClaimed),
     wins: Math.max(0, Math.floor(num(raw.wins, 0))),
     hardWins: Math.max(0, Math.floor(num(raw.hardWins, 0))),
     maxWave: Math.max(0, Math.floor(num(raw.maxWave, 0))),

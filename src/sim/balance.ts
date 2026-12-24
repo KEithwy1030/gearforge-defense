@@ -99,13 +99,32 @@ export const EVENT_WAVES = [4, 9, 14];
 // ---------- 遗物（DESIGN 7.1：开局三选一的被动，效果在 sim 内结算） ----------
 export const RELICS: { id: string }[] = [
   { id: 'relicGold' }, // ① 起始 +80 金币
-  { id: 'relicInterest' }, // ② 利息上限 +30
-  { id: 'relicGate' }, // ③ 捷径赏金 +15 个百分点/扇
+  { id: 'relicInterest' }, // ② 利息上限 +15
+  { id: 'relicGate' }, // ③ 捷径赏金 +7.5 个百分点/扇
   { id: 'relicCooldown' }, // ④ 技能冷却 -20%
   { id: 'relicSell' }, // ⑤ 卖塔返还 85%
   { id: 'relicCore' }, // ⑥ 核心 +6 血
-  { id: 'relicSpec' }, // ⑦ 第一座专精半价
+  { id: 'relicSpec' }, // ⑦ 第一座专精免费
   { id: 'relicSlow' }, // ⑧ 减速效果 +10 个百分点
+  { id: 'relicDesperate' }, // ⑨ 绝境之心：绝境赏金加成翻倍（+50%→+100%），绝境反杀额外发 1 张共鸣牌
+  { id: 'relicEvolution' }, // ⑩ 三度进化：专精进化上限 2→3 座
+];
+
+/** 挑战词缀（局外解锁、开局可选，改规则换赏金/分数）：sim 按 RunConfig.challengeAffixes 生效，
+ * 未解锁能不能选由场景/meta 层管（与遗物同一口径）。效果可叠加（多选）。 */
+export interface ChallengeAffixDef {
+  id: string;
+  speedMult: number; // 敌人移速倍率
+  hpMult: number; // 敌人 HP 倍率
+  bountyMult: number; // 击杀赏金倍率
+  eliteFromWave: number | null; // 该波起每波至多 2 只非 Boss 升精英
+  scoreMult: number; // 结算分数倍率（乘法叠加）
+}
+export const CHALLENGE_AFFIXES: ChallengeAffixDef[] = [
+  // 疾风锈潮：敌人移速 +15%，赏金 +30%
+  { id: 'affixSwift', speedMult: 1.15, hpMult: 1, bountyMult: 1.3, eliteFromWave: null, scoreMult: 1.3 },
+  // 精英锈潮：第 6 波起每波至多 2 只精英提前登场，赏金 +35%
+  { id: 'affixElite', speedMult: 1, hpMult: 1, bountyMult: 1.35, eliteFromWave: 6, scoreMult: 1.35 },
 ];
 
 const T = (
@@ -123,14 +142,14 @@ export const DEFAULT_BALANCE: BalanceTable = {
   interestCap: 10,
   gateCloseCost: 0, // 关门免费，鼓励试开捷径
   gateCooldownSeconds: 5,
-  gateBountyBonusPerGate: 0.08, // r10 0.28->0.18 砍认真雪崩（次优基本不开门） // r9: 0.30->0.28 认真雪崩回收（次优基本不开门） // 2026-12-24 第四轮：双门+80%雪崩（赏金中位3025），改递减 第一扇+30%
-  gateBountyBonusSecondGate: 0.04, // r10 0.14->0.09 // r9: 0.15->0.14 // 第二扇追加+15%（双开合计+45%）
-  gateOpenCost: { A: 115, B: 180 }, // r9 开门涨价 // 首次开门费，治第1波双开白嫖；关门/重开免费
+  gateBountyBonusPerGate: 0.06, // v6门赏金小回（新人开门不亏） // v4经济回调：首局胜率86%雪崩 // v2回调：14%赏金中位807雪崩 // 9-10波压迫轮：护卫本就走捷径分压，开门边际风险变小、赏金须真有理由 // r10 0.28->0.18 砍认真雪崩（次优基本不开门） // r9: 0.30->0.28 认真雪崩回收（次优基本不开门） // 2026-12-24 第四轮：双门+80%雪崩（赏金中位3025），改递减 第一扇+30%
+  gateBountyBonusSecondGate: 0.03, // 压迫轮第二扇追加+8% // r10 0.14->0.09 // r9: 0.15->0.14 // 第二扇追加+15%（双开合计+45%）
+  gateOpenCost: { A: 190, B: 280 }, // v9门费压雪崩 // v8门赏金中位486雪崩回调 // v7 B门涨价压认真雪崩（新人只开A） // v5雪崩回调 // v3：赏金中位581仍雪崩，开门费回调 // 压迫轮降价：门是贪赏金换分压的真决策，不是奢侈品 // r9 开门涨价 // 首次开门费，治第1波双开白嫖；关门/重开免费
   sellRate: 0.7,
   furnaceSellRate: 0.5,
   furnaceCap: 3,
   obstacleCount: 10,
-  hpBase: 1.295, // r9: 1.28->1.295，专精链降价的等比回收（难度挪后期）；首局曲线等比补偿
+  hpBase: 1.31, // 绝境轮回收1.295->1.31（绝境赏金/充能抬胜率） // r9: 1.28->1.295，专精链降价的等比回收（难度挪后期）；首局曲线等比补偿
   bountyRatePerWave: 0.02, // 2026-12-24 好玩轮：赏金涨幅再收紧，前期更紧、后期少溢出
   speedRatePerWave: 0.008,
   speedCap: 0.15,
@@ -143,7 +162,7 @@ export const DEFAULT_BALANCE: BalanceTable = {
   skills: {
     overload: { cooldown: 90, duration: 10, fireRateMult: 2.5 }, // 2026-12-24 翻盘轮：全塔超载10秒攻速+150%，冷却90s
     arcStrike: { cooldown: 30, radius: 1.6, baseDamage: 120, damagePerWave: 25, stunSeconds: 1 },
-    killCooldownReduction: 0.2,
+    killCooldownReduction: 0.15, // v7击杀充能加强，过载更常救命 // 翻盘结构轮：过载击杀充能 -0.1s/杀（漏怪 -2.5s 见 OVERLOAD_LEAK_CD_REDUCTION）
   },
   difficulty: {
     normal: { hpMult: 1, bountyMult: 1, eliteFromWave: null },
@@ -153,41 +172,41 @@ export const DEFAULT_BALANCE: BalanceTable = {
   },
   towers: {
     rivet: {
-      levels: [T(50, 11, 2.0, 2.6), T(27, 16, 2.2, 2.7), T(56, 23, 2.4, 2.8)], // r9 占比1%加强
-      specA: T(120, 32, 4.8, 2.8), // 双管：分打两个目标（打群）
-      specB: T(120, 70, 2.0, 2.8), // 穿甲弹：无视护甲，20% 暴击×3（打甲/Boss）
+      levels: [T(50, 15, 2.0, 2.6), T(27, 22, 2.2, 2.7), T(56, 31, 2.4, 2.8)], // 压迫轮：基础伤害上调（胜局占比仅1.5%），mono靠饱和克制压
+      specA: T(120, 34, 4.8, 2.8), // v3单发回调，mono靠饱和压 // 双管：分打两个目标，第二发55%（sim falloff，治mono满血通吃）
+      specB: T(120, 85, 2.0, 2.8), // 穿甲弹：无视护甲，每5发暴击×3（打甲/Boss护卫）
     },
     mortar: {
       levels: [ // 2026-12-24 翻盘轮：迫击炮削溅射+涨价，治单塔最优解
-        T(100, 15, 0.5, 3.4, { splashRadius: 0.82 }), // r9 占比55%削
-        T(48, 23, 0.55, 3.5, { splashRadius: 0.92 }), // r9 升级链降价
-        T(88, 36, 0.55, 3.6, { splashRadius: 0.95 }),
+        T(100, 19, 0.5, 3.4, { splashRadius: 0.82 }), // v3占比15%回调
+        T(48, 29, 0.55, 3.5, { splashRadius: 0.92 }),
+        T(88, 46, 0.55, 3.6, { splashRadius: 0.95 }),
       ],
-      specA: T(160, 20, 0.55, 3.6, { splashRadius: 1.35 }), // 集束弹（打群覆盖）r8微削
-      specB: T(160, 100, 0.46, 3.6, { splashRadius: 0.95 }), // 震荡弹：眩晕 1.0 秒（控场保命）r8微削
+      specA: T(160, 38, 0.55, 3.6, { splashRadius: 1.35 }), // 集束弹：同敌连吃溅射递减（sim），打散群强、叠Boss弱；v2单发回调（占比曾塌到9.5%）
+      specB: T(160, 120, 0.46, 3.6, { splashRadius: 0.95 }), // 震荡弹：眩晕1.0秒，单发不吃溅射递减（控护卫/Boss）
     },
     cryo: {
       levels: [
-        T(60, 9, 1.5, 2.4, { slowPct: 0.35, slowSeconds: 1.5 }), // r8 cryo share buff
-        T(34, 13, 1.7, 2.5, { slowPct: 0.45, slowSeconds: 1.5 }), // r9 升级链降价
-        T(64, 19, 2.0, 2.6, { slowPct: 0.55, slowSeconds: 2.0 }),
+        T(60, 13, 1.5, 2.4, { slowPct: 0.35, slowSeconds: 1.5 }), // 压迫轮 cryo占比7.7%上调
+        T(34, 19, 1.7, 2.5, { slowPct: 0.45, slowSeconds: 1.5 }),
+        T(64, 27, 2.0, 2.6, { slowPct: 0.55, slowSeconds: 2.0 }),
       ], // 2026-12-24 翻盘轮：霜冻基础易伤+10%（sim 内），专精B 易伤+35%
-      specA: T(140, 19, 2.0, 2.6, { slowPct: 0.7, slowSeconds: 2.0 }), // 绝对零度：第 3 发冻结（保命控场）
-      specB: T(140, 20, 2.0, 2.6, { slowPct: 0.55, slowSeconds: 2.0 }), // 霜爆标记：易伤 +35%（放大全队）
+      specA: T(140, 28, 2.0, 2.6, { slowPct: 0.7, slowSeconds: 2.0 }), // 绝对零度：第3发冻结（深压保命）
+      specB: T(140, 32, 2.0, 2.6, { slowPct: 0.55, slowSeconds: 2.0 }), // 霜爆标记：易伤+40%（sim，放大全队打Boss）
     },
     tesla: {
       levels: [
-        T(100, 15, 1.0, 2.7, { chainCount: 4, chainDecay: 0.70 }), // r9 分担占比加强
-        T(54, 23, 1.05, 2.8, { chainCount: 5, chainDecay: 0.68 }), // r9 升级链降价
-        T(104, 35, 1.15, 2.9, { chainCount: 6, chainDecay: 0.74 }),
+        T(100, 13, 1.0, 2.7, { chainCount: 4, chainDecay: 0.64 }), // v3占比49%回调
+        T(54, 20, 1.05, 2.8, { chainCount: 5, chainDecay: 0.62 }),
+        T(104, 30, 1.15, 2.9, { chainCount: 6, chainDecay: 0.64 }),
       ], // 2026-12-24 翻盘轮：电弧前期伤害/连锁上调，首建电弧能活过第5波；后期衰减回收防一家独大
-      specA: T(180, 37, 1.15, 2.9, { chainCount: 8, chainDecay: 0.74 }), // 超导（打群/防空）
-      specB: T(180, 37, 1.2, 2.9, { chainCount: 5, chainDecay: 0.72 }), // 静电爆裂：5层引爆（打堆叠/精英）
+      specA: T(180, 29, 1.15, 2.9, { chainCount: 7, chainDecay: 0.64 }), // 超导（打群/防空），v4连锁衰减回调
+      specB: T(180, 34, 1.2, 2.9, { chainCount: 5, chainDecay: 0.72 }), // 静电爆裂：4层引爆180（sim，打护卫堆叠/精英）
     },
     sniper: {
-      levels: [T(110, 86, 0.35, 4.6), T(61, 142, 0.38, 4.9), T(120, 260, 0.44, 5.2)], // r9 升级链降价
-      specA: T(200, 345, 0.44, 5.2), // 穿透轨（打直线群）r8分担占比
-      specB: T(200, 345, 0.44, 5.2), // 处决：30%以下斩杀（打Boss/精英）
+      levels: [T(110, 74, 0.35, 4.6), T(61, 122, 0.38, 4.9), T(120, 222, 0.44, 5.2)], // 压迫轮v2：占比47.6%回调
+      specA: T(200, 255, 0.44, 5.2), // v11占比31%回调 // 穿透轨衰减0.75（sim）
+      specB: T(200, 255, 0.44, 5.2), // 处决：30%以下斩杀，Boss额外350（sim）
     },
     furnace: {
       levels: [
@@ -195,7 +214,7 @@ export const DEFAULT_BALANCE: BalanceTable = {
         T(48, 0, 0, 0, { payout: 22 }), // r9 升级链降价
         T(88, 0, 0, 0, { payout: 38 }),
       ],
-      specA: T(150, 0, 0, 0, { payout: 38 }), // 复利熔炉：利息 6%/上限 30
+      specA: T(150, 0, 0, 0, { payout: 38 }), // 复利熔炉：利息 4%/上限 20（进化后 6%/上限 30，见 sim interestTerms）
       specB: T(150, 110, 0.7, 3.2, { splashRadius: 1.2 }), // 熔渣炮：停产转火力（2026-12-24 加强）
     },
     beacon: {
@@ -210,48 +229,48 @@ export const DEFAULT_BALANCE: BalanceTable = {
   },
   enemies: {
     scrapper: { hp: 30, speed: 1.0, bounty: 5, leakDamage: 1 },
-    runner: { hp: 20, speed: 1.9, bounty: 5, leakDamage: 1 }, // 2026-12-24 疾行提速
-    plated: { hp: 140, speed: 0.62, bounty: 12, leakDamage: 2, armor: 3 },
-    wasp: { hp: 24, speed: 1.05, bounty: 7, leakDamage: 1, flying: true }, // r8: 32/1.15->24/1.05
-    splitter: { hp: 70, speed: 0.85, bounty: 8, leakDamage: 1 },
+    runner: { hp: 20, speed: 2.0, bounty: 5, leakDamage: 1 }, // 2026-12-24 疾行提速
+    plated: { hp: 140, speed: 0.62, bounty: 12, leakDamage: 2, armor: 4 }, // 压迫轮护甲+1：小伤高频（铆钉A/集束）吃亏，穿甲/单发吃香
+    wasp: { hp: 30, speed: 1.12, bounty: 7, leakDamage: 1, flying: true }, // 压迫轮：空中分压线，迫击炮打不到 // 翻盘结构轮：前期防空小危险（交错生成后黄蜂太好清）
+    splitter: { hp: 78, speed: 0.85, bounty: 8, leakDamage: 1 },
     mender: { hp: 90, speed: 0.8, bounty: 14, leakDamage: 1 },
-    aegis: { hp: 80, speed: 0.8, bounty: 14, leakDamage: 2, shield: 60 },
+    aegis: { hp: 80, speed: 0.8, bounty: 14, leakDamage: 2, shield: 75 },
     bomber: { hp: 55, speed: 1.15, bounty: 10, leakDamage: 2 }, // r9 漏怪惩罚摊平
     summoner: { hp: 200, speed: 0.55, bounty: 25, leakDamage: 3 },
-    juggernaut: { hp: 460, speed: 0.55, bounty: 120, leakDamage: 3 }, // r10 本体540->460抵10波压迫倍率，击杀率守≥80%
+    juggernaut: { hp: 400, speed: 0.62, bounty: 130, leakDamage: 3 }, // 压迫轮：护甲4（sim）+阶段分路召唤，慢速给击杀窗口、压力靠护卫/攻城炮
     rustKing: { hp: 620, speed: 0.45, bounty: 50, leakDamage: 10 }, // r10 本体650->680，19波压力回补防死波全堆20，终局不 trivial
   },
   // 20 波写死（DESIGN 4.3）。组内顺序即生成顺序。
   waves: [
     { interval: 0.9, groups: [{ kind: 'scrapper', count: 8 }] },
     { interval: 0.85, groups: [{ kind: 'scrapper', count: 12 }] },
-    { interval: 0.8, groups: [{ kind: 'scrapper', count: 10 }, { kind: 'runner', count: 9 }] }, // 2026-12-24 前期加压
-    { interval: 0.65, groups: [{ kind: 'scrapper', count: 14 }, { kind: 'runner', count: 12 }, { kind: 'wasp', count: 2 }] }, // r8: wasps chip no-gate builds
-    { interval: 0.85, groups: [{ kind: 'plated', count: 3 }, { kind: 'scrapper', count: 14 }, { kind: 'wasp', count: 3 }] }, // r8
-    { interval: 0.48, groups: [{ kind: 'runner', count: 19 }, { kind: 'wasp', count: 3 }, { kind: 'scrapper', count: 4 }] }, // r9: 疾行潮摊平，次优构筑不死在第6波
-    { interval: 0.75, groups: [{ kind: 'wasp', count: 8 }, { kind: 'scrapper', count: 10 }, { kind: 'runner', count: 6 }] }, // r8
-    { interval: 0.64, groups: [{ kind: 'plated', count: 4 }, { kind: 'runner', count: 15 }, { kind: 'wasp', count: 10 }] }, // r10: 压力前移，黄蜂芯片+疾行
-    { interval: 0.70, groups: [{ kind: 'splitter', count: 4 }, { kind: 'scrapper', count: 16 }, { kind: 'runner', count: 8 }, { kind: 'wasp', count: 11 }] }, // r10: Boss前真压迫
-    { interval: 0.85, groups: [{ kind: 'juggernaut', count: 1 }, { kind: 'runner', count: 7 }, { kind: 'wasp', count: 6 }, { kind: 'scrapper', count: 6 }] }, // r10: 护卫加压，过载留给Boss波
-    { interval: 0.48, groups: [{ kind: 'mender', count: 1 }, { kind: 'plated', count: 3 }, { kind: 'scrapper', count: 22 }, { kind: 'runner', count: 14 }, { kind: 'wasp', count: 8 }] }, // r10: 11波芯片漏怪不设墙，清10共鸣续杯对冲
-    { interval: 0.66, groups: [{ kind: 'plated', count: 5 }, { kind: 'wasp', count: 12 }, { kind: 'splitter', count: 5 }, { kind: 'runner', count: 10 }] }, // r10: 12波压迫峰，防空/控场救命
-    { interval: 0.64, groups: [{ kind: 'aegis', count: 9 }, { kind: 'runner', count: 22 }, { kind: 'wasp', count: 6 }] }, // r10 13波承压 // 第七轮承接摊峰
-    { interval: 0.40, groups: [{ kind: 'scrapper', count: 34 }, { kind: 'runner', count: 24 }, { kind: 'wasp', count: 6 }] }, // r10 14波潮汐加压 // r9 次优死波摊峰
-    { interval: 0.70, groups: [{ kind: 'bomber', count: 12 }, { kind: 'plated', count: 8 }, { kind: 'wasp', count: 12 }, { kind: 'splitter', count: 6 }, { kind: 'mender', count: 1 }] }, // r10 15波加压摊死波 // r9 次优死波摊峰
+    { interval: 0.72, groups: [{ kind: 'scrapper', count: 10 }, { kind: 'runner', count: 9 }] }, // 2026-12-24 前期加压
+    { interval: 0.60, groups: [{ kind: 'scrapper', count: 14 }, { kind: 'runner', count: 12 }, { kind: 'wasp', count: 8 }] }, // r8: wasps chip no-gate builds
+    { interval: 0.75, groups: [{ kind: 'plated', count: 4 }, { kind: 'scrapper', count: 14 }, { kind: 'wasp', count: 8 }] }, // r8
+    { interval: 0.42, groups: [{ kind: 'runner', count: 26 }, { kind: 'wasp', count: 9 }, { kind: 'scrapper', count: 4 }] }, // r9: 疾行潮摊平，次优构筑不死在第6波
+    { interval: 0.75, groups: [{ kind: 'wasp', count: 12 }, { kind: 'scrapper', count: 10 }, { kind: 'runner', count: 6 }] }, // r8
+    { interval: 0.50, groups: [{ kind: 'plated', count: 5 }, { kind: 'runner', count: 18 }, { kind: 'wasp', count: 13 }] }, // 压迫轮8波预演分压：疾行走A门捷径、装甲主路、黄蜂空线（36只）
+    { interval: 0.50, groups: [{ kind: 'splitter', count: 6 }, { kind: 'scrapper', count: 13 }, { kind: 'runner', count: 14 }, { kind: 'wasp', count: 17 }, { kind: 'plated', count: 3 }, { kind: 'aegis', count: 3 }] }, // 压迫轮9波真压迫56只：疾行A门/装甲+aegis B门/分裂废铁主路/黄蜂空线四线分压
+    { interval: 0.24, groups: [{ kind: 'runner', count: 16 }, { kind: 'wasp', count: 20 }, { kind: 'scrapper', count: 6 }, { kind: 'splitter', count: 3 }, { kind: 'plated', count: 2 }, { kind: 'aegis', count: 2 }, { kind: 'juggernaut', count: 1 }] }, // 压迫轮10波护卫先行分压、Boss压阵50只：疾行A门/废铁分裂aegis B门/黄蜂空线/Boss主路+阶段召唤
+    { interval: 0.52, groups: [{ kind: 'mender', count: 1 }, { kind: 'plated', count: 3 }, { kind: 'scrapper', count: 20 }, { kind: 'runner', count: 12 }, { kind: 'wasp', count: 8 }] }, // 压迫轮11波喘息：Boss后泄压（44只），压力已前移到9-10
+    { interval: 0.62, groups: [{ kind: 'plated', count: 5 }, { kind: 'wasp', count: 12 }, { kind: 'splitter', count: 5 }, { kind: 'runner', count: 10 }] }, // 压迫轮12波回收（32只）：不再与9-10叠墙
+    { interval: 0.55, groups: [{ kind: 'aegis', count: 9 }, { kind: 'runner', count: 22 }, { kind: 'wasp', count: 6 }] }, // r10 13波承压 // 第七轮承接摊峰
+    { interval: 0.36, groups: [{ kind: 'scrapper', count: 34 }, { kind: 'runner', count: 24 }, { kind: 'wasp', count: 6 }] }, // r10 14波潮汐加压 // r9 次优死波摊峰
+    { interval: 0.72, groups: [{ kind: 'bomber', count: 7 }, { kind: 'plated', count: 8 }, { kind: 'wasp', count: 12 }, { kind: 'splitter', count: 6 }, { kind: 'mender', count: 1 }] }, // v9 15波死亡墙摊平（bomber12->9）
     { // r8: 16波不再是空波（原7只怪=囤金+17波断崖），真承压；清16共鸣二次触发给翻盘窗口
-      interval: 0.7,
+      interval: 0.68,
       groups: [
         { kind: 'splitter', count: 6 },
         { kind: 'mender', count: 1 },
         { kind: 'plated', count: 3 },
-        { kind: 'runner', count: 16 },
+        { kind: 'runner', count: 13 },
         { kind: 'wasp', count: 8 },
       ],
     },
-    { interval: 0.58, groups: [{ kind: 'summoner', count: 5, eliteCount: 1 }, { kind: 'scrapper', count: 18 }, { kind: 'runner', count: 12 }, { kind: 'wasp', count: 9 }] }, // r10 17波承压但清17修核心+补给再进18
-    { interval: 0.66, groups: [{ kind: 'runner', count: 10 }, { kind: 'aegis', count: 6 }, { kind: 'bomber', count: 6 }, { kind: 'runner', count: 12 }, { kind: 'aegis', count: 5, eliteCount: 1 }, { kind: 'bomber', count: 6 }, { kind: 'scrapper', count: 14 }] }, // r10 18波断崖摊平：交错分组+间隔0.5->0.66，不许几秒清零
+    { interval: 0.56, groups: [{ kind: 'summoner', count: 4, eliteCount: 1 }, { kind: 'scrapper', count: 15 }, { kind: 'runner', count: 12 }, { kind: 'wasp', count: 9 }] }, // r10 17波承压但清17修核心+补给再进18
+    { interval: 0.62, groups: [{ kind: 'runner', count: 10 }, { kind: 'aegis', count: 6 }, { kind: 'bomber', count: 6 }, { kind: 'runner', count: 12 }, { kind: 'aegis', count: 5, eliteCount: 1 }, { kind: 'bomber', count: 6 }, { kind: 'scrapper', count: 14 }] }, // r10 18波断崖摊平：交错分组+间隔0.5->0.66，不许几秒清零
     {
-      interval: 0.55,
+      interval: 0.54,
       groups: [
         { kind: 'summoner', count: 3, eliteCount: 1 }, { kind: 'wasp', count: 9 },
         { kind: 'runner', count: 18 }, { kind: 'plated', count: 6 }, { kind: 'bomber', count: 4 }, // r10 19波承压摊死波
@@ -269,15 +288,48 @@ export function overchargeMult(stacks: number): number {
 export function overchargeCost(stacks: number): number {
   return Math.round(30 * Math.pow(1.42, stacks)); // r9: 30/43/61/86/122，出口价对齐真人钱包
 }
+/** 单塔过载封顶（集成收尾轮）：百分比复利不再无限叠，后期大额金币分流到专精进化 L5。 */
+export const OVERCHARGE_CAP = 6; // 满层 ×1.2^6≈2.99，累计花费 515 金/塔（5层实测首局通关崩到9%，回调6）
 
 /** 全塔过载（2026-12-24 翻盘轮，金币 sink 显性化）：HUD 常驻按钮一键购买，
- * 每层全塔伤害/熔炉产出 +15%，造价 90×1.45^层，无上限。 */
+ * 每层全塔伤害/熔炉产出 +10% 复利，造价 45×1.32^层，封顶 8 层（集成收尾实测：6/7层弱构筑被打穿，8层+进化保留分流成立）。 */
 export const GLOBAL_OVERCHARGE_DMG_PER_STACK = 0.1; // 第七轮：乘法复利 1.1^层（18%实测trivial化）
 export function globalOverchargeMult(stacks: number): number {
   return Math.pow(1 + GLOBAL_OVERCHARGE_DMG_PER_STACK, stacks);
 }
 export function globalOverchargeCost(stacks: number): number {
   return Math.round(45 * Math.pow(1.32, stacks)); // r9: 45/59/78/103/136/180
+}
+/** 全塔过载封顶（集成收尾轮）：满层 ×1.1^8≈2.14，累计花费 1153 金；再多的钱走进化/护甲。 */
+export const GLOBAL_OVERCHARGE_CAP = 8; // 满层 ×1.1^8≈2.14，累计 1153 金（7层实测首局通关9.2%，回调8）
+
+/**
+ * 专精进化 L5（集成收尾轮后期大额消费）：4 级专精塔花 350–500 金进化为 5 级，
+ * 每局最多进化 2 座（卖掉不退名额）。通用：伤害/产出/光环 ×1.25–1.45（迫击炮×1.2、其余×1.45）、射程 +0.2；
+ * 每种专精另有规则变化（见 sim fireTower / interestTerms / 信标脉冲），外观变大变亮+5 刻度。
+ * HUD 攒钱目标与塔面板入口都读本表，价格只此一份。
+ */
+export const EVOLUTION_CAP = 2;
+/** 进化威力倍率按塔种：迫击炮输出占比基线已近五成，×1.2（规则变化是主收益）；
+ * 其余 ×1.45。实测全 ×1.45 时胜局迫击炮占比 55% 破多样性线。 */
+export const EVOLUTION_MULT: Record<TowerKind, number> = {
+  rivet: 1.45, cryo: 1.45, furnace: 1.45, beacon: 1.45, mortar: 1.2, tesla: 1.45, sniper: 1.45,
+};
+export function evolutionMult(kind: TowerKind): number {
+  return EVOLUTION_MULT[kind];
+}
+export const EVOLUTION_COST: Record<TowerKind, number> = {
+  rivet: 560, cryo: 560, furnace: 560, beacon: 560, mortar: 560, tesla: 560, sniper: 560, // v7全500压首局雪崩
+}; // v3涨价：进化购买率100%/胜率雪崩回调
+export function evolutionCost(kind: TowerKind): number {
+  return EVOLUTION_COST[kind];
+}
+
+/** 卖塔返还（QA 浮点少 1 金修复）：先把乘积按分取整再 floor，
+ * 避免 0.7/0.85/0.4 二进制浮点让整数乘积落在 x.999… 被 floor 砍掉 1 金。
+ * sim / HUD / mock 共用本函数，显示与到账永远一致。 */
+export function sellRefund(invested: number, rate: number): number {
+  return Math.floor(Math.round(invested * rate * 100) / 100);
 }
 /** 第七轮 Boss 后补给：清第10波 +80 金（全员），喘息期把钱转成构筑再进12-13波。 */
 export const BOSS_CLEAR_SUPPLY_GOLD = 80;
@@ -287,23 +339,51 @@ export const RESONANCE_RENEW_WAVES = [10, 16]; // r10: 清10波共鸣续杯，9�
 export const LATE_CORE_REPAIR_WAVE = 17; // r10: 修复前移到清17波，进18波前回血（原清18才修，断崖已过）
 export const LATE_CORE_REPAIR_HP = 4;
 export const CLEAR17_SUPPLY_GOLD = 80;
-export const MID_REPAIR_WAVES = [9, 12]; // r10 危急维修：清9/12波且核心≤40%上限时修+4，≤50%另补给60金，只救落后构筑不喂领先者
-export const MID_REPAIR_HP = 4;
-export const MID_REPAIR_THRESHOLD = 0.4;
+export const MID_REPAIR_WAVES = [9, 12]; // r10 危急维修：清9/12波且核心≤50%上限时修+3并补给60金，只救落后构筑不喂领先者
+export const MID_REPAIR_HP = 3; // 压迫轮：清9被压后修+3保Boss波可打，不抹掉压迫痕迹
+export const MID_REPAIR_THRESHOLD = 0.5;
 export const MID_REPAIR_SUPPLY_GOLD = 60; // r10: 清17波补给，18波前把钱转成构筑/护甲
 
 /** 第一座专精折扣（r9）：QA 真人三局专精 0 次、死时剩 657–815 金——专精链太贵太晚。
  * 首专精只收原价的 FIRST_SPEC_FRACTION，配合升级链降价，第一座专精总成本
  * （建+L2+L3+首专精）最贵塔种也压到第 5–6 波可负担，共鸣随之在中段必触发。
- * HUD 显示价须同步用 firstSpecCost()（hud 现写死半价，待同步）。 */
+ * HUD/场景显示价同步用 firstSpecCost()（集成收尾轮已统一）。 */
 export const FIRST_SPEC_FRACTION = 0.25; // r9: 半价->四分之一价（30–50 金）
 export function firstSpecCost(base: number): number {
   return Math.ceil(base * FIRST_SPEC_FRACTION);
 }
 
-/** 工坊共鸣（2026-12-24 翻盘轮）：第一座专精完成时全塔 +50% 伤害 15 秒（战斗计时）。 */
-export const RESONANCE_DAMAGE_MULT = 1.8; // 第七轮：共鸣+80%做真翻盘 // 第六轮：+50%→+65%，共鸣做真翻盘而非锦上添花
-export const RESONANCE_SECONDS = 15;
+/** 工坊共鸣充能牌：首专精/清10/清16 各发 1 张（上限 2），玩家手动激活全塔 +80% 伤害 12 秒 + 全场减速 35% 2.5 秒。 */
+export const RESONANCE_DAMAGE_MULT = 1.8; // 全塔伤害 ×1.8
+export const RESONANCE_SECONDS = 12; // 翻盘结构轮：充能牌手动激活 12 秒（原自动触发15秒）
+export const RESONANCE_CHARGE_MAX = 2; // 充能牌上限 2 张（首专精/清10/清16各发1张，不自动触发）
+export const RESONANCE_SLOW_PCT = 0.35; // 激活瞬间全场减速 35%
+export const RESONANCE_SLOW_SECONDS = 2.5; // 全场减速持续 2.5 秒（含期间新生成的敌人）
+/** 深压：路径进度 ≥65% 的存活敌人数量。≥5 视为深压（绝境过载/共鸣提示口径）。 */
+export const DEEP_PRESSURE_PROGRESS = 0.65;
+export const DEEP_PRESSURE_THRESHOLD = 5;
+/** 单波漏怪掉血封顶：ceil(核心上限×35%)，最低 6；Boss 攻城炮不计入也不受封顶。 */
+export const LEAK_CAP_FRACTION = 0.35;
+export const LEAK_CAP_MIN = 6;
+export function leakCapForWave(coreHpMax: number): number {
+  return Math.max(LEAK_CAP_MIN, Math.ceil(coreHpMax * LEAK_CAP_FRACTION));
+}
+/** 过载绝境充能：击杀 -0.1s（balance.skills.killCooldownReduction）、漏怪 -2.5s；
+ * 核心 ≤35% 或深压 ≥5 时激活为绝境过载：14 秒、射速 ×3（常态 10 秒 ×2.5）。 */
+export const OVERLOAD_LEAK_CD_REDUCTION = 2.5;
+export const OVERLOAD_DESPERATE_CORE_FRACTION = 0.35;
+export const OVERLOAD_DESPERATE_SECONDS = 14;
+export const OVERLOAD_DESPERATE_FIRE_RATE_MULT = 3;
+/** 动态难度只保不死：HP修正钳制[0.74,1.0]，领先不加压，赏金反向上调。 */
+export const DDA_HP_MIN = 0.62; // v6保不死下限再降 // 压迫轮：动态难度只保不死——落后 relief 到0.78，领先绝不加压（上限1.0） // v6保不死下限再降 // 压迫轮：动态难度只保不死——落后 relief 到0.78，领先绝不加压（上限1.0）
+export const DDA_HP_MAX = 1.0;
+/** 波内生成：支援（维修蛛/召唤塔）首个落在 40% 进度处；尾 25% 生成间隔拉长泄压。 */
+export const SUPPORT_SPAWN_FRACTION = 0.4;
+export const TAIL_RELIEF_FRACTION = 0.25;
+export const TAIL_INTERVAL_MULT = 1.35;
+export const HEAD_INTERVAL_MULT = 0.85;
+/** 全局生成间隔系数：交错生成把重型摊到波尾拉长战斗，间隔压缩守通关时长 9–13 分钟。 */
+export const SPAWN_INTERVAL_SCALE = 0.75;
 
 /** 首波节奏（第六轮，QA 首杀约40秒/blind60 0击杀）：第1波布防改有限倒计时自动开波
  * （建造面板打开时画面层暂停布防计时，读面板不烧时间）；第1波敌人出生即预置推进
@@ -312,7 +392,7 @@ export const FIRST_WAVE_PREP_SECONDS = 15; // 第七轮：读7张建造卡够用
 export const WAVE1_HEAD_START_CELLS = 5; // 第七轮：抵消布防+5秒，首杀仍≤20秒
 
 /** 防空专精（2026-12-24）：电弧塔/铆钉枪对飞行单位伤害倍率，首局即有防空手段。 */
-export const ANTI_AIR_MULT: Partial<Record<TowerKind, number>> = { tesla: 1.6, rivet: 1.4 };
+export const ANTI_AIR_MULT: Partial<Record<TowerKind, number>> = { tesla: 1.6 }; // 压迫轮：防空是电弧的活，mono铆钉打黄蜂无加成
 
 /** 中段热区（2026-12-24）：下半内圈地块（列2–9、行5–6）建塔 +20% 伤害，分散第一走廊火力。 */
 export const HEAT_DMG_MULT = 1.2;
@@ -322,18 +402,20 @@ export function isHeatCell(col: number, row: number): boolean {
 
 /** 前期压迫曲线（2026-12-24 好玩轮）：1–9 波 HP 额外倍率，认真构筑前期也要漏几只、
  * 核心掉到 15 上下，第 10 波翻盘才有反差；10 波起回落到 1，翻盘点成型。下标=波次-1。 */
-export const EARLY_PRESSURE = [1, 1.06, 1.18, 1.36, 1.46, 1.54, 1.58, 1.66, 1.58, 1.18, 1.24, 1.38]; // r10: 压迫延到8–12波，峰在8/9/12，11波芯片漏怪不设墙
+export const EARLY_PRESSURE = [1, 1.06, 1.38, 1.62, 1.82, 1.88, 1.86, 1.58, 1.48, 1.08, 1.05, 1.02]; // v13前期小危险回+11-12泄压 // v10压力从10波挪回9波：Boss前被压、清10不崩 // 压迫轮：8-10顶峰、11-12泄压 // 3-7波前期小危险（次优真人1-6波漏怪中位须≥1） // 翻盘结构轮：8/9/12波更密稍脆（1.66/1.58/1.38->1.50/1.40/1.20）
 
 /** 后期压力（r9）：中段摊平的难度挪到 16 波后，认真构筑胜率带不破、次优真人能活到中后期。
  * 首局在 firstRunHpFactor 内等比抵消，首局曲线不变。 */
 export function latePressure(wave: number): number {
-  if (wave >= 20) return 1.4; // r10: 逐波摊死波，16软化、17/18承接、19/20收尾
-  if (wave === 19) return 1.34;
-  if (wave === 18) return 1.68;
-  if (wave === 17) return 1.62;
-  if (wave === 16) return 1.44;
-  if (wave === 15) return 1.48;
-  if (wave === 14) return 1.2;
+  // 翻盘结构轮回收：充能牌/封顶/绝境过载/DDA 全是玩家增益，认真胜率 83% 破线，
+  // 后期压力上调守恒 40–65% 胜率线（首局在 firstRunHpFactor 内等比抵消，不受影响）
+  if (wave >= 20) return 1.60; // 集成收尾：15/16泄压后20波回收守胜率带 // 绝境轮后期回收 // v5认真后期泄压（首局因子除以它，首局相对更难）
+  if (wave === 19) return 1.50;
+  if (wave === 18) return 1.74;
+  if (wave === 17) return 1.72;
+  if (wave === 16) return 1.58; // 集成收尾：15波死亡单波34.4%摊峰
+  if (wave === 15) return 1.40; // 集成收尾：14->15跳变1.30->1.48摊平
+  if (wave === 14) return 1.30;
   if (wave === 13) return 1.14;
   return 1;
 } // r8: 4-8逐步加压，核心中位落12-15 // r8: 4-8波逐步加压无凹口，地面血量堆下调、压迫改由4-9波黄蜂/疾行芯片漏怪承担（不开门也漏，机器人核心中位回12-15）
@@ -348,8 +430,8 @@ export const BOSS_KINDS: EnemyKind[] = ['juggernaut', 'rustKing'];
  * 非首局（全塔解锁）数值不变，认真构筑胜率带不受影响。 */
 export const FIRST_RUN_CORE_BONUS = 5; // r9: 6->5，专精链降价后首局回收 // 第六轮收紧：30→26 血，乱建要漏怪掉血
 export const FIRST_RUN_GOLD_BONUS = 40; // r9: 50->40 // 第六轮收紧：起始 240→210 金
-export const FIRST_RUN_SUPPLY_GOLD = 100; // r9: 125->100 // r8: 120->125 // 第六轮收紧：后期补给 150→120（110实测首局通关25.3%贴下限）
-export const FIRST_RUN_SUPPLY_WAVES = [9, 14, 16];
+export const FIRST_RUN_SUPPLY_GOLD = 150; // 绝境轮新人追赶120->150（18波后收紧对冲首局通关） // v8补给帮认真首局多于新人，回调 // v7新人追赶 // v5新人晚期追赶（认真首局靠工坊涨价对冲） // 集成收尾轮：进化/封顶后首局通关23.8%破25%下限，100->115回调 // r9: 125->100
+export const FIRST_RUN_SUPPLY_WAVES = [9, 12, 14, 16]; // v6加清12补给，新人13-15波死亡墙前追赶
 /** 首局前 60 秒大场面（第五轮追加）：前三波密度翻倍+精英/分裂提前登场，
  * 击杀节奏与金币爆发拉满；清 1/2 波各 +20 早期补给，过载冷却首局 90→60 秒，
  * 第一座专精免费——共鸣/技能在首分钟内都摸得到。非首局波次表不变。 */
@@ -376,16 +458,17 @@ export function firstRunHpFactor(wave: number, kind: EnemyKind): number {
   // 中后期曲线整体回收，张力回来；Boss 本体仍额外让一档保留赢的希望。
   let f: number;
   // r9: 专精链/出口降价后首局通关74.7%，曲线整体回收（前两波仍让步保首杀）
+  // 翻盘结构轮回收：充能牌/封顶/DDA 让首局通关 53% 破 25–40% 线，曲线整体上调
+  // 压迫轮：首局8-10波真被压（盲测满血过Boss是病），11波后泄压保通关率/新人回升
   if (wave <= 2) f = 0.85;
-  else if (wave === 3) f = 0.95;
-  else if (wave <= 8) f = 1.14;
-  else if (wave === 9) f = 1.12; // r10 首局回收续杯/维修强度
-  else if (wave === 10) f = 1.05;
-  else if (wave >= 20) f = 1.32;
-  else if (wave === 11) f = 1.32;
-  else f = 1.52 - (wave - 11) * 0.02; // r10 12波1.50 -> 19波1.36，首局通关回收到25–40%
-  const midComp = [1.0, 1.0, 1.05, 1.05, 1.10][wave - 8]; // r10 首局8–12波压迫补偿（构成芯片不抵消）
-  if (midComp) f /= midComp;
+  else if (wave === 3) f = 1.0;
+  else if (wave <= 7) f = 1.50; // 绝境轮新人存活到10波泄压
+  else if (wave === 8) f = 1.82;
+  else if (wave === 9) f = 2.00; // 绝境轮清10核心守10-15 // v11首局Boss前16太高
+  else if (wave === 10) f = 0.86; // 集成收尾：次优真人10波死亡峰泄压 // 绝境轮：清10核心中位守10-15，10波泄压、压力挪12波后 // v10清10核心8太低
+  else if (wave >= 20) f = 2.25;
+  else if (wave === 11) f = 2.05;
+  else f = (wave <= 15 ? 3.05 : wave <= 17 ? 3.45 : 3.95) // 集成收尾：新人胜率0%回升泄压 - (wave - 12) * 0.02 // 绝境轮：12-15波泄压救新人、18波后收紧守首局通关25-40% - Math.max(0, wave - 15) * 0.05; // v24新人死16波后段泄压 // v10首局胜率51%回调 // v8首局胜率65%回调；新人靠工坊/进化可发现性+ DDA // 12波1.90 -> 19波1.76（v4首局胜率86%回调）
   f *= Math.pow(1.262 / 1.295, wave - 1); // r8/r9 hpBase补偿
   f /= latePressure(wave); // r9 后期加压只压非首局，首局曲线不变
   if (kind === 'juggernaut' || kind === 'rustKing') f *= 0.95;
@@ -393,17 +476,55 @@ export function firstRunHpFactor(wave: number, kind: EnemyKind): number {
 }
 
 /** 后期金币出口（2026-12-24 第五轮）：全塔过载百分比之外加三个真决策出口。 */
-/** ①核心护甲：每层核心上限+4 并回复 4（保命 vs 火力），造价 220×1.8^层，上限 4 层。 */
+/** ①核心护甲：每层核心上限+4、即时回复+2（防买血硬扛），造价 50×1.4^层，上限 8 层。 */
 export const CORE_PLATING_HP = 4;
 export const CORE_PLATING_CAP = 8; // r8: 上限6->8，后期闲钱有处去
 export function corePlatingCost(stacks: number): number {
-  return Math.round(50 * Math.pow(1.4, stacks)); // r9: 50/70/98/137/192/269/377/527
+  return Math.round(190 * Math.pow(1.45, stacks)); // v9护甲160/232/336… // v7护甲130/189/274… // v5护甲涨价110/160/232… // 压迫轮：回满4点，80/116/168/244…防买血雪崩
 }
 /** ②蒸汽过载强化分支：一次性 320 金二选一——duration 持续 10→16 秒 / rapid 冷却 90→45 秒。 */
-export const OVERLOAD_BRANCH_COST = 120; // r9: 150->120
+export const OVERLOAD_BRANCH_COST = 160; // v5工坊涨价压雪崩 // 压迫轮：工坊分支降价，深压局真买得起
 export const OVERLOAD_BRANCH_DURATION_BONUS = 6;
 export const OVERLOAD_BRANCH_RAPID_CD_MULT = 0.5;
 /** ③赏金下注：布防期押 120 金，下一波敌人 HP+22%、赏金×1.6（贪 vs 稳），每波至多一次。 */
-export const WAGER_COST = 50; // r9: 60->50
+export const WAGER_COST = 90; // v7下注涨价（新人不用，认真贪要付） // r9: 60->50
 export const WAGER_HP_MULT = 1.22;
-export const WAGER_BOUNTY_MULT = 1.5; // r8: 1.6->1.5 防下注雪崩囤金
+export const WAGER_BOUNTY_MULT = 1.55; // 压迫轮：核心健康时下注贪赏金有真回报
+
+/** 绝境反杀（本轮）：深压（≥5 只进度≥65%）持续 2.5 秒、或核心 ≤35% 进入「绝境」
+ * ——被压不再是纯惩罚，是风险收益状态：绝境期击杀赏金 +50%（遗物⑨翻倍到 +100%，
+ * 深压段加成封顶 8 金/核心段 16 金防雪崩），击杀充能加速（过载每杀 -0.3s、电弧每杀 -0.4s，
+ * 均为常态 2 倍），每 80 次绝境击杀发 1 张共鸣牌。
+ * 绝境中清波、或深压解除（≤1 只且核心 >35%）且本段绝境击杀 ≥3，触发「绝境反杀」
+ * 事件（stats 计数 + 事件流供表现层演出 + 结算称号/分数）。清波必结束本段绝境；
+ * 核心仍 ≤35% 时下一波战斗会重新进入——残血打钱是玩家主动选的下注。
+ * 实测教训：深压对认真构筑是每波常态（中位进绝境 8 段、多赚 880 金、胜率 97%），
+ * 瞬时深压不算绝境，必须持续压住才进；赏金封顶让绝境是翻盘燃料不是经济引擎。 */
+export const DESPERATE_CORE_FRACTION = 0.35;
+export const DESPERATE_DEEP_SUSTAIN_SECONDS = 2.5; // 深压持续满 2.5 秒才进绝境（核心触发立即）
+export const DESPERATE_BOUNTY_BONUS = 0.5; // 绝境击杀赏金 +50%（含捷径加成部分）
+export const DESPERATE_BOUNTY_BONUS_RELIC = 1.0; // 遗物⑨绝境之心：+100%
+export const DESPERATE_EPISODE_BONUS_CAP = 8; // 深压段赏金加成封顶（遗物⑨翻倍）
+export const DESPERATE_CORE_EPISODE_BONUS_CAP = 16; // 核心≤35%段封顶更高：真残血翻盘燃料给足，救新人/落后构筑
+export const DESPERATE_CHARGE_MULT = 2; // 绝境击杀充能倍率（过载/电弧冷却削减 ×2）
+export const DESPERATE_KILLS_PER_RESONANCE = 80; // 每 80 次绝境击杀发 1 张共鸣牌（上限照旧）
+export const DESPERATE_COMEBACK_MIN_KILLS = 3; // 本段绝境击杀 <3 的解除/清波不算反杀（防深压抖动刷事件）
+export const DESPERATE_EXIT_DEEP = 1;
+export const DESPERATE_REENTRY_COOLDOWN_SECONDS = 60;
+export const DESPERATE_COMEBACK_HEAL = 0; // 反杀回血实测过强（首局通关+4pp、新人仍0胜）已关，保留常量口径
+export const DESPERATE_COMEBACK_HEAL_CAP = 0; // 深压触发再入冷却（核心≤35%触发不受限，真残血随时进） // 深压解除线：进度≥65% 敌人 ≤1 只（进入线 ≥5，迟滞防抖）
+
+/** 工坊终极项目（本轮后期金币终极出口）：「心脏齿轮超频」1200 金一次性，
+ * 进化（≤2 座）+ 全塔过载（8 层封顶）都买满后仍有大额消费。全塔规则变化：
+ * 所有伤害无视护甲（穿甲）+ 全塔伤害/熔炉产出 ×1.2。 */
+export const HEARTGEAR_OVERCLOCK_COST = 1200;
+export const HEARTGEAR_OVERCLOCK_MULT = 1.2;
+
+/** 结算分数（本轮）：剩余金币 1:1 转分数，囤金不再是浪费、贪钱有结算回报。
+ * score = (清波×100 + 击杀×2 + 核心剩余×25 + 通关 1000 + 绝境反杀×150 + 剩余金) × 词缀倍率。 */
+export const SCORE_PER_WAVE = 100;
+export const SCORE_PER_KILL = 2;
+export const SCORE_PER_CORE_HP = 25;
+export const SCORE_WIN_BONUS = 1000;
+export const SCORE_PER_COMEBACK = 150;
+export const SCORE_PER_END_GOLD = 1;

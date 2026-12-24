@@ -8,12 +8,16 @@ import { AudioEngine } from './ui/audio';
 import { loadProfile, saveProfile } from './ui/storage';
 import { Telemetry, detectPlatform, detectSource } from './ui/telemetry';
 import {
-  ACHIEVEMENTS, L, RUN_UNLOCKS, TOWERS, WIN_LINE,
+  ACHIEVEMENTS, L, RUN_UNLOCKS, WIN_LINE,
   type RunConfig, type SimEvent, type SimState,
 } from './view/contract';
 import { v } from './view/strings';
 import { defaultRunConfig } from './view/adapter';
 import { deriveRunAvailability, evaluateUnlocks } from './sim';
+import {
+  ACHIEVEMENT_CORE_REWARD, LEFTOVER_CORE_CAP, META_CATALOG, RELIC_SLOT2_PRICE,
+  collectionCount, leftoverCores, metaItem,
+} from './ui/meta';
 
 const profile = loadProfile();
 // ?lang= 参数最高优先，压过存档语言；无参数时才用存档选择
@@ -57,6 +61,7 @@ function toast(msg: string): void {
 type Mode = 'normal' | 'hard' | 'endless' | 'overdrive' | 'daily';
 let selectedMode: Mode = 'normal';
 let selectedMap: RunConfig['mapId'] = 'sCurve';
+const selectedAffixes = new Set<string>(); // 挑战词缀开关（解锁后标题屏可选，可多选叠加）
 let currentDifficulty: RunConfig['difficulty'] = 'normal';
 let currentSeed = 0;
 let runActive = false;
@@ -77,6 +82,76 @@ function arcUnlocked(): boolean {
   return profile.unlocks.includes('skill:arcStrike');
 }
 
+/** 地图降门槛（存档层实现，不等 sim 改判定）：满足任一条件即写入 unlocks，
+ *  deriveRunAvailability/标题选图读同一份 unlocks，立刻可选。返回新解锁的地图 id。 */
+function applyMapThresholds(): string[] {
+  const granted: string[] = [];
+  const grant = (id: string, ok: boolean) => {
+    if (ok && !profile.unlocks.includes(id)) { profile.unlocks.push(id); granted.push(id); }
+  };
+  grant('map:twinFoundry', profile.wins >= 1 || profile.maxWave >= 15 || profile.runs >= 8);
+  grant('map:ringworks', profile.hardWins >= 1 || profile.wins >= 2 || profile.maxWave >= 20);
+  return granted;
+}
+
+/** 成就核心奖励：未发放的（含老存档已达成）补发一次，返回本次数额。 */
+function claimAchievementCores(ids: string[]): number {
+  let paid = 0;
+  for (const id of ids) {
+    if (!profile.achievementCoresClaimed.includes(id)) {
+      profile.achievementCoresClaimed.push(id);
+      paid += ACHIEVEMENT_CORE_REWARD;
+    }
+  }
+  if (paid > 0) profile.cores += paid;
+  return paid;
+}
+// 老存档：地图新门槛 + 成就奖励补发（启动即到账，标题余额可见）
+{
+  const granted = applyMapThresholds();
+  const paid = claimAchievementCores(profile.achievements);
+  if (granted.length || paid > 0) saveProfile(profile);
+}
+
+/** 核心商店购买：扣核心→写 unlocks→遗物自动装备空槽/地图自动选中，下一局即用。 */
+function buyUnlock(id: string): { ok: boolean; msg: string } {
+  const item = metaItem(id);
+  if (!item || item.price === null) return { ok: false, msg: t('locked') };
+  if (profile.unlocks.includes(id)) return { ok: false, msg: t('shopOwned') };
+  if (profile.cores < item.price) {
+    return { ok: false, msg: t('shopNeed', { n: item.price - profile.cores }) };
+  }
+  profile.cores -= item.price;
+  profile.unlocks.push(id);
+  let msg = t('shopBought');
+  if (item.kind === 'relic') {
+    const relicId = id.slice('relic:'.length);
+    if (!profile.equippedRelic) profile.equippedRelic = relicId;
+    else if (profile.relicSlot2Unlocked && !profile.equippedRelic2) profile.equippedRelic2 = relicId;
+    msg = t('shopBoughtRelic');
+  } else if (item.kind === 'map') {
+    selectedMap = id.slice('map:'.length) as RunConfig['mapId'];
+    msg = t('shopBoughtMap');
+  }
+  saveProfile(profile);
+  (telemetry.track.bind(telemetry) as (n: string, d?: Record<string, unknown>) => void)('core_shop_buy', { id, price: item.price, coresLeft: profile.cores });
+  refreshTexts();
+  return { ok: true, msg };
+}
+
+function buyRelicSlot2(): { ok: boolean; msg: string } {
+  if (profile.relicSlot2Unlocked) return { ok: false, msg: t('shopOwned') };
+  if (profile.cores < RELIC_SLOT2_PRICE) {
+    return { ok: false, msg: t('shopNeed', { n: RELIC_SLOT2_PRICE - profile.cores }) };
+  }
+  profile.cores -= RELIC_SLOT2_PRICE;
+  profile.relicSlot2Unlocked = true;
+  saveProfile(profile);
+  (telemetry.track.bind(telemetry) as (n: string, d?: Record<string, unknown>) => void)('core_shop_buy', { id: 'relicSlot2', price: RELIC_SLOT2_PRICE, coresLeft: profile.cores });
+  refreshTexts();
+  return { ok: true, msg: t('relicSlot2Owned') };
+}
+
 function refreshTexts(): void {
   document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
     if (el.id === 'start-btn' && !scene.isLoaded) return;
@@ -90,14 +165,18 @@ function refreshTexts(): void {
     ? `${t('best')}: ${t('wave', { n: profile.best.wave })} · ⚙${profile.cores} ${v('cores')}`
     : `⚙${profile.cores} ${v('cores')}`;
   {
-    const unlocked = unlockedTowers();
-    const locked = TOWERS.filter((td) => !unlocked.includes(td.kind));
-    $('codex-btn').textContent = locked.length
-      ? `${v('codex')} ${v('codexProgress', { a: unlocked.length, b: TOWERS.length })} · ${v('codexNext', {
-          n: locked.length + (arcUnlocked() ? 0 : 1),
-          name: L(locked[0].name), r: Math.max(1, locked[0].unlockRun - profile.runs),
-        })}`
-      : `${v('codex')} · ${v('codexAll')}`;
+    const collected = collectionCount(profile.unlocks, profile.achievements);
+    $('codex-btn').textContent =
+      `${v('codex')} ${t('collection', { a: collected, b: META_CATALOG.length })}`;
+    const affordable = META_CATALOG.some((m) => m.price !== null
+      && !profile.unlocks.includes(m.id) && profile.cores >= m.price)
+      || (!profile.relicSlot2Unlocked && profile.cores >= RELIC_SLOT2_PRICE);
+    const shopBtn = document.getElementById('shop-btn');
+    if (shopBtn) {
+      shopBtn.textContent = `${t('coreShop')} · ⚙${profile.cores}${affordable ? ' ●' : ''}`;
+      shopBtn.style.borderColor = affordable ? 'var(--good)' : '';
+      shopBtn.style.color = affordable ? 'var(--good)' : '';
+    }
   }
   $('howto-body').textContent = v('howtoBody');
   $('settings-fx-label').textContent = v('fxQuality');
@@ -155,11 +234,46 @@ function renderModeRow(): void {
     { id: 'ringworks', label: getLanguage() === 'zh' ? '环形工坊' : 'Ringworks', unlockId: 'map:ringworks' },
   ];
   for (const m of maps) {
-    if (m.unlockId && !profile.unlocks.includes(m.unlockId)) continue;
+    const locked = m.unlockId !== null && !profile.unlocks.includes(m.unlockId);
+    if (locked && selectedMap === m.id) selectedMap = 'sCurve';
     const b = document.createElement('button');
     b.className = `mode-btn${selectedMap === m.id ? ' sel' : ''}`;
-    b.textContent = `🗺 ${m.label}`;
-    b.addEventListener('click', () => { audio.playSfx('ui'); selectedMap = m.id; renderModeRow(); });
+    // 锁定地图也展示：免费条件（已降门槛）+ 商店提前价，点击直达商店
+    const item = m.unlockId ? metaItem(m.unlockId) : undefined;
+    b.textContent = locked
+      ? `🔒 ${m.label} · ⚙${item?.price ?? ''}`
+      : `🗺 ${m.label}`;
+    b.title = locked && item ? L(item.how) : m.label;
+    b.addEventListener('click', () => {
+      audio.playSfx('ui');
+      if (locked) {
+        if (item) toast(t('mapLockedHow', { name: m.label, how: L(item.how) }));
+        hud.openCodex('shop');
+        return;
+      }
+      selectedMap = m.id; renderModeRow();
+    });
+    wrap.appendChild(b);
+  }
+  // 挑战词缀开关：解锁后可多选叠加（移速/精英换赏金），未解锁锁定展示
+  const affixes = [
+    { id: 'affixSwift', label: getLanguage() === 'zh' ? '疾风锈潮 +赏金30%' : 'Swift Rust +30% bounty' },
+    { id: 'affixElite', label: getLanguage() === 'zh' ? '精英锈潮 +赏金35%' : 'Elite Rust +35% bounty' },
+  ];
+  for (const a of affixes) {
+    const locked = !profile.unlocks.includes(`affix:${a.id}`);
+    if (locked) selectedAffixes.delete(a.id);
+    const b = document.createElement('button');
+    b.className = `mode-btn affix-btn${selectedAffixes.has(a.id) ? ' sel' : ''}`;
+    b.dataset.affix = a.id;
+    b.textContent = locked ? `🔒 ${a.label}` : `⚠ ${a.label}`;
+    b.disabled = locked;
+    b.addEventListener('click', () => {
+      audio.playSfx('ui');
+      if (selectedAffixes.has(a.id)) selectedAffixes.delete(a.id);
+      else selectedAffixes.add(a.id);
+      renderModeRow();
+    });
     wrap.appendChild(b);
   }
 }
@@ -180,13 +294,19 @@ function startRun(): void {
   currentSeed = selectedMode === 'daily' ? dailySeed() : (Math.random() * 0xffffffff) >>> 0;
   const relicId = profile.equippedRelic && avail.relics.includes(profile.equippedRelic)
     ? profile.equippedRelic : null;
+  const relicId2 = profile.relicSlot2Unlocked && profile.equippedRelic2
+    && profile.equippedRelic2 !== relicId && avail.relics.includes(profile.equippedRelic2)
+    ? profile.equippedRelic2 : null;
+  // 双遗物槽正式入契约：relicId + relicId2 经 adapter 透传 sim，两件同时生效。
   const config = defaultRunConfig({
     unlockedTowers: avail.unlockedTowers,
     relicId,
+    relicId2,
     eventPool: avail.eventPool,
     arcStrikeUnlocked: arcUnlocked(),
     difficulty: currentDifficulty,
     mapId: selectedMap,
+    challengeAffixes: [...selectedAffixes].filter((id) => profile.unlocks.includes(`affix:${id}`)),
   });
   runActive = true;
   settlementShownForTick = -1;
@@ -198,7 +318,7 @@ function startRun(): void {
   gameplayStart();
   telemetry.track('run_start', {
     seed: currentSeed, map: selectedMap, difficulty: currentDifficulty,
-    mode: selectedMode, relic: relicId, lang: getLanguage(),
+    mode: selectedMode, relic: relicId, relic2: relicId2, lang: getLanguage(),
     // 首局保底由 sim 按「普通+仅起始4塔+无电弧」自动判定（适配器不透传新字段）
     firstRun: profile.runs === 0,
   });
@@ -225,14 +345,11 @@ function quitToTitle(): void {
 }
 
 
-const UNLOCK_DESC: Record<string, { en: string; zh: string }> = {
-  'tower:sniper': { en: 'Huge range, deletes the strongest bot. Try it next run!', zh: '超远射程专点最强怪，下一局试试！' },
-  'skill:arcStrike': { en: 'Tap anywhere: AoE damage + stun. New button bottom-right!', zh: '点任意位置范围伤害+眩晕，右下新技能按钮！' },
-  'tower:furnace': { en: 'Prints gold every wave. Build early, get rich.', zh: '每波产金币，早建早回本。' },
-  'tower:beacon': { en: 'Buffs every tower around it — cluster up!', zh: '光环强化周围所有塔，扎堆建！' },
-};
+// 35 项解锁说明统一走 ui/meta 目录（结算/商店/图鉴同文案）
 
 function unlockLabel(id: string): string {
+  const m = metaItem(id);
+  if (m) return L(m.name);
   for (const u of Object.values(RUN_UNLOCKS)) {
     if (u.ids.includes(id)) return L(u.label);
   }
@@ -265,7 +382,10 @@ function handleRunEnd(won: boolean, state: SimState): void {
   if (!profile.best || wave > profile.best.wave || (wave === profile.best.wave && score > profile.best.score)) {
     profile.best = { wave, score, kills: stats.kills, victory: won };
   }
-  coresEarnedThisRun = wave * 3 + Math.floor(stats.kills / 5) + (won ? 50 : 0);
+  const battleCores = wave * 3 + Math.floor(stats.kills / 5) + (won ? 50 : 0);
+  const leftoverGold = Math.floor(state.gold);
+  const goldCores = leftoverCores(leftoverGold); // 剩余金币 10:1 折核心，上限 30
+  coresEarnedThisRun = battleCores + goldCores;
   profile.cores += coresEarnedThisRun;
   const outcome = evaluateUnlocks(
     {
@@ -274,6 +394,10 @@ function handleRunEnd(won: boolean, state: SimState): void {
     },
     { won, wave, difficulty: currentDifficulty, stats: stats as never },
   );
+  // 地图降门槛在本局结算一并判定（打到 15 波等），新地图进解锁展示
+  for (const id of applyMapThresholds()) {
+    if (!outcome.newUnlocks.includes(id)) outcome.newUnlocks.push(id);
+  }
   for (const id of outcome.newUnlocks) {
     if (!profile.unlocks.includes(id)) profile.unlocks.push(id);
     telemetry.track('unlock', { id });
@@ -282,10 +406,14 @@ function handleRunEnd(won: boolean, state: SimState): void {
     if (!profile.achievements.includes(id)) profile.achievements.push(id);
     telemetry.track('achievement', { id });
   }
+  const achievementCores = claimAchievementCores(outcome.newAchievements);
+  coresEarnedThisRun += achievementCores;
   saveProfile(profile);
   telemetry.track('run_end', {
     won, wave, durationSec: Math.round(stats.durationTicks / 30),
     kills: stats.kills, leaks: stats.leaks, difficulty: currentDifficulty,
+    evolutions: stats.evolutionsBought ?? 0,
+    gateBonus: Math.floor(stats.gateBonusTotal), interest: Math.floor(stats.interestTotal),
   });
   if (!won) telemetry.track('death', { wave });
 
@@ -293,10 +421,16 @@ function handleRunEnd(won: boolean, state: SimState): void {
   const secs = Math.floor((stats.durationTicks / 30) % 60);
   const leaked = hud.leakedSummary(state);
   const newUnlockHtml = outcome.newUnlocks.length
-    ? `<div style="background:rgba(55,214,122,.14);border:2px solid var(--good);border-radius:16px;padding:12px 16px;margin:10px 0">`
-      + `<div style="font-family:var(--display);font-size:24px;color:var(--good)">${v('unlockShowcase')}</div>`
-      + outcome.newUnlocks.map((id) => `<div style="font-size:19px;font-weight:900">${unlockLabel(id)}</div>`
-        + (UNLOCK_DESC[id] ? `<div>${L(UNLOCK_DESC[id])}</div>` : '')).join('')
+    ? `<div style="background:rgba(55,214,122,.14);border:2px solid var(--good);border-radius:14px;padding:9px 12px;margin:7px 0">`
+      + `<div style="font-family:var(--display);font-size:20px;color:var(--good)">${v('unlockShowcase')}</div>`
+      + outcome.newUnlocks.map((id) => {
+          const m = metaItem(id);
+          const isRelic = id.startsWith('relic:');
+          return `<div style="font-size:17px;font-weight:900">${unlockLabel(id)}</div>`
+            + (m ? `<div>${L(m.desc)}</div>` : '')
+            + `<button class="ghost-btn" data-use-unlock="${id}" style="margin:5px 0 2px;padding:8px 16px;font-size:14px">`
+            + `${isRelic ? t('equipAndRestart') : t('tryItRestart')}</button>`;
+        }).join('')
       + `</div>`
     : '';
   let nextHtml = '';
@@ -315,11 +449,40 @@ function handleRunEnd(won: boolean, state: SimState): void {
       <span>${v('statGold')}<b>${Math.floor(stats.goldEarned)}</b></span>
       <span>${v('statGate')}<b>${Math.floor(stats.gateBonusTotal)}</b></span>
       <span>${v('statInterest')}<b>${Math.floor(stats.interestTotal)}</b></span>
+      <span>${v('statEvolutions')}<b>${stats.evolutionsBought ?? 0}</b></span>
       <span>${v('statTime')}<b>${mins}:${String(secs).padStart(2, '0')}</b></span>
     </div>
     ${leaked ? `<div>${v('leakedWhat')}: ${leaked}</div>` : ''}
-    <div>⚙ ${v('coresEarned', { n: coresEarnedThisRun })}</div>
+    <div>⚙ ${t('coresBreakdown', {
+      a: battleCores, g: leftoverGold, b: goldCores, cap: LEFTOVER_CORE_CAP,
+      ach: achievementCores > 0 ? t('coresAchPart', { n: achievementCores }) : '',
+      total: coresEarnedThisRun,
+    })}</div>
+    <div>${t('shopBalance', { n: profile.cores })} · ${t('collection', {
+      a: collectionCount(profile.unlocks, profile.achievements), b: META_CATALOG.length,
+    })}</div>
     ${newUnlockHtml}${nextHtml}`;
+  // 解锁即用：遗物装备（空槽优先）/地图选中后立刻再来一局
+  document.querySelectorAll<HTMLButtonElement>('[data-use-unlock]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.useUnlock!;
+      if (id.startsWith('relic:')) {
+        const relicId = id.slice('relic:'.length);
+        if (!profile.equippedRelic || profile.equippedRelic === relicId) profile.equippedRelic = relicId;
+        else if (profile.relicSlot2Unlocked && !profile.equippedRelic2) profile.equippedRelic2 = relicId;
+        else profile.equippedRelic = relicId;
+        saveProfile(profile);
+      } else if (id.startsWith('map:')) {
+        selectedMap = id.slice('map:'.length) as RunConfig['mapId'];
+      } else if (id.startsWith('difficulty:')) {
+        selectedMode = id.slice('difficulty:'.length) as Mode;
+      } else if (id === 'mode:dailySeed') {
+        selectedMode = 'daily';
+      }
+      (telemetry.track.bind(telemetry) as (n: string, d?: Record<string, unknown>) => void)('unlock_use_now', { id });
+      startRun();
+    });
+  });
   $('double-btn').style.display = '';
   // 通关庆祝先播，结算面板晚 1.5 秒（DESIGN 第 9 节）
   window.setTimeout(() => {
@@ -341,6 +504,16 @@ function trackEvents(events: SimEvent[], state: SimState): void {
       case 'towerUpgraded': telemetry.track('tower_upgrade', { kind: ev.kind, wave: state.wave }); break;
       case 'towerSold': telemetry.track('tower_sell', { kind: ev.kind, wave: state.wave }); break;
       case 'specChosen': telemetry.track('spec_choose', { kind: ev.kind, spec: ev.spec, wave: state.wave }); break;
+      case 'towerEvolved': {
+        const trackE = telemetry.track.bind(telemetry) as (n: string, d?: Record<string, unknown>) => void;
+        trackE('sink_evolution', { kind: ev.kind, spec: ev.spec, cost: ev.cost, wave: state.wave });
+        break;
+      }
+      case 'resonanceActivated': {
+        const trackR = telemetry.track.bind(telemetry) as (n: string, d?: Record<string, unknown>) => void;
+        trackR('resonance_play', { wave: state.wave, deepPressure: ev.deepPressure });
+        break;
+      }
       case 'gateToggled':
         telemetry.track(ev.cause === 'collapse' ? 'gate_sealed' : ev.open ? 'gate_open' : 'gate_close',
           { gate: ev.gate, open: ev.open, wave: state.wave });
@@ -503,9 +676,22 @@ hud = new Hud({
     equippedRelic: profile.equippedRelic,
     onEquipRelic: (id) => {
       profile.equippedRelic = id;
+      if (id && profile.equippedRelic2 === id) profile.equippedRelic2 = null;
       saveProfile(profile);
       audio.playSfx('ui');
     },
+    equippedRelic2: profile.equippedRelic2,
+    relicSlot2Unlocked: profile.relicSlot2Unlocked,
+    onEquipRelic2: (id) => {
+      if (!profile.relicSlot2Unlocked) { toast(t('relicSlotLocked', { n: RELIC_SLOT2_PRICE })); return; }
+      profile.equippedRelic2 = id;
+      if (id && profile.equippedRelic === id) profile.equippedRelic = null;
+      saveProfile(profile);
+      audio.playSfx('ui');
+    },
+    achievementCoresClaimed: profile.achievementCoresClaimed,
+    onBuyUnlock: buyUnlock,
+    onBuyRelicSlot2: buyRelicSlot2,
   }),
 });
 
@@ -525,7 +711,10 @@ $('settings-fx-btn').addEventListener('click', () => {
 });
 $('howto-btn').addEventListener('click', () => { audio.playSfx('ui'); $('howto-overlay').classList.add('on'); });
 $('howto-close-btn').addEventListener('click', () => { audio.playSfx('ui'); $('howto-overlay').classList.remove('on'); });
-$('codex-btn').addEventListener('click', () => { audio.playSfx('ui'); hud.openCodex(); });
+$('codex-btn').addEventListener('click', () => { audio.playSfx('ui'); hud.openCodex('unlocks'); });
+document.getElementById('shop-btn')?.addEventListener('click', () => {
+  audio.playSfx('ui'); hud.openCodex('shop');
+});
 $('start-btn').addEventListener('click', startRun);
 $('restart-btn').addEventListener('click', () => { telemetry.track('restart_click', {}); startRun(); });
 $('pause-restart-btn').addEventListener('click', () => {

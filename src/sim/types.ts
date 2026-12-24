@@ -26,6 +26,14 @@ export interface RunConfig {
   /** 跳过表现类事件（damage/towerFired/chain/splash），机器人批量验平衡用。 */
   quietEvents?: boolean;
   relicId: string | null;
+  /** 第二遗物槽（局外商店解锁）：与 relicId 同时生效，重复/无效 id 忽略。 */
+  relicId2?: string | null;
+  /** 双槽合并口径：sim 取 relicIds ∪ {relicId, relicId2} 去重后至多 2 件生效。 */
+  relicIds?: string[];
+  /** 挑战词缀（局外解锁、开局可选）：affixSwift 疾风锈潮（移速+15%/赏金+30%）/
+   * affixElite 精英锈潮（6 波起精英提前/赏金+35%）。可多选叠加，非法 id 忽略；
+   * 能不能选（是否已解锁）由场景/meta 层管，sim 只生效。 */
+  challengeAffixes?: string[];
   /** 首局（新存档第 1 局）：难度曲线/核心保底/专属补给。省略时按「普通难度+仅起始4塔+无电弧」自动判定。 */
   firstRun?: boolean;
   eventPool: string[]; // 本局可用事件卡 id
@@ -47,24 +55,60 @@ export interface SimState {
   /** 被事件「捷径塌方」永久关闭的门（本局）。 */
   gatesDisabled: { A: boolean; B: boolean };
   skillCooldowns: { overload: number; arcStrike: number };
-  /** 蒸汽过载剩余秒数（>0 时全场射速 ×2.5，2026-12-24 翻盘轮）。 */
+  /** 蒸汽过载剩余秒数（>0 时全场射速 ×overloadFireRateMult）。 */
   overloadLeft: number;
-  /** 工坊共鸣剩余秒数（第一座专精/清16波触发，>0 时全塔伤害 ×1.8，只在敌人进入塔射程交战时计时）。 */
+  /** 当前过载射速倍率（未激活 1 / 常态 2.5 / 绝境 3）。 */
+  overloadFireRateMult: number;
+  /** 当前过载是否为绝境过载（核心≤35% 或深压≥5 时激活：14秒×3）。 */
+  overloadDesperate: boolean;
+  /** 工坊共鸣剩余秒数（充能牌手动激活，>0 时全塔伤害 ×1.8，战斗中计时、布防期暂停）。 */
   resonanceLeft: number;
-  /** 共鸣已触发但尚未开走（布防期/敌人未进射程时待命，不烧时长，r8）。 */
+  /** 共鸣充能牌张数（上限 2；首专精/清10/清16各发1张，不自动触发）。 */
+  resonanceCharges: number;
+  resonanceChargeMax: number;
+  /** 共鸣全场减速剩余秒数（激活后 2.5 秒全场 -35% 移速，含新生成敌人）。 */
+  resonanceSlowLeft: number;
+  /** 兼容旧字段：有充能牌待用或共鸣已激活但未接敌。 */
   resonancePending: boolean;
+  /** 深压指标：路径进度 ≥65% 的存活敌人数量（≥5 为深压）。 */
+  deepPressure: number;
+  isDeepPressure: boolean;
+  /** 本波漏怪掉血封顶与已用额度（Boss 攻城炮除外）。 */
+  leakCapThisWave: number;
+  leakDamageThisWave: number;
+  /** 有界动态难度：本波（战斗中）/下一波（布防期）HP 与赏金修正，均在 [0.82,1.12]。 */
+  dynamicHpMult: number;
+  dynamicBountyMult: number;
   /** 是否首局（首局难度曲线/保底生效中）。 */
   firstRun: boolean;
-  /** 核心护甲层数（金币出口①：每层核心上限+4 并回复 4）。 */
+  /** 本局实际生效的遗物（双槽去重后，HUD/场景核对显示用）。 */
+  relicIds: string[];
+  /** 已进化塔数（专精进化 L5，每局上限 evolutionCap，卖掉不退名额）。 */
+  evolutionsUsed: number;
+  evolutionCap: number;
+  /** 核心护甲层数（金币出口①：每层核心上限+4、即时回复+2，上限 8 层）。 */
   corePlating: number;
   /** 蒸汽过载强化分支（金币出口②，一次性二选一）：duration=持续+6秒 / rapid=冷却减半。 */
   overloadBranch: 'duration' | 'rapid' | null;
   /** 赏金下注（金币出口③）已押的波次（0=未押）：该波敌人 HP+18%、赏金×1.9。 */
   wagerWave: number;
-  /** 全塔过载层数（HUD 一键金币 sink，每层全塔 +15%）。 */
+  /** 全塔过载层数（HUD 一键金币 sink，每层全塔 +10% 复利，封顶 6 层）。 */
   globalOvercharge: number;
   /** 补给空投剩余次数（每局 2 次，广告/分享完成才发）。 */
   airdropsLeft: number;
+  // ---- 绝境反杀轮（可选字段：mock 构造字面量可不填，真 sim 永远填满） ----
+  /** 是否处于绝境（深压≥5 或核心≤35%，战斗中）：击杀赏金+50%、充能加速。 */
+  desperate?: boolean;
+  /** desperate 的别名（表现层防御式读取口径，syncAliases 同步）。 */
+  inDesperation?: boolean;
+  /** 本段绝境已击杀数（反杀判定 ≥3 用，演出进度条可读）。 */
+  desperateEpisodeKills?: number;
+  /** 本段绝境已多赚的赏金（演出/结算展示）。 */
+  desperateEpisodeBonusGold?: number;
+  /** 工坊终极项目「心脏齿轮超频」是否已买（1200 金：全塔穿甲+伤害/产出×1.2）。 */
+  heartgearOverclock?: boolean;
+  /** 本局生效的挑战词缀 id 列表（去重/过滤非法后）。 */
+  challengeAffixes?: string[];
   towers: TowerState[];
   enemies: EnemyState[];
   projectiles: ProjectileState[];
@@ -82,13 +126,14 @@ export interface TowerState {
   kind: TowerKind;
   col: number;
   row: number;
-  level: 1 | 2 | 3 | 4; // 4 = 已选专精
+  level: 1 | 2 | 3 | 4 | 5; // 4 = 已选专精，5 = 专精进化（L5）
   spec: SpecId | null;
   targetMode: TargetMode;
   cooldownLeft: number;
   disabledLeft: number;
   invested: number; // 总投入（卖塔返还按此算）
-  overcharge: number; // 过载层数（金币 sink，每层 +15%）
+  overcharge: number; // 过载层数（金币 sink，每层 +20% 复利，封顶 6 层）
+  evolved?: boolean; // 是否已进化 L5（level===5 时为 true）
 }
 
 export interface EnemyState {
@@ -162,8 +207,10 @@ export interface RunStats {
   /** 每波造成的总伤害 / 战斗秒数（翻盘倍率验证与结算用）。 */
   damageByWave: Record<number, number>;
   combatSecondsByWave: Record<number, number>;
-  /** 每波开始时全场理论单体 DPS（翻盘倍率验证用）。 */
-  fieldDpsByWave: Record<number, number>;
+  /** 逐波指标（翻盘结构轮）：每波生成/击杀/漏怪/封顶救回/深压峰值/动态难度/翻盘按钮使用。 */
+  waveMetrics: Record<number, WaveMetric>;
+  /** 翻盘事件流水：共鸣激活/绝境过载/封顶救命/动态难度 relief 的发生波次与当时局面。 */
+  comebackEvents: ComebackEvent[];
   // ---- 结算/HUD 别名字段（与上面细项同源同步，场景层直接读） ----
   goldEarned: number;
   gateBonusTotal: number;
@@ -183,13 +230,79 @@ export interface RunStats {
   resonanceTriggers: number;
   /** r8：清18波核心修复累计。 */
   coreRepairTotal: number;
+  // ---- 翻盘结构轮指标 ----
+  resonanceChargesGranted: number; // 实际入账张数
+  resonanceChargesWasted: number; // 满牌溢出张数
+  resonanceUses: number; // 手动激活次数（= resonanceTriggers）
+  killsDuringResonance: number;
+  leaksDuringResonance: number;
+  overloadDesperateUses: number;
+  overloadCooldownChargedByKills: number; // 击杀充能实际减掉的秒数
+  overloadCooldownChargedByLeaks: number; // 漏怪充能实际减掉的秒数
+  leakCapSavedHp: number; // 单波封顶救回的核心血累计
+  bossCannonDamage: number; // Boss 攻城炮伤害（不计封顶）
+  deepPressurePeak: number;
+  deepPressureSeconds: number; // 深压（≥5）持续秒数
+  dynamicHpMultMin: number;
+  dynamicHpMultMax: number;
   /** 新金币出口使用统计（第五轮：选择分布/后期剩余金币验收）。 */
   corePlatingBought: number;
+  evolutionsBought: number; // 专精进化 L5 购买次数（≤2）
+  evolutionGoldSpent: number;
   overloadBranchPicks: { duration: number; rapid: number };
   wagersPlaced: number;
-  sinkGoldSpent: { plating: number; branch: number; wager: number; globalOvercharge: number };
+  sinkGoldSpent: { plating: number; branch: number; wager: number; globalOvercharge: number; evolution: number; heartgear?: number };
   /** 首局专属补给累计金币。 */
   firstRunSupplyGold: number;
+  // ---- 绝境反杀轮（可选字段：mock 构造字面量可不填，真 sim 永远填满） ----
+  desperateEntries?: number; // 进入绝境段数
+  desperateComebacks?: number; // 绝境反杀次数（清波/深压解除且本段击杀≥3）
+  desperateKills?: number; // 绝境期击杀总数
+  desperateBonusGold?: number; // 绝境赏金加成累计金币
+  desperateSeconds?: number; // 绝境持续秒数（战斗时间）
+  desperateHealTotal?: number; // 绝境反杀回血累计（上限3）
+  heartgearBought?: boolean; // 是否买了心脏齿轮超频
+  /** 结算数据（syncAliases 实时同步，结算界面直接读）：剩余金币/核心/分数/称号。 */
+  endGold?: number; // 当前金币取整（结算时即剩余金币，1:1 转分数）
+  coreHpEnd?: number;
+  coreHpMaxEnd?: number;
+  settlementScore?: number; // 见 balance SCORE_* 公式（含词缀倍率）
+  titleId?: string; // 结算称号 id（runTitle 判定，文案在表现层 i18n）
+}
+
+export interface WaveMetric {
+  wave: number;
+  plannedSpawns: number; // 波次表计划生成数（不含召唤/分裂子体）
+  spawned: number; // 实际生成（含召唤/分裂）
+  kills: number;
+  leaks: number;
+  leakDamage: number; // 实际扣核心（封顶后）
+  leakCapSaved: number; // 本波封顶挡下的伤害
+  bossCannonDamage: number;
+  coreHpStart: number;
+  coreHpEnd: number | null; // 清波/死亡时填
+  goldStart: number;
+  goldEnd: number | null;
+  combatSeconds: number;
+  damage: number;
+  maxAlive: number;
+  maxDeepPressure: number;
+  resonanceUses: number;
+  overloadUses: number;
+  overloadDesperateUses: number;
+  dynamicHpMult: number;
+  dynamicBountyMult: number;
+  cleared: boolean;
+  desperateComebacks?: number; // 本波绝境反杀次数
+}
+
+export interface ComebackEvent {
+  wave: number;
+  tick: number;
+  kind: 'resonance' | 'overloadDesperate' | 'leakCap' | 'ddaRelief' | 'desperateEnter' | 'desperateComeback';
+  coreHp: number;
+  deepPressure: number;
+  enemiesAlive: number;
 }
 
 // ---------- 玩家动作（场景层 -> sim，唯一写入口） ----------
@@ -197,37 +310,44 @@ export type PlayerAction =
   | { type: 'build'; kind: TowerKind; col: number; row: number }
   | { type: 'upgrade'; towerId: number }
   | { type: 'chooseSpec'; towerId: number; spec: SpecId }
+  /** 专精进化 L5：4 级专精塔花 350–500 金进化（每局最多 2 座，规则+外观变化）。 */
+  | { type: 'evolve'; towerId: number }
   | { type: 'sell'; towerId: number }
   | { type: 'setTargetMode'; towerId: number; mode: TargetMode }
   | { type: 'callWaveEarly' }
   | { type: 'toggleGate'; gate: 'A' | 'B' }
   | { type: 'useOverload' }
+  /** 激活一张共鸣充能牌：全塔伤害×1.8 持续12秒 + 全场减速35% 2.5秒（战斗中可用）。 */
+  | { type: 'useResonance' }
   | { type: 'useArcStrike'; x: number; y: number }
   | { type: 'chooseEvent'; eventId: string }
   | { type: 'acceptRevive' }
   | { type: 'declineRevive' }
   /** 补给空投发奖（DESIGN 10.2：每局 1 次 +150 金币，广告/分享成功后场景层派发）。 */
   | { type: 'grantAirdrop' }
-  /** 塔过载：可重复购买的金币出口，每层 +20% 伤害/产出/光环。 */
+  /** 塔过载：可重复购买的金币出口，每层 +20% 复利，封顶 6 层。 */
   | { type: 'overcharge'; towerId: number }
-  /** 全塔过载：HUD 常驻一键 sink，每层全塔 +15%，造价递增无上限。 */
+  /** 全塔过载：HUD 常驻一键 sink，每层全塔 +10% 复利，造价递增，封顶 8 层。 */
   | { type: 'overchargeAll' }
-  /** 核心护甲：每层核心上限+4 并回复 4，造价递增，上限 6 层（真决策：保命 vs 火力）。 */
+  /** 核心护甲：每层核心上限+4、即时回复+2，造价 50×1.4^层，上限 8 层（真决策：保命 vs 火力）。 */
   | { type: 'buyCorePlating' }
   /** 蒸汽过载强化分支：一次性二选一（持续 vs 冷却），选定不可改。 */
   | { type: 'chooseOverloadBranch'; branch: 'duration' | 'rapid' }
   /** 赏金下注：布防期押注下一波，敌人 HP+18%、赏金×1.9，每波至多一次。 */
-  | { type: 'placeWager' };
+  | { type: 'placeWager' }
+  /** 工坊终极项目「心脏齿轮超频」：1200 金一次性，全塔穿甲+伤害/熔炉产出×1.2。 */
+  | { type: 'buyHeartgearOverclock' };
 
 // ---------- 事件（sim -> 场景层，表现与埋点共用一份） ----------
 export type SimEvent =
   | { type: 'waveStarted'; wave: number; earlyCallBonus: number; interestPaid: number }
   | { type: 'waveCleared'; wave: number; clearBonus: number; furnacePaid: number }
   | { type: 'enemySpawned'; enemyId: number; kind: EnemyKind; elite: boolean }
-  | { type: 'enemyKilled'; enemyId: number; kind: EnemyKind; x: number; y: number; bounty: number; gateBonus: number; elite: boolean }
-  | { type: 'enemyLeaked'; enemyId: number; kind: EnemyKind; coreDamage: number; coreHpLeft: number }
+  | { type: 'enemyKilled'; enemyId: number; kind: EnemyKind; x: number; y: number; bounty: number; gateBonus: number; elite: boolean; desperateBonus?: number }
+  | { type: 'enemyLeaked'; enemyId: number; kind: EnemyKind; coreDamage: number; coreHpLeft: number; rawCoreDamage?: number; capped?: boolean }
   | { type: 'towerBuilt' | 'towerUpgraded' | 'towerSold'; towerId: number; kind: TowerKind; goldAfter: number }
   | { type: 'specChosen'; towerId: number; kind: TowerKind; spec: SpecId }
+  | { type: 'towerEvolved'; towerId: number; kind: TowerKind; spec: SpecId; cost: number; goldAfter: number }
   | { type: 'gateToggled'; gate: 'A' | 'B'; open: boolean; cause?: 'player' | 'collapse' }
   | { type: 'skillUsed'; skill: SkillId; x?: number; y?: number }
   | { type: 'eventOffered'; options: [string, string] }
@@ -247,12 +367,20 @@ export type SimEvent =
   | { type: 'towerOvercharged'; towerId: number; stacks: number }
   | { type: 'globalOvercharged'; stacks: number }
   | { type: 'resonance'; towerId: number; kind: TowerKind }
+  | { type: 'resonanceCharged'; charges: number; source: 'firstSpec' | 'wave10' | 'wave16' | 'desperate' }
+  | { type: 'resonanceActivated'; chargesLeft: number; deepPressure: number }
+  | { type: 'overloadDesperate'; deepPressure: number; coreHp: number }
   | { type: 'corePlatingBought'; stacks: number; coreHp: number; coreHpMax: number }
   | { type: 'overloadBranchChosen'; branch: 'duration' | 'rapid' }
   | { type: 'wagerPlaced'; wave: number; cost: number }
   | { type: 'firstRunSupply'; wave: number; gold: number }
   | { type: 'enemyStunned'; enemyId: number; seconds: number }
-  | { type: 'towerDisabled'; towerId: number; seconds: number };
+  | { type: 'towerDisabled'; towerId: number; seconds: number }
+  // 绝境反杀轮：进入绝境（演出开场）/ 绝境反杀（演出高潮）/ 绝境静默结束（击杀不足不算反杀）
+  | { type: 'desperateEntered'; wave: number; deepPressure: number; coreHp: number; coreHpMax: number }
+  | { type: 'desperateComeback'; wave: number; kills: number; bonusGold: number; coreHp: number; cause: 'waveClear' | 'pressureCleared' }
+  | { type: 'desperateEnded'; wave: number; kills: number }
+  | { type: 'heartgearOverclocked'; cost: number; goldAfter: number };
 
 export interface Sim {
   readonly state: Readonly<SimState>;

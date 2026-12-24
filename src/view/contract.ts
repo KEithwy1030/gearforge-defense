@@ -1,6 +1,10 @@
 // 画面层消费的 sim 契约（DESIGN.md 第 9 节原文类型）+ 展示数据（塔/敌人/事件/解锁文案）。
 // sim 由并行开发者实现；接口对不上时只改 adapter.ts，本文件与场景/HUD 不动。
 import { getLanguage } from '../i18n';
+import { EVOLUTION_CAP, EVOLUTION_COST } from '../sim/balance';
+import { ACHIEVEMENT_GATE_BONUS_GOLD, ACHIEVEMENT_INTEREST_GOLD } from '../sim/unlocks';
+
+export { EVOLUTION_CAP, EVOLUTION_COST, ACHIEVEMENT_GATE_BONUS_GOLD, ACHIEVEMENT_INTEREST_GOLD };
 
 export type Seed = number;
 export type TowerKind = 'rivet' | 'mortar' | 'cryo' | 'tesla' | 'sniper' | 'furnace' | 'beacon';
@@ -18,10 +22,16 @@ export interface RunConfig {
   difficulty: 'normal' | 'hard' | 'endless' | 'overdrive';
   unlockedTowers: TowerKind[];
   relicId: string | null;
+  /** 第二遗物槽（商店解锁后装备）：与 relicId 同时生效。 */
+  relicId2?: string | null;
+  /** 双槽合并口径，sim 取去重后至多 2 件。 */
+  relicIds?: string[];
   eventPool: string[];
   balance: BalanceTable;
   /** 画面层扩展：电弧打击是否已解锁（契约未含，mock 消费，真 sim 可忽略） */
   arcStrikeUnlocked?: boolean;
+  /** 挑战词缀（局外解锁、标题屏可选）：affixSwift/affixElite，可多选叠加 */
+  challengeAffixes?: string[];
 }
 
 export interface RunStats {
@@ -38,12 +48,19 @@ export interface RunStats {
   durationTicks: number;
   leakedKinds: Partial<Record<EnemyKind, number>>;
   bossKillProgress: number; // Boss 被击杀时路径进度 0..1，未击杀为 1
+  evolutionsBought?: number;
+  evolutionGoldSpent?: number;
+  /** 绝境反杀次数（A 路 sim 可能新增，表现层可选链防御式读取，缺省本地跟踪）。 */
+  desperateComebacks?: number;
+  desperateCounterKills?: number;
+  comebackClears?: number;
 }
 
 export interface TowerState {
   id: number; kind: TowerKind; col: number; row: number;
-  level: 1 | 2 | 3 | 4; spec: SpecId | null; targetMode: TargetMode;
+  level: 1 | 2 | 3 | 4 | 5; spec: SpecId | null; targetMode: TargetMode;
   cooldownLeft: number; disabledLeft: number; invested: number; overcharge?: number;
+  evolved?: boolean; // L5 专精进化
 }
 export interface EnemyState {
   id: number; kind: EnemyKind; x: number; y: number;
@@ -78,37 +95,77 @@ export interface SimState {
   gatesDisabled?: { A: boolean; B: boolean };
   prepUnlimited?: boolean;
   overloadLeft?: number;
+  overloadFireRateMult?: number;
+  overloadDesperate?: boolean;
   resonanceLeft?: number;
+  /** 共鸣充能牌（上限2，首专精/清10/清16发牌，useResonance 手动激活） */
+  resonanceCharges?: number;
+  resonanceChargeMax?: number;
+  resonanceSlowLeft?: number;
+  resonancePending?: boolean;
+  /** 深压指标：路径进度≥65%的存活敌人数（≥5 为深压） */
+  deepPressure?: boolean | number;
+  isDeepPressure?: boolean;
+  leakCapThisWave?: number;
+  leakDamageThisWave?: number;
+  dynamicHpMult?: number;
+  dynamicBountyMult?: number;
   globalOvercharge?: number;
+  /** 本局实际生效遗物（双槽）/ 已进化数与上限 / 工坊出口状态 */
+  relicIds?: string[];
+  evolutionsUsed?: number;
+  evolutionCap?: number;
+  corePlating?: number;
+  overloadBranch?: 'duration' | 'rapid' | null;
+  wagerWave?: number;
   airdropsLeft?: number;
   arcStrikeUnlocked?: boolean;
+  /** 绝境状态（A 路 sim 可能新增）：true/对象均按绝境演出，缺省按深压+核心血推导。 */
+  desperateState?: boolean | { active?: boolean; level?: number };
+  inDesperation?: boolean;
+  ultimateReady?: boolean;
+  /** 工坊终极项目「心脏齿轮超频」已买（1200 金：全塔穿甲+伤害/产出×1.2） */
+  heartgearOverclock?: boolean;
+  /** 本局生效的挑战词缀 id 列表 */
+  challengeAffixes?: string[];
 }
 
 export type PlayerAction =
   | { type: 'build'; kind: TowerKind; col: number; row: number }
   | { type: 'upgrade'; towerId: number }
   | { type: 'chooseSpec'; towerId: number; spec: SpecId }
+  /** 专精进化 L5：4 级专精塔花 350–500 金进化，每局最多 2 座。 */
+  | { type: 'evolve'; towerId: number }
   | { type: 'sell'; towerId: number }
   | { type: 'setTargetMode'; towerId: number; mode: TargetMode }
   | { type: 'callWaveEarly' }
   | { type: 'toggleGate'; gate: 'A' | 'B' }
   | { type: 'useOverload' }
+  /** 激活一张共鸣充能牌：全塔伤害 ×1.8 持续 12 秒 + 全场减速 35% 2.5 秒（战斗中手动放牌）。 */
+  | { type: 'useResonance' }
   | { type: 'useArcStrike'; x: number; y: number }
   | { type: 'chooseEvent'; eventId: string }
   | { type: 'acceptRevive' } | { type: 'declineRevive' }
   /** 画面层扩展：补给空投发奖（DESIGN 10.2，契约 PlayerAction 未含此动作） */
   | { type: 'grantAirdrop' }
   | { type: 'overcharge'; towerId: number }
-  | { type: 'overchargeAll' };
+  | { type: 'overchargeAll' }
+  /** 工坊出口：核心护甲（上限+4/回复+2，上限 8 层）/ 过载分支二选一 / 赏金下注。 */
+  | { type: 'buyCorePlating' }
+  | { type: 'chooseOverloadBranch'; branch: 'duration' | 'rapid' }
+  | { type: 'placeWager' }
+  /** 工坊终极项目：1200 金一次性，全塔穿甲+伤害/熔炉产出×1.2 */
+  | { type: 'buyHeartgearOverclock' };
 
 export type SimEvent =
   | { type: 'waveStarted'; wave: number; earlyCallBonus: number; interestPaid: number }
   | { type: 'waveCleared'; wave: number; clearBonus: number; furnacePaid: number }
   | { type: 'enemySpawned'; enemyId: number; kind: EnemyKind; elite: boolean }
   | { type: 'enemyKilled'; enemyId: number; kind: EnemyKind; x: number; y: number; bounty: number; gateBonus: number; elite?: boolean }
-  | { type: 'enemyLeaked'; enemyId: number; kind: EnemyKind; coreDamage: number; coreHpLeft: number }
+  | { type: 'enemyLeaked'; enemyId: number; kind: EnemyKind; coreDamage: number; coreHpLeft: number; rawCoreDamage?: number; capped?: boolean }
   | { type: 'towerBuilt' | 'towerUpgraded' | 'towerSold'; towerId: number; kind: TowerKind; goldAfter: number }
   | { type: 'specChosen'; towerId: number; kind: TowerKind; spec: SpecId }
+  | { type: 'towerEvolved'; towerId: number; kind: TowerKind; spec: SpecId; cost: number; goldAfter: number }
   | { type: 'gateToggled'; gate: 'A' | 'B'; open: boolean; cause?: 'player' | 'collapse' }
   | { type: 'skillUsed'; skill: 'overload' | 'arcStrike'; x?: number; y?: number }
   | { type: 'eventOffered'; options: [string, string] }
@@ -125,7 +182,18 @@ export type SimEvent =
   | { type: 'airdropGranted'; gold: number }
   | { type: 'towerOvercharged'; towerId: number; stacks: number }
   | { type: 'globalOvercharged'; stacks: number }
-  | { type: 'resonance'; towerId: number; kind: TowerKind };
+  | { type: 'resonance'; towerId: number; kind: TowerKind }
+  | { type: 'resonanceCharged'; charges: number; source: 'firstSpec' | 'wave10' | 'wave16' }
+  | { type: 'resonanceActivated'; chargesLeft: number; deepPressure: number }
+  | { type: 'overloadDesperate'; deepPressure: number; coreHp: number }
+  | { type: 'corePlatingBought'; stacks: number; coreHp: number; coreHpMax: number }
+  | { type: 'overloadBranchChosen'; branch: 'duration' | 'rapid' }
+  | { type: 'wagerPlaced'; wave: number; cost: number }
+  // 绝境/终极（A 路 sim 可能新增，表现层防御式消费）
+  | { type: 'desperateActivated'; wave?: number }
+  | { type: 'desperateComeback'; wave: number; count?: number }
+  | { type: 'ultimateActivated'; wave?: number }
+  | { type: 'heartgearOverclocked'; cost: number; goldAfter: number };
 
 export interface Sim {
   readonly state: Readonly<SimState>;
@@ -199,7 +267,7 @@ export const TOWERS: TowerDisplay[] = [
     name: { en: 'Tesla Arc', zh: '电弧塔' }, desc: { en: 'Lightning chains. +60% vs flyers (anti-air).', zh: '闪电连锁，对飞行单位 +60%（防空）。' },
     specA: { en: 'Superconductor', zh: '超导' }, specB: { en: 'Static Burst', zh: '静电爆裂' },
     specADesc: { en: 'Chains up to 8 targets — anti-air swarm clear.', zh: '连锁多达 8 跳，防空清群。' },
-    specBDesc: { en: '5 static stacks explode for 120.', zh: '叠 5 层静电引爆 120，打堆叠精英。' } },
+    specBDesc: { en: '5 static stacks explode for 180.', zh: '叠 5 层静电引爆 180，打堆叠精英。' } },
   { kind: 'sniper', asset: 'tower-sniper', costs: [110, 61, 120, 200, 200], range: [4.6, 4.9, 5.2, 5.2], unlockRun: 1,
     name: { en: 'Rail Sniper', zh: '磁轨狙击' }, desc: { en: 'Huge range. Every 4th shot crits ×2.5.', zh: '超远射程，每第 4 发暴击 ×2.5。' },
     specA: { en: 'Piercing Rail', zh: '穿透轨' }, specB: { en: 'Executioner', zh: '处决' },
@@ -218,11 +286,48 @@ export const TOWERS: TowerDisplay[] = [
 ];
 export const towerDisplay = (k: TowerKind): TowerDisplay => TOWERS.find((t) => t.kind === k)!;
 
+// ---------------- 专精进化 L5（后期大额消费，价格/上限与 sim balance 同源） ----------------
+export interface EvolutionDisplay {
+  name: { en: string; zh: string };
+  /** 进化后规则变化（按专精 A/B 分开写，数字与 sim 实现一致） */
+  ruleA: { en: string; zh: string };
+  ruleB: { en: string; zh: string };
+}
+export const EVOLUTIONS: Record<TowerKind, EvolutionDisplay> = {
+  rivet: { name: { en: 'Evolved Rivet', zh: '进化铆钉' },
+    ruleA: { en: 'Hits 3 targets at once.', zh: '同时打 3 个目标。' },
+    ruleB: { en: 'Crit ×3 every 4th shot, still pierces armor.', zh: '每第 4 发暴击×3，仍无视护甲。' } },
+  mortar: { name: { en: 'Evolved Mortar', zh: '进化迫击炮' },
+    ruleA: { en: 'Five cluster sub-shells.', zh: '集束子弹 4 枚变 5 枚。' },
+    ruleB: { en: 'Concussion stun 1.0s → 1.35s.', zh: '震荡眩晕 1.0 秒变 1.35 秒。' } },
+  cryo: { name: { en: 'Evolved Cryo', zh: '进化冰冻' },
+    ruleA: { en: 'Freezes every 2nd shot.', zh: '每第 2 发冻结（原第 3 发）。' },
+    ruleB: { en: 'Frostbite vulnerability +35% → +50%.', zh: '霜爆易伤 +35% 变 +50%。' } },
+  tesla: { name: { en: 'Evolved Tesla', zh: '进化电弧' },
+    ruleA: { en: 'Chains up to 14 targets.', zh: '连锁 8 跳变 14 跳。' },
+    ruleB: { en: 'Static explodes at 4 stacks for 240, wider.', zh: '静电 4 层引爆 240，范围更大。' } },
+  sniper: { name: { en: 'Evolved Sniper', zh: '进化狙击' },
+    ruleA: { en: 'Pierce decay 0.85 → 0.92, crit every 3rd shot.', zh: '穿透衰减 0.85 变 0.92，每第 3 发暴击。' },
+    ruleB: { en: 'Executes below 40% HP; +700 vs bosses/elites.', zh: '处决线 30% 变 40%，对 Boss/精英额外 +700。' } },
+  furnace: { name: { en: 'Evolved Furnace', zh: '进化熔炉' },
+    ruleA: { en: 'Interest 6%, cap 30.', zh: '利息 4% 变 6%、上限 20 变 30。' },
+    ruleB: { en: 'Slag shells also slow 30% for 1.5s.', zh: '熔渣弹附带减速 30%、持续 1.5 秒。' } },
+  beacon: { name: { en: 'Evolved Beacon', zh: '进化信标' },
+    ruleA: { en: 'Stronger, wider aura (+30% aura, +0.3 radius).', zh: '光环更强更广（光环 +30%、半径 +0.3）。' },
+    ruleB: { en: 'Pulse every 5s, stun 1.2s, skills -3s.', zh: '脉冲 7 秒变 5 秒、眩晕 1.2 秒、技能冷却 -3 秒。' } },
+};
+export const evolutionDisplay = (k: TowerKind): EvolutionDisplay => EVOLUTIONS[k];
+/** 进化通用收益文案（HUD 入口/攒钱目标共用）。 */
+export const EVOLUTION_COMMON = {
+  en: 'Power up (mortar ×1.2, others ×1.45), range +0.2, new rule. Max 2 per run.',
+  zh: '威力提升（迫击炮 ×1.2、其余 ×1.45）、射程 +0.2、规则变化。每局最多 2 座。',
+};
+
 export interface EnemyDisplay { asset: string; size: number; name: { en: string; zh: string }; desc: { en: string; zh: string } }
 export const ENEMIES: Record<EnemyKind, EnemyDisplay> = {
   scrapper: { asset: 'enemy-scrap', size: 56, name: { en: 'Scrapper', zh: '废铁兵' }, desc: { en: 'Basic ground bot.', zh: '基础地面兵。' } },
   runner: { asset: 'enemy-wheel', size: 64, name: { en: 'Runner', zh: '疾行轮' }, desc: { en: 'Fast and fragile. Mortars miss it.', zh: '高速低血，迫击炮打不中。' } },
-  plated: { asset: 'enemy-tank', size: 88, name: { en: 'Plated Brute', zh: '重甲兽' }, desc: { en: 'Armor shrugs off small hits.', zh: '每发固定减伤，克高频低伤。' } },
+  plated: { asset: 'enemy-tank', size: 88, name: { en: 'Plated Brute', zh: '重甲兽' }, desc: { en: 'Armor: -3 damage per hit (min 1). Elite armored: +6 more. Piercing ignores it.', zh: '护甲：每发固定减伤 3（最低 1 点）；精英重甲词缀再 +6。穿甲弹无视护甲。' } },
   wasp: { asset: 'enemy-drone', size: 64, name: { en: 'Wasp Drone', zh: '黄蜂无人机' }, desc: { en: 'Flies straight at the core.', zh: '飞行直线冲向核心。' } },
   splitter: { asset: 'enemy-splitter', size: 72, name: { en: 'Splitter', zh: '分裂罐' }, desc: { en: 'Splits into 3 scrappers on death.', zh: '死亡分裂 3 只小废铁。' } },
   mender: { asset: 'enemy-repair', size: 64, name: { en: 'Mender', zh: '维修蛛' }, desc: { en: 'Heals nearby allies.', zh: '治疗周围友军。' } },
@@ -260,16 +365,22 @@ export const RELICS: Relic[] = [
   { id: 'relicCore', unlockRun: 10, name: { en: 'Reinforced Heart', zh: '加固心脏' }, desc: { en: 'Core +6 HP.', zh: '核心 +6 血。' } },
   { id: 'relicSpec', unlockRun: 14, name: { en: 'First Masterwork', zh: '首件杰作' }, desc: { en: 'First specialization free.', zh: '第一座专精免费。' } },
   { id: 'relicSlow', unlockRun: 15, name: { en: 'Deep Frost', zh: '深寒' }, desc: { en: 'Slow effects +10 points.', zh: '减速效果 +10 个百分点。' } },
+  { id: 'relicDesperate', unlockRun: 11, name: { en: 'Heart of Desperation', zh: '绝境之心' }, desc: { en: 'Desperation bounty bonus doubled (+100%); a comeback also grants a Resonance card.', zh: '绝境赏金加成翻倍（+100%）；绝境反杀额外发 1 张共鸣牌。' } },
+  { id: 'relicEvolution', unlockRun: 16, name: { en: 'Triple Evolution', zh: '三度进化' }, desc: { en: 'Evolution cap 2 → 3 towers per run.', zh: '专精进化上限 2 → 3 座。' } },
 ];
 
 export interface Achievement { id: string; name: { en: string; zh: string }; desc: { en: string; zh: string } }
 export const ACHIEVEMENTS: Achievement[] = [
   { id: 'achievement:flawless', name: { en: 'Flawless Forge', zh: '零漏通关' }, desc: { en: 'Win without leaking.', zh: '通关且零漏怪。' } },
-  { id: 'achievement:gateGreed', name: { en: 'Gate Greed', zh: '开门贪满' }, desc: { en: 'Earn 500 shortcut bounty in a run.', zh: '单局捷径赏金 500。' } },
-  { id: 'achievement:interest', name: { en: 'Compound Interest', zh: '利息大户' }, desc: { en: 'Earn 300 interest in a run.', zh: '单局利息累计 300。' } },
+  { id: 'achievement:gateGreed', name: { en: 'Gate Greed', zh: '开门贪满' }, desc: { en: `Earn ${ACHIEVEMENT_GATE_BONUS_GOLD} shortcut bounty in a run.`, zh: `单局捷径赏金 ${ACHIEVEMENT_GATE_BONUS_GOLD}。` } },
+  { id: 'achievement:interest', name: { en: 'Compound Interest', zh: '利息大户' }, desc: { en: `Earn ${ACHIEVEMENT_INTEREST_GOLD} interest in a run.`, zh: `单局利息累计 ${ACHIEVEMENT_INTEREST_GOLD}。` } },
   { id: 'achievement:fiveSpecs', name: { en: 'Master Cluster', zh: '专精集群' }, desc: { en: 'Field 5 specialized towers.', zh: '5 座专精同场。' } },
   { id: 'achievement:bossEarlyKill', name: { en: 'King Slayer', zh: '弑王' }, desc: { en: 'Kill the Rust King before the first bend.', zh: 'Boss 在第一个弯道前击杀。' } },
   { id: 'achievement:endless30', name: { en: 'Endless 30', zh: '无尽 30 波' }, desc: { en: 'Survive to wave 30 in Endless.', zh: '无尽撑到 30 波。' } },
+  { id: 'achievement:desperateComeback', name: { en: 'Comeback Artist', zh: '绝境反杀' }, desc: { en: 'Trigger 4 desperation comebacks in one run.', zh: '单局绝境反杀 ≥4 次。' } },
+  { id: 'achievement:firstEvolution', name: { en: 'First Evolution', zh: '首次进化' }, desc: { en: 'Evolve a specialized tower to Lv5.', zh: '完成 1 座专精进化（Lv5）。' } },
+  { id: 'achievement:richEnd', name: { en: 'Rich Finish', zh: '富甲结算' }, desc: { en: 'Finish a run holding ≥320 gold.', zh: '结算剩余金币 ≥320。' } },
+  { id: 'achievement:lastStand', name: { en: 'Last Stand', zh: '残血通关' }, desc: { en: 'Win with core HP ≤35% of max.', zh: '核心 ≤35% 上限时通关。' } },
 ];
 
 /** 前 10 局保证解锁表（DESIGN 7.2），key=完成局数 */
@@ -287,6 +398,10 @@ export const RUN_UNLOCKS: Record<number, { ids: string[]; label: { en: string; z
   12: { ids: ['event:kingsGaze'], label: { en: 'New event card', zh: '新事件卡' } },
   14: { ids: ['relic:relicSpec'], label: { en: 'First Masterwork relic', zh: '首件杰作遗物' } },
   15: { ids: ['relic:relicSlow'], label: { en: 'Deep Frost relic', zh: '深寒遗物' } },
+  11: { ids: ['relic:relicDesperate'], label: { en: 'Heart of Desperation relic', zh: '绝境之心遗物' } },
+  13: { ids: ['affix:affixSwift'], label: { en: 'Swift Rust affix', zh: '疾风锈潮词缀' } },
+  16: { ids: ['relic:relicEvolution'], label: { en: 'Triple Evolution relic', zh: '三度进化遗物' } },
+  18: { ids: ['affix:affixElite'], label: { en: 'Elite Rust affix', zh: '精英锈潮词缀' } },
 };
 
 export const STORY_ACTS = [

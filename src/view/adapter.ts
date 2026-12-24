@@ -12,7 +12,10 @@ export function createGameSim(config: RunConfig, seed: Seed): Sim {
     unlockedSkills: config.arcStrikeUnlocked ? ['overload', 'arcStrike'] : ['overload'],
     arcStrikeUnlocked: config.arcStrikeUnlocked,
     relicId: config.relicId,
+    relicId2: config.relicId2 ?? null,
+    relicIds: config.relicIds ?? [config.relicId, config.relicId2].filter((x): x is string => !!x),
     eventPool: config.eventPool,
+    challengeAffixes: config.challengeAffixes ?? [],
   });
   const sim = createSim(simConfig, seed);
   return sim as unknown as Sim;
@@ -21,18 +24,23 @@ export function createGameSim(config: RunConfig, seed: Seed): Sim {
 export function defaultRunConfig(opts: {
   unlockedTowers: RunConfig['unlockedTowers'];
   relicId: string | null;
+  relicId2?: string | null;
   eventPool: string[];
   arcStrikeUnlocked: boolean;
   difficulty?: RunConfig['difficulty'];
   mapId?: RunConfig['mapId'];
+  challengeAffixes?: string[];
 }): RunConfig {
   return {
     mapId: opts.mapId ?? 'sCurve',
     difficulty: opts.difficulty ?? 'normal',
     unlockedTowers: opts.unlockedTowers,
     relicId: opts.relicId,
+    relicId2: opts.relicId2 ?? null,
+    relicIds: [opts.relicId, opts.relicId2].filter((x): x is string => !!x),
     eventPool: opts.eventPool,
     balance: {},
     arcStrikeUnlocked: opts.arcStrikeUnlocked,
+    challengeAffixes: opts.challengeAffixes ?? [],
   };
 }

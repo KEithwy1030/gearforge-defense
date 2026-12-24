@@ -3,7 +3,7 @@
 // 真 sim 落地后 adapter.ts 一行切换到真实现，本文件保留作离线兜底。
 // 扩展表现事件（towerFired/damage/chain/splash）契约未含，真 sim 不发时场景层差分推断。
 import {
-  COLS, ROWS, isBuildable, towerDisplay,
+  COLS, EVOLUTION_CAP, EVOLUTION_COST, ROWS, isBuildable, towerDisplay,
   type EnemyKind, type EnemyState, type PlayerAction, type ProjectileState,
   type RunConfig, type RunStats, type Seed, type Sim, type SimEvent, type SimState,
   type SpecId, type TowerKind, type TowerState,
@@ -79,24 +79,33 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
   const rng = mulberry32(seed);
   const diffHp = config.difficulty === 'hard' ? 1.35 : config.difficulty === 'overdrive' ? 1.8 : 1;
   const diffBounty = config.difficulty === 'hard' ? 1.2 : config.difficulty === 'overdrive' ? 1.5 : 1;
-  const relic = config.relicId;
+  // 双遗物槽与真 sim 同口径：relicIds ∪ {relicId, relicId2} 去重至多 2 件
+  const relicIds = [...new Set(
+    [...(config.relicIds ?? []), config.relicId, config.relicId2].filter((x): x is string => !!x),
+  )].slice(0, 2);
+  const hasRelic = (id: string) => relicIds.includes(id);
 
   const stats: RunStats = {
     kills: 0, leaks: 0, goldEarned: 0, gateBonusTotal: 0, interestTotal: 0,
     earlyBonusTotal: 0, towersBuilt: 0, specsChosen: 0, skillsUsed: 0,
     coreDamageTaken: 0, durationTicks: 0, leakedKinds: {}, bossKillProgress: 1,
+    evolutionsBought: 0, evolutionGoldSpent: 0,
   };
   const state: SimState = {
     tick: 0, phase: 'prep', wave: 1,
-    gold: 180 + (relic === 'relicGold' ? 80 : 0),
-    coreHp: 20 + (relic === 'relicCore' ? 6 : 0),
-    coreHpMax: 20 + (relic === 'relicCore' ? 6 : 0),
+    gold: 165 + (hasRelic('relicGold') ? 80 : 0),
+    coreHp: 20 + (hasRelic('relicCore') ? 6 : 0),
+    coreHpMax: 20 + (hasRelic('relicCore') ? 6 : 0),
     prepSecondsLeft: 9999,
     gates: { A: false, B: false, cooldownLeft: 0 },
     skillCooldowns: { overload: 0, arcStrike: 0 },
     towers: [], enemies: [], projectiles: [],
     pendingEventChoice: null, stats,
     enemiesRemaining: 0, overloadLeft: 0,
+    relicIds, evolutionsUsed: 0, evolutionCap: EVOLUTION_CAP,
+    resonanceCharges: 0, resonanceChargeMax: 2, resonanceLeft: 0, resonanceSlowLeft: 0,
+    deepPressure: 0, isDeepPressure: false,
+    corePlating: 0, overloadBranch: null, wagerWave: 0, globalOvercharge: 0,
     arcStrikeUnlocked: config.arcStrikeUnlocked === true,
   };
   const towers = state.towers as Tower[];
@@ -109,10 +118,9 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
   let reviveUsed = false;
   let airdropUsed = false;
   let sealedGate: 'A' | 'B' | null = null;
-  let cdMult = relic === 'relicCooldown' ? 0.8 : 1;
+  let cdMult = hasRelic('relicCooldown') ? 0.8 : 1;
   let sellRateOverride: number | null = null;
   let nextSpecFree = false;
-  let specHalfUsed = false;
   let furnaceMult = 1;
   let prepDuration = 15;
   let bountyExtra = 1;
@@ -151,7 +159,8 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
     const affixes = ['swift', 'regen', 'armored'] as const;
     const affix = elite ? affixes[Math.floor(rng() * 3)] : null;
     const openGates = (state.gates.A ? 1 : 0) + (state.gates.B ? 1 : 0);
-    const gatePct = openGates * (35 + (relic === 'relicGate' ? 15 : 0));
+    const gatePct = (openGates >= 1 ? 8 : 0) + (openGates >= 2 ? 4 : 0)
+      + openGates * (hasRelic('relicGate') ? 7.5 : 0);
     const baseBounty = Math.round(bounty0 * bountyMult(w) * (elite ? 2.5 : 1) * nextWaveBountyMult);
     const bounty = Math.round(baseBounty * (1 + gatePct / 100));
     const hp = Math.round(hp0 * hpMult(w) * (elite ? 3.2 : 1) * nextWaveHpMult * (opts?.hpScale ?? 1));
@@ -222,9 +231,10 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
 
   function startWave(early: boolean, events: SimEvent[]): void {
     const earlyBonus = early && state.wave > 1 ? Math.min(30, Math.floor(state.prepSecondsLeft) * 2) : 0;
-    const compound = towers.some((t) => t.kind === 'furnace' && t.level === 4 && t.spec === 'A');
-    const rate = compound ? 0.10 : 0.05;
-    const cap = (compound ? 60 : 30) + (relic === 'relicInterest' ? 30 : 0);
+    const compound = towers.some((t) => t.kind === 'furnace' && t.level >= 4 && t.spec === 'A');
+    const evolvedCompound = towers.some((t) => t.kind === 'furnace' && t.level >= 5 && t.spec === 'A');
+    const rate = evolvedCompound ? 0.06 : compound ? 0.04 : 0.02;
+    const cap = (evolvedCompound ? 30 : compound ? 20 : 10) + (hasRelic('relicInterest') ? 15 : 0);
     const interest = Math.min(cap, Math.floor(state.gold * rate));
     state.gold += earlyBonus + interest;
     stats.earlyBonusTotal += earlyBonus;
@@ -298,7 +308,7 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
   }
 
   function applySlow(e: Enemy, pct: number, dur: number): void {
-    let p = pct + (relic === 'relicSlow' ? 0.10 : 0);
+    let p = pct + (hasRelic('relicSlow') ? 0.10 : 0);
     if (e.kind === 'juggernaut') p = Math.min(p, 0.20);
     if (e.kind === 'rustKing' && e.bossPhase === 3) p = 0;
     if (p >= e.slowPct || e.slowLeft <= 0) e.slowPct = p;
@@ -341,7 +351,7 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
       if (dist(b.col, b.row, t.col, t.row) <= radius) {
         const rate = BEACON_RATE[idx];
         if (rate > best.rate) {
-          best = { rate, dmg: b.level >= 3 ? 0.10 : 0, range: b.level === 4 && b.spec === 'A' ? 0.15 : 0 };
+          best = { rate, dmg: b.level >= 3 ? 0.10 : 0, range: b.level >= 4 && b.spec === 'A' ? 0.15 : 0 };
         }
       }
     }
@@ -366,7 +376,9 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
     const idx = statIdx(t);
     const [dmg0, ,] = TOWER_STATS[t.kind][idx];
     const buff = auraBuff(t);
-    const dmg = dmg0 * (1 + buff.dmg);
+    const dmg = dmg0 * (1 + buff.dmg) * ((state.resonanceLeft ?? 0) > 0 ? 1.8 : 1)
+      * (t.level >= 5 ? (t.kind === 'mortar' ? 1.2 : 1.45) : 1) * Math.pow(1.2, t.overcharge ?? 0)
+      * Math.pow(1.1, state.globalOvercharge ?? 0);
     t.shotCount++;
     events.push({ type: 'towerFired', towerId: t.id, kind: t.kind, x: t.col, y: t.row, targetX: target.x, targetY: target.y });
 
@@ -380,7 +392,7 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
         hit.add(cur.id);
         points.push({ x: cur.x, y: cur.y });
         applyDamage(cur, d, events);
-        if (t.level === 4 && t.spec === 'B') {
+        if (t.level >= 4 && t.spec === 'B') {
           cur.staticStacks++;
           if (cur.staticStacks >= 5) {
             cur.staticStacks = 0;
@@ -400,7 +412,7 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
       events.push({ type: 'chain', points });
       return;
     }
-    if (t.kind === 'sniper' && t.level === 4 && t.spec === 'A') {
+    if (t.kind === 'sniper' && t.level >= 4 && t.spec === 'A') {
       // 穿透轨：直线全部敌人
       const dx = target.x - t.col, dy = target.y - t.row;
       const len = Math.hypot(dx, dy) || 1;
@@ -435,14 +447,14 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
       const vx = ((wp[0] - target.x) / d) * target.speed * (1 - target.slowPct);
       const vy = ((wp[1] - target.y) / d) * target.speed * (1 - target.slowPct);
       const tx = target.x + vx * lead, ty = target.y + vy * lead;
-      if (t.level === 4 && t.spec === 'A') {
+      if (t.level >= 4 && t.spec === 'A') {
         for (let k = 0; k < 4; k++) {
           const p = mkProj(tx + (rng() - 0.5) * 1.6, ty + (rng() - 0.5) * 1.6, null, MORTAR_SPLASH[idx], 1.0);
           projs.push(p);
         }
       } else {
         const p = mkProj(tx, ty, null, MORTAR_SPLASH[idx], 1.0);
-        if (t.level === 4 && t.spec === 'B') p.stun = 0.8;
+        if (t.level >= 4 && t.spec === 'B') p.stun = 0.8;
         projs.push(p);
       }
       return;
@@ -451,15 +463,15 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
     if (t.kind === 'cryo') {
       const [pct, dur] = CRYO_SLOW[idx];
       p.slowPct = pct; p.slowDur = dur;
-      if (t.level === 4 && t.spec === 'B') p.vuln = true;
-      if (t.level === 4 && t.spec === 'A' && t.shotCount % 4 === 0) p.stun = -1; // 冻结标记，命中时按目标定
+      if (t.level >= 4 && t.spec === 'B') p.vuln = true;
+      if (t.level >= 4 && t.spec === 'A' && t.shotCount % 4 === 0) p.stun = -1; // 冻结标记，命中时按目标定
     }
-    if (t.kind === 'rivet' && t.level === 4 && t.spec === 'B') {
+    if (t.kind === 'rivet' && t.level >= 4 && t.spec === 'B') {
       p.pierceArmor = true;
       if (rng() < 0.2) { p.crit = true; p.damage *= 3; }
     }
     projs.push(p);
-    if (t.kind === 'rivet' && t.level === 4 && t.spec === 'A') {
+    if (t.kind === 'rivet' && t.level >= 4 && t.spec === 'A') {
       const range = TOWER_STATS.rivet[idx][2] * (1 + buff.range);
       const second = pickTarget(t, range, target.id);
       if (second) projs.push(mkProj(second.x, second.y, second.id, 0, 0));
@@ -470,7 +482,7 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
     for (const t of towers) {
       if (t.disabledLeft > 0) { t.disabledLeft -= DT; continue; }
       if (t.kind === 'beacon') {
-        if (t.level === 4 && t.spec === 'B') {
+        if (t.level >= 4 && t.spec === 'B') {
           t.pulseLeft -= DT;
           if (t.pulseLeft <= 0) {
             t.pulseLeft = 8;
@@ -486,13 +498,13 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
         }
         continue;
       }
-      if (t.kind === 'furnace' && !(t.level === 4 && t.spec === 'B')) continue;
+      if (t.kind === 'furnace' && !(t.level >= 4 && t.spec === 'B')) continue;
       t.cooldownLeft -= DT;
       if (t.cooldownLeft > 0) continue;
       const idx = statIdx(t);
       const [, rate, range0] = TOWER_STATS[t.kind][idx];
       const buff = auraBuff(t);
-      const range = range0 * (1 + buff.range);
+      const range = (range0 + (t.level >= 5 && range0 > 0 ? 0.2 : 0)) * (1 + buff.range);
       const target = pickTarget(t, range);
       if (!target) { t.cooldownLeft = 0; continue; }
       const effRate = rate * (1 + buff.rate) * ((state.overloadLeft ?? 0) > 0 ? 2 : 1);
@@ -536,11 +548,11 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
         const target = enemies.find((e) => e.id === p.targetEnemyId);
         if (target && !target.dead) {
           const tower = towers.find((t) => t.id === p.fromTowerId);
-          if (tower?.kind === 'sniper' && tower.level === 4 && tower.spec === 'B'
+          if (tower?.kind === 'sniper' && tower.level >= 4 && tower.spec === 'B'
             && target.hp / target.hpMax < 0.25 && target.kind !== 'juggernaut' && target.kind !== 'rustKing') {
             applyDamage(target, target.hp + target.shield + 999, events, { pierceArmor: true });
           } else {
-            if (tower?.kind === 'sniper' && tower.level === 4 && tower.spec === 'B'
+            if (tower?.kind === 'sniper' && tower.level >= 4 && tower.spec === 'B'
               && (target.kind === 'juggernaut' || target.kind === 'rustKing' || target.elite)) {
               applyDamage(target, p.damage + 300, events, { crit: p.crit });
             } else {
@@ -612,8 +624,11 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
         }
       }
       if (e.stunLeft > 0) { e.stunLeft -= DT; continue; }
-      let move = e.baseSpeed * (1 - e.slowPct) * DT;
-      e.speed = e.baseSpeed * (1 - e.slowPct);
+      const fieldSlow = (state.resonanceSlowLeft ?? 0) > 0
+        ? (e.kind === 'juggernaut' ? 0.2 : e.kind === 'rustKing' && e.bossPhase === 3 ? 0 : 0.35) : 0;
+      const effSlow = Math.max(e.slowPct, fieldSlow);
+      let move = e.baseSpeed * (1 - effSlow) * DT;
+      e.speed = e.baseSpeed * (1 - effSlow);
       while (move > 0 && e.wp < e.wps.length) {
         const [tx, ty] = e.wps[e.wp];
         const d = dist(e.x, e.y, tx, ty);
@@ -638,15 +653,23 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
     }
   }
 
+  function grantResonance(events: SimEvent[], source: 'firstSpec' | 'wave10' | 'wave16'): void {
+    state.resonanceCharges = Math.min(2, (state.resonanceCharges ?? 0) + 1);
+    events.push({ type: 'resonanceCharged', charges: state.resonanceCharges, source });
+  }
+
   function waveCleared(events: SimEvent[]): void {
     const clearBonus = 18 + 2 * state.wave;
     let furnacePaid = 0;
     for (const t of towers) {
-      if (t.kind === 'furnace') furnacePaid += FURNACE_PAYOUT[statIdx(t)] * furnaceMult;
+      if (t.kind === 'furnace') furnacePaid += FURNACE_PAYOUT[statIdx(t)] * furnaceMult * (t.level >= 5 ? 1.45 : 1);
     }
     state.gold += clearBonus + furnacePaid;
     stats.goldEarned += clearBonus + furnacePaid;
     events.push({ type: 'waveCleared', wave: state.wave, clearBonus, furnacePaid });
+    if (state.wave === 10 || state.wave === 16) {
+      grantResonance(events, state.wave === 10 ? 'wave10' : 'wave16');
+    }
     nextWaveHpMult = 1; nextWaveBountyMult = 1; nextWaveInfighting = false;
     if (state.wave >= 20 && config.difficulty !== 'endless') {
       state.phase = 'won';
@@ -685,7 +708,7 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
       case 'upgrade': {
         const t = towers.find((x) => x.id === action.towerId);
         if (!t || t.level >= 3) return reject(action, 'invalid');
-        const cost = towerDisplay(t.kind).costs[t.level];
+        const cost = towerDisplay(t.kind).costs[t.level as 1 | 2];
         if (state.gold < cost) return reject(action, 'gold');
         state.gold -= cost; t.invested += cost;
         t.level = (t.level + 1) as 2 | 3;
@@ -697,22 +720,22 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
         if (!t || t.level !== 3) return reject(action, 'invalid');
         let cost = towerDisplay(t.kind).costs[action.spec === 'A' ? 3 : 4];
         if (nextSpecFree) cost = 0;
-        else if (relic === 'relicSpec' && !specHalfUsed) cost = Math.floor(cost / 2);
+        else if (stats.specsChosen === 0) cost = hasRelic('relicSpec') ? 0 : Math.ceil(cost / 4);
         if (state.gold < cost) return reject(action, 'gold');
         state.gold -= cost; t.invested += cost;
         if (nextSpecFree) nextSpecFree = false;
-        else if (relic === 'relicSpec') specHalfUsed = true;
         t.level = 4; t.spec = action.spec;
         stats.specsChosen++;
         events.push({ type: 'specChosen', towerId: t.id, kind: t.kind, spec: action.spec });
+        if (stats.specsChosen === 1) grantResonance(events, 'firstSpec');
         return events;
       }
       case 'sell': {
         const i = towers.findIndex((x) => x.id === action.towerId);
         if (i < 0) return reject(action, 'invalid');
         const t = towers[i];
-        const rate = sellRateOverride ?? (relic === 'relicSell' ? 0.85 : t.kind === 'furnace' ? 0.5 : 0.7);
-        const refund = Math.floor(t.invested * rate);
+        const rate = sellRateOverride ?? (hasRelic('relicSell') ? 0.85 : t.kind === 'furnace' ? 0.5 : 0.7);
+        const refund = Math.floor(Math.round(t.invested * rate * 100) / 100); // 浮点安全，与 sim 同公式
         state.gold += refund;
         towers.splice(i, 1);
         events.push({ type: 'towerSold', towerId: t.id, kind: t.kind, goldAfter: state.gold });
@@ -744,10 +767,22 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
       }
       case 'useOverload': {
         if (state.skillCooldowns.overload > 0 || state.phase !== 'combat') return reject(action, 'cooldown');
-        state.skillCooldowns.overload = 45 * cdMult;
-        state.overloadLeft = 6;
+        state.skillCooldowns.overload = (state.overloadBranch === 'rapid' ? 45 : 90) * cdMult;
+        state.overloadLeft = state.overloadBranch === 'duration' ? 16 : 10;
         stats.skillsUsed++;
         events.push({ type: 'skillUsed', skill: 'overload' });
+        return events;
+      }
+      case 'useResonance': {
+        if (state.phase !== 'combat') return reject(action, 'combat only');
+        if ((state.resonanceCharges ?? 0) <= 0) return reject(action, 'no resonance charge');
+        if ((state.resonanceLeft ?? 0) > 0) return reject(action, 'resonance already active');
+        state.resonanceCharges = (state.resonanceCharges ?? 0) - 1;
+        state.resonanceLeft = 12; // 手动牌：全塔 +80% 12 秒
+        state.resonanceSlowLeft = 2.5; // 全场减速 35% 2.5 秒
+        const deep = enemies.filter((e) => !e.dead && !e.leaked && e.pathProgress >= 0.65).length;
+        events.push({ type: 'resonance', towerId: towers[0]?.id ?? 0, kind: towers[0]?.kind ?? 'rivet' });
+        events.push({ type: 'resonanceActivated', chargesLeft: state.resonanceCharges, deepPressure: deep });
         return events;
       }
       case 'useArcStrike': {
@@ -834,13 +869,69 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
         events.push({ type: 'runLost', wave: state.wave, stats });
         return events;
       }
+      case 'evolve': {
+        const t = towers.find((x) => x.id === action.towerId);
+        if (!t) return reject(action, 'invalid');
+        if (t.level >= 5) return reject(action, 'already evolved');
+        if (t.level !== 4) return reject(action, 'evolution requires specialization');
+        if ((state.evolutionsUsed ?? 0) >= EVOLUTION_CAP) return reject(action, 'evolution cap');
+        const cost = EVOLUTION_COST[t.kind];
+        if (state.gold < cost) return reject(action, 'not enough gold');
+        state.gold -= cost; t.invested += cost;
+        t.level = 5; t.evolved = true;
+        state.evolutionsUsed = (state.evolutionsUsed ?? 0) + 1;
+        stats.evolutionsBought = (stats.evolutionsBought ?? 0) + 1;
+        stats.evolutionGoldSpent = (stats.evolutionGoldSpent ?? 0) + cost;
+        events.push({ type: 'towerEvolved', towerId: t.id, kind: t.kind, spec: t.spec ?? 'A', cost, goldAfter: state.gold });
+        return events;
+      }
+      case 'buyCorePlating': {
+        const stacks = state.corePlating ?? 0;
+        if (stacks >= 8) return reject(action, 'plating cap');
+        const cost = Math.round(50 * Math.pow(1.4, stacks));
+        if (state.gold < cost) return reject(action, 'not enough gold');
+        state.gold -= cost;
+        state.corePlating = stacks + 1;
+        state.coreHpMax += 4;
+        state.coreHp = Math.min(state.coreHpMax, state.coreHp + 2); // 上限+4、回复+2
+        events.push({ type: 'corePlatingBought', stacks: state.corePlating, coreHp: state.coreHp, coreHpMax: state.coreHpMax });
+        return events;
+      }
+      case 'chooseOverloadBranch': {
+        if (state.overloadBranch) return reject(action, 'branch already chosen');
+        if (state.gold < 120) return reject(action, 'not enough gold');
+        state.gold -= 120;
+        state.overloadBranch = action.branch;
+        events.push({ type: 'overloadBranchChosen', branch: action.branch });
+        return events;
+      }
+      case 'placeWager': {
+        if (state.phase !== 'prep') return reject(action, 'prep only');
+        if (state.wagerWave === state.wave) return reject(action, 'already wagered this wave');
+        if (state.gold < 50) return reject(action, 'not enough gold');
+        state.gold -= 50;
+        state.wagerWave = state.wave;
+        nextWaveHpMult *= 1.22;
+        nextWaveBountyMult *= 1.5;
+        events.push({ type: 'wagerPlaced', wave: state.wave, cost: 50 });
+        return events;
+      }
       case 'overchargeAll': {
         const stacks = state.globalOvercharge ?? 0;
-        const cost = Math.round(100 * Math.pow(1.55, stacks));
+        if (stacks >= 8) return reject(action, 'global overcharge cap');
+        const cost = Math.round(45 * Math.pow(1.32, stacks));
         if (state.gold < cost) return reject(action, 'gold');
         state.gold -= cost;
         state.globalOvercharge = stacks + 1;
         events.push({ type: 'globalOvercharged', stacks: state.globalOvercharge });
+        return events;
+      }
+      case 'buyHeartgearOverclock': {
+        if (state.heartgearOverclock) return reject(action, 'already overclocked');
+        if (state.gold < 1200) return reject(action, 'not enough gold');
+        state.gold -= 1200;
+        state.heartgearOverclock = true;
+        events.push({ type: 'heartgearOverclocked', cost: 1200, goldAfter: state.gold });
         return events;
       }
       case 'grantAirdrop': {
@@ -853,7 +944,8 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
       case 'overcharge': {
         const t = towers.find((x) => x.id === action.towerId);
         if (!t) return reject(action, 'invalid');
-        const cost = Math.round(55 * Math.pow(1.55, t.overcharge ?? 0));
+        if ((t.overcharge ?? 0) >= 6) return reject(action, 'overcharge cap');
+        const cost = Math.round(30 * Math.pow(1.42, t.overcharge ?? 0));
         if (state.gold < cost) return reject(action, 'gold');
         state.gold -= cost; t.invested += cost;
         t.overcharge = (t.overcharge ?? 0) + 1;
@@ -874,6 +966,12 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
     state.skillCooldowns.overload = Math.max(0, state.skillCooldowns.overload - DT);
     state.skillCooldowns.arcStrike = Math.max(0, state.skillCooldowns.arcStrike - DT);
     if ((state.overloadLeft ?? 0) > 0) state.overloadLeft = Math.max(0, (state.overloadLeft ?? 0) - DT);
+    if (state.phase === 'combat') {
+      if ((state.resonanceLeft ?? 0) > 0) state.resonanceLeft = Math.max(0, (state.resonanceLeft ?? 0) - DT);
+      if ((state.resonanceSlowLeft ?? 0) > 0) state.resonanceSlowLeft = Math.max(0, (state.resonanceSlowLeft ?? 0) - DT);
+    }
+    state.deepPressure = enemies.filter((e) => !e.dead && !e.leaked && e.pathProgress >= 0.65).length;
+    state.isDeepPressure = (state.deepPressure as number) >= 5;
 
     if (state.phase === 'prep') {
       if (state.wave > 1) {

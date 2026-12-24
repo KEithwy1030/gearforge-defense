@@ -7,7 +7,14 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test:sim": "esbuild scripts/sim-selftest.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/sim-selftest.cjs && node node_modules/.cache/sim-selftest.cjs"
+    "test:sim": "esbuild scripts/sim-selftest.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/sim-selftest.cjs && node node_modules/.cache/sim-selftest.cjs",
+    "build:single": "python3 scripts/build_single.py",
+    "qa": "node scripts/qa-discover.mjs --dir dist",
+    "qa:single": "node scripts/qa-discover.mjs --dir crazygames-single",
+    "blind": "node scripts/blind-discover.mjs --dir dist --lang zh",
+    "blind:single": "node scripts/blind-discover.mjs --dir crazygames-single --lang en",
+    "verify:live": "python3 scripts/verify-live.py --dir dist",
+    "deploy:dry": "python3 deploy.py --dry-run"
   },
   "dependencies": {
     "phaser": "^3.80.1"

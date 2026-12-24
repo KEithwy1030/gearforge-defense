@@ -26,6 +26,8 @@ export interface RunConfig {
   /** 跳过表现类事件（damage/towerFired/chain/splash），机器人批量验平衡用。 */
   quietEvents?: boolean;
   relicId: string | null;
+  /** 首局（新存档第 1 局）：难度曲线/核心保底/专属补给。省略时按「普通难度+仅起始4塔+无电弧」自动判定。 */
+  firstRun?: boolean;
   eventPool: string[]; // 本局可用事件卡 id
   balance: BalanceTable; // 全部数值表，数据不是代码
 }
@@ -47,8 +49,18 @@ export interface SimState {
   skillCooldowns: { overload: number; arcStrike: number };
   /** 蒸汽过载剩余秒数（>0 时全场射速 ×2.5，2026-12-24 翻盘轮）。 */
   overloadLeft: number;
-  /** 工坊共鸣剩余秒数（第一座专精触发，>0 时全塔伤害 ×1.5，战斗计时）。 */
+  /** 工坊共鸣剩余秒数（第一座专精/清16波触发，>0 时全塔伤害 ×1.8，只在敌人进入塔射程交战时计时）。 */
   resonanceLeft: number;
+  /** 共鸣已触发但尚未开走（布防期/敌人未进射程时待命，不烧时长，r8）。 */
+  resonancePending: boolean;
+  /** 是否首局（首局难度曲线/保底生效中）。 */
+  firstRun: boolean;
+  /** 核心护甲层数（金币出口①：每层核心上限+4 并回复 4）。 */
+  corePlating: number;
+  /** 蒸汽过载强化分支（金币出口②，一次性二选一）：duration=持续+6秒 / rapid=冷却减半。 */
+  overloadBranch: 'duration' | 'rapid' | null;
+  /** 赏金下注（金币出口③）已押的波次（0=未押）：该波敌人 HP+18%、赏金×1.9。 */
+  wagerWave: number;
   /** 全塔过载层数（HUD 一键金币 sink，每层全塔 +15%）。 */
   globalOvercharge: number;
   /** 补给空投剩余次数（每局 2 次，广告/分享完成才发）。 */
@@ -162,6 +174,22 @@ export interface RunStats {
   leakedKinds: Partial<Record<EnemyKind, number>>;
   /** Boss 被击杀时路径进度，未击杀为 1。 */
   bossKillProgress: number;
+  /** 共鸣实际在交战中走掉的秒数（r8：敌人进塔射程才烧）/ 布防期烧秒（须为 0）。 */
+  resonanceCombatSeconds: number;
+  resonancePrepBurnSeconds: number;
+  /** r8：共鸣交战秒 / 未接敌空烧秒（须为 0）/ 触发次数（含清16波二次触发）。 */
+  resonanceEngagedSeconds: number;
+  resonanceIdleBurnSeconds: number;
+  resonanceTriggers: number;
+  /** r8：清18波核心修复累计。 */
+  coreRepairTotal: number;
+  /** 新金币出口使用统计（第五轮：选择分布/后期剩余金币验收）。 */
+  corePlatingBought: number;
+  overloadBranchPicks: { duration: number; rapid: number };
+  wagersPlaced: number;
+  sinkGoldSpent: { plating: number; branch: number; wager: number; globalOvercharge: number };
+  /** 首局专属补给累计金币。 */
+  firstRunSupplyGold: number;
 }
 
 // ---------- 玩家动作（场景层 -> sim，唯一写入口） ----------
@@ -183,7 +211,13 @@ export type PlayerAction =
   /** 塔过载：可重复购买的金币出口，每层 +20% 伤害/产出/光环。 */
   | { type: 'overcharge'; towerId: number }
   /** 全塔过载：HUD 常驻一键 sink，每层全塔 +15%，造价递增无上限。 */
-  | { type: 'overchargeAll' };
+  | { type: 'overchargeAll' }
+  /** 核心护甲：每层核心上限+4 并回复 4，造价递增，上限 6 层（真决策：保命 vs 火力）。 */
+  | { type: 'buyCorePlating' }
+  /** 蒸汽过载强化分支：一次性二选一（持续 vs 冷却），选定不可改。 */
+  | { type: 'chooseOverloadBranch'; branch: 'duration' | 'rapid' }
+  /** 赏金下注：布防期押注下一波，敌人 HP+18%、赏金×1.9，每波至多一次。 */
+  | { type: 'placeWager' };
 
 // ---------- 事件（sim -> 场景层，表现与埋点共用一份） ----------
 export type SimEvent =
@@ -213,6 +247,10 @@ export type SimEvent =
   | { type: 'towerOvercharged'; towerId: number; stacks: number }
   | { type: 'globalOvercharged'; stacks: number }
   | { type: 'resonance'; towerId: number; kind: TowerKind }
+  | { type: 'corePlatingBought'; stacks: number; coreHp: number; coreHpMax: number }
+  | { type: 'overloadBranchChosen'; branch: 'duration' | 'rapid' }
+  | { type: 'wagerPlaced'; wave: number; cost: number }
+  | { type: 'firstRunSupply'; wave: number; gold: number }
   | { type: 'enemyStunned'; enemyId: number; seconds: number }
   | { type: 'towerDisabled'; towerId: number; seconds: number };
 

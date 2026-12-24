@@ -1,0 +1,109 @@
+{
+  "target": "/home/hatch/workspace/research/ai-game-factory/gearforge-defense/dist",
+  "viewport": "1280x720",
+  "events": [
+    {
+      "t": 1.7,
+      "msg": "serving http://127.0.0.1:45049/ (/home/hatch/workspace/research/ai-game-factory/gearforge-defense/dist)"
+    },
+    {
+      "t": 6.22,
+      "msg": "title ready, start button = \"开始防守\""
+    },
+    {
+      "t": 8.4,
+      "msg": "hint: \"点发光塔影建塔 → 召唤第 1 波\""
+    },
+    {
+      "t": 10.31,
+      "msg": "in prep, wave button = \"▶ 立刻召唤第 1 波 (15s) 提前奖 +28 金\", state={\"phase\":\"prep\",\"wave\":1,\"gold\":210,\"coreHp\":26,\"towers\":[],\"enemies\":0,\"kills\":0,\"prep\":14.26666666666667}"
+    },
+    {
+      "t": 15.4,
+      "msg": "tower 1: ghost detection hit [{\"col\":6,\"row\":5,\"goldPx\":172},{\"col\":13,\"row\":5,\"goldPx\":123}]"
+    },
+    {
+      "t": 17.01,
+      "msg": "  click (6,5) opened nothing (misclick)"
+    },
+    {
+      "t": 20.91,
+      "msg": "tower 1 built: mortar @(13,5) [recommended card] gold=110"
+    },
+    {
+      "t": 28.29,
+      "msg": "tower 2: ghost detection hit [{\"col\":4,\"row\":6,\"goldPx\":624},{\"col\":11,\"row\":6,\"goldPx\":445},{\"col\":13,\"row\":4,\"goldPx\":339}]"
+    },
+    {
+      "t": 30.53,
+      "msg": "tower 2 built: rivet @(4,6) [recommended card] gold=60"
+    },
+    {
+      "t": 32.22,
+      "msg": "wave started (auto-countdown)"
+    },
+    {
+      "t": 44.41,
+      "msg": "first kill at 44.41s (wave=1 gold=63 core=26)"
+    },
+    {
+      "t": 46.71,
+      "msg": "final state={\"phase\":\"combat\",\"wave\":1,\"gold\":63,\"coreHp\":26,\"towers\":[{\"kind\":\"mortar\",\"col\":13,\"row\":5},{\"kind\":\"rivet\",\"col\":4,\"row\":6}],\"enemies\":15,\"kills\":1,\"prep\":0}"
+    }
+  ],
+  "hintsSeen": [
+    {
+      "t": 8.4,
+      "text": "点发光塔影建塔 → 召唤第 1 波"
+    }
+  ],
+  "misclicks": 1,
+  "stuck": [],
+  "errors": [
+    "console: Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+    "console: Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+    "console: Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED"
+  ],
+  "pageErrors": [],
+  "failedRequests": [],
+  "externalRequests": [
+    "https://hrqlyfsvhjvggnwksbbs.supabase.co/rest/v1/site_requests net::ERR_TUNNEL_CONNECTION_FAILED",
+    "https://hrqlyfsvhjvggnwksbbs.supabase.co/rest/v1/site_requests net::ERR_TUNNEL_CONNECTION_FAILED",
+    "https://hrqlyfsvhjvggnwksbbs.supabase.co/rest/v1/site_requests net::ERR_TUNNEL_CONNECTION_FAILED"
+  ],
+  "nodes": {
+    "titleReadyAt": 3.52,
+    "startBtnText": "开始防守",
+    "playClickedAt": 7.62,
+    "nextWaveBtnText": "▶ 立刻召唤第 1 波 (15s) 提前奖 +28 金",
+    "firstTowerAt": 20.91,
+    "secondTowerAt": 30.53,
+    "waveStartedBy": "auto-countdown",
+    "firstWaveAt": 32.22,
+    "firstKillAt": 44.41
+  },
+  "verdict": "WARN",
+  "reasons": [],
+  "scriptIssues": [],
+  "finalState": {
+    "phase": "combat",
+    "wave": 1,
+    "gold": 63,
+    "coreHp": 26,
+    "towers": [
+      {
+        "kind": "mortar",
+        "col": 13,
+        "row": 5
+      },
+      {
+        "kind": "rivet",
+        "col": 4,
+        "row": 6
+      }
+    ],
+    "enemies": 15,
+    "kills": 1,
+    "prep": 0
+  }
+}

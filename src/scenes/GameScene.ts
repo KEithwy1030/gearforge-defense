@@ -10,6 +10,7 @@ import {
 import { createGameSim } from '../view/adapter';
 import type { AudioEngine } from '../ui/audio';
 import { MAPS, isHeatCell, pathCells } from '../sim';
+import { getLanguage } from '../i18n';
 
 export interface SceneHooks {
   onLoadProgress(p: number): void;
@@ -22,24 +23,26 @@ export interface SceneHooks {
 }
 
 // 首屏只载起始 4 塔 + 前期 3 敌（2026-12-24 冷加载再压），其余懒加载
-const TOWER_ASSETS = ['tower-cannon', 'tower-mortar', 'tower-frost', 'tower-arc'];
+const TOWER_ASSETS = ['tower-cannon', 'tower-mortar']; // 首屏预览只用这两座，冰/电懒加载
 const ENEMY_ASSETS = ['enemy-scrap', 'enemy-wheel', 'enemy-tank', 'enemy-drone', 'enemy-splitter', 'enemy-repair', 'enemy-shield', 'enemy-bomber'];
 const SINGLE_ASSETS = [
-  'build-pad', 'path-tile', 'bg-ground', 'decor-gears', 'decor-pipe', 'decor-crates', 'decor-lamp',
+  'decor-gears', 'decor-pipe', 'decor-crates', 'decor-lamp',
   'particle-dot', 'particle-star', 'particle-gear', 'icon-coin',
+  'floor-plate', 'path-track', 'fx-glow', 'fx-muzzle',
 ];
 // 非首屏资产懒加载：Boss 第 10 波、无人机第 7 波、维修蛛第 11 波、专精叠加件 4 级才用。
 const DEFERRED_SHEETS: [string, number][] = [
   ['boss-golem', 256], ['enemy-drone', 128], ['enemy-repair', 128],
   ['enemy-splitter', 128], ['enemy-shield', 128], ['enemy-bomber', 128],
-  ['tower-sniper', 128], ['tower-aura', 128],
+  ['tower-sniper', 128], ['tower-aura', 128], ['tower-frost', 128], ['tower-arc', 128],
+  ['enemy-tank', 128],
 ];
 const DEFERRED_IMAGES = [
   'upgrade-halo', 'upgrade-twinbarrel', 'upgrade-crystals', 'upgrade-banner',
   'fx-shell', 'fx-arc', 'fx-ice', 'fx-explosion', 'fx-mortar-bomb', 'fx-tracer',
-  'fx-aura-ring', 'fx-frost-ring',
+  'fx-aura-ring', 'fx-frost-ring', 'fx-shockwave', 'fx-pillar', 'fx-shard',
 ];
-const FIRST_ENEMY_ASSETS = ['enemy-scrap', 'enemy-wheel', 'enemy-tank'];
+const FIRST_ENEMY_ASSETS = ['enemy-scrap', 'enemy-wheel'];
 const SPEC_OVERLAY: Record<TowerKind, string> = {
   rivet: 'upgrade-twinbarrel', mortar: 'upgrade-banner', cryo: 'upgrade-crystals',
   tesla: 'upgrade-crystals', sniper: 'upgrade-twinbarrel', furnace: 'upgrade-halo', beacon: 'upgrade-banner',
@@ -48,13 +51,35 @@ const PROJ_ASSET: Partial<Record<TowerKind, string>> = {
   rivet: 'fx-shell', mortar: 'fx-mortar-bomb', cryo: 'fx-ice', sniper: 'fx-tracer', furnace: 'fx-shell',
 };
 
+// 每种塔的攻击节奏（r6 爽感重做）：蓄力时长/后坐时长/踢力/压扁量/炮口闪光色，节奏各不相同
+const KIND_FX: Record<TowerKind, { charge: number; recoil: number; kick: number; squash: number; muzzle: number; color: number; frameHold: number }> = {
+  rivet:   { charge: 0.07, recoil: 110, kick: 0.05, squash: 0.10, muzzle: 0.55, color: 0xffc85e, frameHold: 70 },
+  mortar:  { charge: 0.42, recoil: 420, kick: 0.16, squash: 0.30, muzzle: 1.15, color: 0xff9a5e, frameHold: 300 },
+  cryo:    { charge: 0.22, recoil: 240, kick: 0.04, squash: 0.16, muzzle: 0.8,  color: 0x9fd8ff, frameHold: 180 },
+  tesla:   { charge: 0.30, recoil: 200, kick: 0.03, squash: 0.12, muzzle: 0.9,  color: 0x9fe8ff, frameHold: 150 },
+  sniper:  { charge: 0.55, recoil: 460, kick: 0.22, squash: 0.26, muzzle: 1.3,  color: 0xffe9b0, frameHold: 340 },
+  furnace: { charge: 0.30, recoil: 320, kick: 0.10, squash: 0.22, muzzle: 1.0,  color: 0xff7a3c, frameHold: 240 },
+  beacon:  { charge: 0.40, recoil: 360, kick: 0.0,  squash: 0.14, muzzle: 0.9,  color: 0xffd75d, frameHold: 260 },
+};
 interface TowerView {
   c: Phaser.GameObjects.Container;
+  rig: Phaser.GameObjects.Container;
   sprite: Phaser.GameObjects.Sprite;
+  glow: Phaser.GameObjects.Image;
+  baseGlow: Phaser.GameObjects.Image;
+  muzzle: Phaser.GameObjects.Image;
   overlay: Phaser.GameObjects.Image | null;
   pips: Phaser.GameObjects.Graphics;
+  specBeam: Phaser.GameObjects.Graphics | null; // r10 可专精光柱
+  specTag: Phaser.GameObjects.Text | null;
   aura: Phaser.GameObjects.Image | null;
+  kind: TowerKind;
   attackUntil: number;
+  lastFireAt: number;
+  fireT0: number;
+  aimX: number; aimY: number; // 归一化瞄准方向（棋盘像素系）
+  chargeK: number;
+  bornAt: number;
   level: number; spec: string | null; disabled: boolean;
 }
 interface EnemyView {
@@ -63,7 +88,19 @@ interface EnemyView {
   bar: Phaser.GameObjects.Graphics;
   ring: Phaser.GameObjects.Graphics;
   flashUntil: number;
+  hitT0: number; hitAmp: number; knockX: number; knockY: number;
+  ghostFrac: number; barPopUntil: number; bornAt: number;
+  lastX: number; lastY: number;
+  lane: number; scaleV: number; tintV: number; dirX: number; dirY: number;
   kind: EnemyKind;
+  elite: boolean;
+}
+interface ProjView {
+  img: Phaser.GameObjects.Image;
+  halo: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Image | null;
+  reticle: Phaser.GameObjects.Image | null;
+  lastTrailAt: number;
 }
 
 export class GameScene extends Phaser.Scene {
@@ -80,6 +117,7 @@ export class GameScene extends Phaser.Scene {
   private oy = 0;
   private portrait = false; // 竖屏转置棋盘：14 列变竖向，格子 27px -> 43px（390 宽）
   private sheetHold = false; // 建造/塔面板打开时暂停布防倒计时
+  private prepGraceWave = -1; // r10 最后5秒操作宽限已用波次（每波一次，防无限拖）
   private boardC!: Phaser.GameObjects.Container;
   private staticC!: Phaser.GameObjects.Container;
   private rangeG!: Phaser.GameObjects.Graphics;
@@ -92,11 +130,37 @@ export class GameScene extends Phaser.Scene {
   private coreSprite: Phaser.GameObjects.Sprite | null = null;
   private towerViews = new Map<number, TowerView>();
   private enemyViews = new Map<number, EnemyView>();
-  private projViews = new Map<number, Phaser.GameObjects.Image>();
+  private projViews = new Map<number, ProjView>();
+  private trailPool: { img: Phaser.GameObjects.Image; until: number }[] = [];
+  private backdropGears: Phaser.GameObjects.Image[] = [];
+  private lampGlows: Phaser.GameObjects.Image[] = [];
+  private flowDots: Phaser.GameObjects.Image[] = [];
+  private coreGlow: Phaser.GameObjects.Image | null = null;
+  private runKills = 0;
+  private ambientAt = 0;
   private emitters = new Map<string, Phaser.GameObjects.Particles.ParticleEmitter>();
-  private floaters: { text: Phaser.GameObjects.Text; until: number; vy: number }[] = [];
+  private floaters: { text: Phaser.GameObjects.Text; until: number; vy: number; pop: number; popUntil: number; prio: boolean }[] = [];
   private aimMode = false;
   private fxScale = 1;
+  // ---- 特效分级/粒子池（r5）：总活粒子硬上限 + 优先级预留 + fps 自动降级 ----
+  private fxQuality: 'auto' | 'high' | 'low' = 'auto';
+  private peakAlive = 0;
+  private clampedBursts = 0;
+  private ringCount = 0;
+  private coinCount = 0;
+  private killTimes: number[] = [];
+  private lastStreakTier = 0;
+  private lastHitstopAt = 0;
+  private lastShakeAt = 0;
+  private runToken = 0;
+  private fpsEma = 60;
+  private fpsFrames = 0;
+  get fxStats(): { alive: number; cap: number; peakAlive: number; clampedBursts: number; fxScale: number; fps: number } {
+    let alive = 0;
+    for (const em of this.emitters.values()) alive += em.getAliveParticleCount();
+    return { alive, cap: this.particleCap(), peakAlive: this.peakAlive, clampedBursts: this.clampedBursts, fxScale: this.fxScale, fps: Math.round(this.fpsEma) };
+  }
+  private particleCap(): number { return this.fxQuality === 'low' ? 200 : 420; }
   private lastStatePush = 0;
   private lastIntensityPush = 0;
   private prevHp = new Map<number, number>();
@@ -158,22 +222,23 @@ export class GameScene extends Phaser.Scene {
     this.boardC.add([this.staticC, this.rangeG, this.selectG, this.towerC, this.enemyC, this.projC, this.fxC]);
     this.screenC = this.add.container(0, 0).setDepth(50);
 
-    const mkEmitter = (name: string, texture: string, tint: number, blend: string) => {
+    const mkEmitter = (name: string, texture: string, tint: number, blend: string, maxParticles: number) => {
       const em = this.add.particles(0, 0, texture, {
         speed: { min: 40, max: 220 }, lifespan: { min: 280, max: 750 },
         scale: { start: 0.55, end: 0 }, rotate: { min: 0, max: 360 },
-        gravityY: 260, emitting: false, tint,
+        gravityY: 260, emitting: false, tint, maxParticles,
         blendMode: blend === 'ADD' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL,
       });
       em.setDepth(40);
       this.emitters.set(name, em);
     };
-    mkEmitter('amber', 'particle-dot', 0xffc85e, 'ADD');
-    mkEmitter('star', 'particle-star', 0xffd75d, 'ADD');
-    mkEmitter('gear', 'particle-gear', 0xd9a441, 'NORMAL');
-    mkEmitter('red', 'particle-dot', 0xff5a47, 'ADD');
-    mkEmitter('cyan', 'particle-dot', 0x9fd8ff, 'ADD');
-    mkEmitter('smoke', 'particle-dot', 0x8a7a63, 'NORMAL');
+    // 单发射器池上限（合计 620 分配）+ burst() 总活粒子上限 420 双重封顶
+    mkEmitter('amber', 'particle-dot', 0xffc85e, 'ADD', 170);
+    mkEmitter('star', 'particle-star', 0xffd75d, 'ADD', 150);
+    mkEmitter('gear', 'particle-gear', 0xd9a441, 'NORMAL', 130);
+    mkEmitter('red', 'particle-dot', 0xff5a47, 'ADD', 60);
+    mkEmitter('cyan', 'particle-dot', 0x9fd8ff, 'ADD', 60);
+    mkEmitter('smoke', 'particle-dot', 0x8a7a63, 'NORMAL', 50);
 
     for (let i = 0; i < 24; i++) {
       const text = this.add.text(0, 0, '', {
@@ -181,7 +246,7 @@ export class GameScene extends Phaser.Scene {
         stroke: '#2a1a08', strokeThickness: 4,
       }).setOrigin(0.5).setDepth(60).setVisible(false);
       this.screenC.add(text);
-      this.floaters.push({ text, until: 0, vy: 0 });
+      this.floaters.push({ text, until: 0, vy: 0, pop: 0, popUntil: 0, prio: false });
     }
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -217,7 +282,7 @@ export class GameScene extends Phaser.Scene {
       if (!this.textures.exists(key)) this.load.image(key, `assets/${key}.png`);
     }
     this.load.once('complete', () => {
-      for (const a of ['enemy-drone', 'enemy-repair', 'enemy-splitter', 'enemy-shield', 'enemy-bomber']) {
+      for (const a of ['enemy-drone', 'enemy-repair', 'enemy-splitter', 'enemy-shield', 'enemy-bomber', 'enemy-tank']) {
         if (this.textures.exists(a) && !this.anims.exists(`${a}-walk`)) {
           this.anims.create({ key: `${a}-walk`, frames: this.anims.generateFrameNumbers(a, { start: 0, end: 3 }), frameRate: 8, repeat: -1 });
         }
@@ -265,103 +330,303 @@ export class GameScene extends Phaser.Scene {
 
   private drawStatic(force = false): void {
     const gates = this.sim?.state.gates;
-    const key = `${this.cell}|${this.portrait ? 'v' : 'h'}|${gates?.A ? 1 : 0}${gates?.B ? 1 : 0}|${this.preview ? 'p' : 'r'}|${this.currentMap}`;
+    const key = `${this.cell}|${this.portrait ? 'v' : 'h'}|${gates?.A ? 1 : 0}${gates?.B ? 1 : 0}|${this.preview ? 'p' : 'r'}|${this.currentMap}|${this.scale.width}x${this.scale.height}`;
     if (!force && key === this.gateStateKey) return;
     this.gateStateKey = key;
     this.staticC.removeAll(true);
+    this.backdropGears = []; this.lampGlows = []; this.flowDots = [];
     const { width: w, height: h } = this.scale;
-    const bg = this.add.tileSprite(-this.ox + w / 2, -this.oy + h / 2, w, h, 'bg-ground')
-      .setTileScale(0.5).setTint(0x8a7a68).setAlpha(0.85);
-    this.staticC.add(bg);
-    const shade = this.add.rectangle(-this.ox + w / 2, -this.oy + h / 2, w, h, 0x14100c, 0.35);
-    this.staticC.add(shade);
-    // 棋盘静态层烘焙成一张图（路径/建造位/装饰/门），逐帧只画 1 个对象
-    const bake = this.add.container(0, 0);
     const bw = (this.portrait ? ROWS : COLS) * this.cell;
     const bh = (this.portrait ? COLS : ROWS) * this.cell;
-    const boardBg = this.add.rectangle(bw / 2, bh / 2, bw + 10, bh + 10, 0x241a12, 0.94)
-      .setStrokeStyle(2, 0xd9a441, 0.5);
+    // 全屏工厂背景（对标星尘守卫全幅画面）：深色钢板 + 两侧巨型齿轮剪影 + 管道 + 挂灯，填满棋盘外留白
+    const bg = this.add.tileSprite(-this.ox + w / 2, -this.oy + h / 2, w, h, 'floor-plate')
+      .setTileScale(0.85).setTint(0x6b563e).setAlpha(1);
+    this.staticC.add(bg);
+    const shade = this.add.rectangle(-this.ox + w / 2, -this.oy + h / 2, w, h, 0x100b07, 0.2);
+    this.staticC.add(shade);
+    const gearSpots: [number, number, number, number][] = [
+      [-this.ox + w * 0.045, -this.oy + h * 0.3, 230, 0.16], [-this.ox + w * 0.955, -this.oy + h * 0.62, 260, -0.12],
+      [-this.ox + w * 0.09, -this.oy + h * 0.82, 190, -0.2], [-this.ox + w * 0.92, -this.oy + h * 0.16, 180, 0.22],
+    ];
+    for (const [gx, gy, gs, spd] of gearSpots) {
+      const gear = this.add.image(gx, gy, 'decor-gears').setDisplaySize(gs, gs)
+        .setTint(0x7a5f3d).setAlpha(0.42).setData('spd', spd);
+      this.staticC.add(gear); this.backdropGears.push(gear);
+    }
+    // 顶部横梁管道 + 挂灯光晕
+    for (const fy of [0.045, 0.955]) {
+      const pipe = this.add.tileSprite(-this.ox + w / 2, -this.oy + h * fy, w, 34, 'decor-pipe')
+        .setTileScale(0.42, 0.42).setTint(0x86684a).setAlpha(0.7);
+      this.staticC.add(pipe);
+    }
+    for (let i = 0; i < 5; i++) {
+      const lx = -this.ox + w * (0.12 + i * 0.19), ly = -this.oy + h * 0.07;
+      const lamp = this.add.image(lx, ly, 'decor-lamp').setDisplaySize(54, 54).setAlpha(0.95);
+      const glow = this.add.image(lx, ly + 8, 'fx-glow').setDisplaySize(190, 190)
+        .setTint(0xffb36b).setAlpha(0.24).setBlendMode(Phaser.BlendModes.ADD);
+      this.staticC.add([glow, lamp]); this.lampGlows.push(glow);
+    }
+    // 棋盘静态层烘焙：钢板地面棋盘格 + 轨道路径（按走向旋转）+ 黄铜角标建造位 + 装饰密度
+    const bake = this.add.container(0, 0);
+    const boardBg = this.add.rectangle(bw / 2, bh / 2, bw + 14, bh + 14, 0x2e2114, 1)
+      .setStrokeStyle(3, 0xd9a441, 0.85);
     bake.add(boardBg);
-    // 内圈装饰光效（2026-12-24：治内圈暗而空）——两团暖光烘进静态层
-    const glow = this.add.graphics();
-    glow.fillStyle(0xffb36b, 0.1).fillEllipse(this.px(6.5, 2.5), this.py(6.5, 2.5), this.cell * 7.5, this.cell * 2.4);
-    glow.fillStyle(0xff9a5e, 0.12).fillEllipse(this.px(5.5, 5.5), this.py(5.5, 5.5), this.cell * 7.5, this.cell * 2.4);
-    glow.fillStyle(0xffd75d, 0.07).fillEllipse(this.px(10.5, 5.5), this.py(10.5, 5.5), this.cell * 4.5, this.cell * 2.2);
-    bake.add(glow);
-    for (const key2 of pathCells(this.currentMap)) {
+    const paths = pathCells(this.currentMap);
+    for (let c = 0; c < COLS; c++) {
+      for (let r = 0; r < ROWS; r++) {
+        const x = this.px(c, r), y = this.py(c, r);
+        const plate = this.add.image(x, y, 'floor-plate')
+          .setDisplaySize(this.cell, this.cell)
+          .setTint((c + r) % 2 === 0 ? 0xdec39c : 0xc0a37e);
+        bake.add(plate);
+      }
+    }
+    // 暖光池（烘焙）：三团，治内圈空暗
+    const glowG = this.add.graphics();
+    glowG.fillStyle(0xffb36b, 0.22).fillEllipse(this.px(6.5, 2.5), this.py(6.5, 2.5), this.cell * 9, this.cell * 3);
+    glowG.fillStyle(0xff9a5e, 0.24).fillEllipse(this.px(5.5, 5.5), this.py(5.5, 5.5), this.cell * 9, this.cell * 3);
+    glowG.fillStyle(0xffd75d, 0.18).fillEllipse(this.px(11, 6), this.py(11, 6), this.cell * 5.5, this.cell * 2.8);
+    glowG.fillStyle(0xffc85e, 0.16).fillEllipse(this.px(1.5, 3.5), this.py(1.5, 3.5), this.cell * 4, this.cell * 4.5);
+    glowG.fillStyle(0xffb36b, 0.15).fillEllipse(this.px(12, 1.5), this.py(12, 1.5), this.cell * 4.5, this.cell * 3);
+    glowG.fillStyle(0xffe9b0, 0.05).fillEllipse(this.px(6.5, 4), this.py(6.5, 4), this.cell * 13, this.cell * 8);
+    bake.add(glowG);
+    // 路径轨道：邻居判定走向，横/竖/弯道
+    const isP = (c: number, r: number) => paths.has(`${c},${r}`);
+    for (const key2 of paths) {
       const [c, r] = key2.split(',').map(Number);
-      bake.add(this.add.image(this.px(c, r), this.py(c, r), 'path-tile')
-        .setDisplaySize(this.cell, this.cell).setTint(0x9a8468));
+      const vert = (isP(c, r - 1) || isP(c, r + 1)) && !(isP(c - 1, r) && isP(c + 1, r));
+      const img = this.add.image(this.px(c, r), this.py(c, r), 'path-track')
+        .setDisplaySize(this.cell, this.cell).setTint(0xf2dcb2);
+      if (this.portrait ? !vert : vert) img.setRotation(Math.PI / 2);
+      bake.add(img);
     }
     (['A', 'B'] as const).filter((g) => MAPS[this.currentMap].gates[g]).forEach((g) => {
       const open = gates?.[g] ?? false;
       const corr = MAPS[this.currentMap].gates[g]!.corridor;
       for (const cellPos of corr) {
-        bake.add(this.add.image(this.px(cellPos.x, cellPos.y), this.py(cellPos.x, cellPos.y), 'path-tile')
-          .setDisplaySize(this.cell, this.cell)
-          .setTint(open ? 0xffd75d : 0x5a4a38).setAlpha(open ? 0.95 : 0.55));
+        bake.add(this.add.image(this.px(cellPos.x, cellPos.y), this.py(cellPos.x, cellPos.y), 'path-track')
+          .setDisplaySize(this.cell, this.cell).setRotation(this.portrait ? 0 : Math.PI / 2)
+          .setTint(open ? 0x9fe8b2 : 0x6a5844).setAlpha(open ? 1 : 0.8));
       }
       const c0 = corr[0].x, r0 = corr[0].y, c1 = corr[corr.length - 1].x, r1 = corr[corr.length - 1].y;
       bake.add(this.add.image(this.px((c0 + c1) / 2, (r0 + r1) / 2), this.py((c0 + c1) / 2, (r0 + r1) / 2), 'decor-gears')
-        .setDisplaySize(this.cell * 1.15, this.cell * 1.15)
-        .setAlpha(open ? 0.35 : 1).setTint(open ? 0x7dffb2 : 0xffffff));
-      bake.add(this.add.text(this.px((c0 + c1) / 2, (r0 + r1) / 2), this.py((c0 + c1) / 2, (r0 + r1) / 2) - this.cell * 0.62,
-        open ? `${g} +40%` : `${g} \u{1F512}`, {
-          fontFamily: '"Noto Sans SC",sans-serif', fontSize: `${Math.max(11, this.cell * 0.26)}px`,
-          fontStyle: '900', color: open ? '#7dffb2' : '#ffd75d', stroke: '#14100c', strokeThickness: 3,
+        .setDisplaySize(this.cell * 1.2, this.cell * 1.2)
+        .setAlpha(open ? 0.3 : 1).setTint(open ? 0x7dffb2 : 0xffffff));
+      if (!open) { // 锁图标：黄铜锁体+锁梁（不用 emoji）
+        const lx = this.px((c0 + c1) / 2, (r0 + r1) / 2) + this.cell * 0.34;
+        const ly = this.py((c0 + c1) / 2, (r0 + r1) / 2) - this.cell * 0.66;
+        const lg = this.add.graphics();
+        lg.lineStyle(Math.max(2, this.cell * 0.055), 0xffd75d, 1)
+          .strokeRoundedRect(lx - this.cell * 0.09, ly - this.cell * 0.2, this.cell * 0.18, this.cell * 0.2, 5);
+        lg.fillStyle(0xd9a441, 1).fillRoundedRect(lx - this.cell * 0.14, ly - this.cell * 0.05, this.cell * 0.28, this.cell * 0.24, 4);
+        lg.fillStyle(0x2a1a08, 1).fillCircle(lx, ly + this.cell * 0.06, Math.max(2, this.cell * 0.045));
+        bake.add(lg);
+      }
+      bake.add(this.add.text(this.px((c0 + c1) / 2, (r0 + r1) / 2) - (open ? 0 : this.cell * 0.14), this.py((c0 + c1) / 2, (r0 + r1) / 2) - this.cell * 0.66,
+        open ? `${g} +40%` : g, {
+          fontFamily: '"Noto Sans SC",sans-serif', fontSize: `${Math.max(11, this.cell * 0.27)}px`,
+          fontStyle: '900', color: open ? '#7dffb2' : '#ffd75d', stroke: '#14100c', strokeThickness: 4,
         }).setOrigin(0.5));
     });
     const obstacleCells: [number, number][] = (!this.preview && this.sim?.state.obstacles?.length)
       ? this.sim.state.obstacles.map((o) => [o.col, o.row] as [number, number])
       : OBSTACLES;
     const obstacleSet = new Set(obstacleCells.map(([c, r]) => `${c},${r}`));
+    // 建造位：只留黄铜四角标 + 微光底，不再是橙色大方块
+    const padG = this.add.graphics();
     for (let c = 0; c < COLS; c++) {
       for (let r = 0; r < ROWS; r++) {
-        if (!isBuildable(c, r) || obstacleSet.has(`${c},${r}`)) continue;
-        if (pathCells(this.currentMap).has(`${c},${r}`)) continue;
-        bake.add(this.add.image(this.px(c, r), this.py(c, r), 'build-pad')
-          .setDisplaySize(this.cell * 0.92, this.cell * 0.92).setAlpha(0.26));
+        if (!isBuildable(c, r) || obstacleSet.has(`${c},${r}`) || paths.has(`${c},${r}`)) continue;
+        const dc = this.portrait ? r : c, dr = this.portrait ? c : r;
+        const x0 = dc * this.cell, y0 = dr * this.cell, m = this.cell * 0.09, L = this.cell * 0.2;
+        padG.fillStyle(0xffd75d, 0.13).fillRoundedRect(x0 + m, y0 + m, this.cell - m * 2, this.cell - m * 2, 7);
+        // r9 机械底座：深色圆盘+双黄铜环+十字刻线，空建造位也读作工坊机械、非空橄榄格
+        const scx = x0 + this.cell / 2, scy = y0 + this.cell / 2;
+        padG.fillStyle(0x241708, 0.42).fillEllipse(scx, scy + this.cell * 0.1, this.cell * 0.86, this.cell * 0.6);
+        padG.lineStyle(Math.max(2, this.cell * 0.04), 0xd9a441, 0.55)
+          .strokeEllipse(scx, scy + this.cell * 0.1, this.cell * 0.86, this.cell * 0.6);
+        padG.lineStyle(1.5, 0xffe9b0, 0.32)
+          .strokeEllipse(scx, scy + this.cell * 0.1, this.cell * 0.58, this.cell * 0.4);
+        padG.lineStyle(1.5, 0xd9a441, 0.3);
+        padG.lineBetween(scx - this.cell * 0.34, scy + this.cell * 0.1, scx + this.cell * 0.34, scy + this.cell * 0.1);
+        padG.lineBetween(scx, scy - this.cell * 0.14, scx, scy + this.cell * 0.34);
+        padG.fillStyle(0xffd75d, 0.5).fillCircle(scx, scy + this.cell * 0.1, Math.max(2, this.cell * 0.045));
+        padG.lineStyle(Math.max(2, this.cell * 0.045), 0xe8bc5e, 0.85);
+        for (const [cx2, cy2, sx, sy] of [[x0 + m, y0 + m, 1, 1], [x0 + this.cell - m, y0 + m, -1, 1], [x0 + m, y0 + this.cell - m, 1, -1], [x0 + this.cell - m, y0 + this.cell - m, -1, -1]] as const) {
+          padG.lineBetween(cx2, cy2, cx2 + sx * L, cy2);
+          padG.lineBetween(cx2, cy2, cx2, cy2 + sy * L);
+        }
         if (isHeatCell(c, r)) {
-          // 中段热区地块（+20% 伤害）：橙色描边提示，分散第一走廊火力
-          const hg = this.add.graphics();
-          hg.fillStyle(0xff7a3c, 0.16).fillRoundedRect(
-            (this.portrait ? r : c) * this.cell + 3, (this.portrait ? c : r) * this.cell + 3,
-            this.cell - 6, this.cell - 6, 8);
-          hg.lineStyle(2, 0xff9a5e, 0.55).strokeRoundedRect(
-            (this.portrait ? r : c) * this.cell + 3, (this.portrait ? c : r) * this.cell + 3,
-            this.cell - 6, this.cell - 6, 8);
-          bake.add(hg);
+          padG.fillStyle(0xff7a3c, 0.09).fillRoundedRect(x0 + 3, y0 + 3, this.cell - 6, this.cell - 6, 8);
+          padG.lineStyle(2, 0xff9a5e, 0.8).strokeRoundedRect(x0 + 3, y0 + 3, this.cell - 6, this.cell - 6, 8);
         }
       }
     }
+    bake.add(padG);
+    // 路径方向箭头：沿路线每格一个金色小箭头，下半路径同样有引导感
+    const arrowG = this.add.graphics();
+    const routePts = MAPS[this.currentMap].routes[0];
+    for (let i = 1; i < routePts.length; i++) {
+      const a = routePts[i - 1], b = routePts[i];
+      const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+      for (let k2 = 0; k2 < steps; k2++) {
+        const fx2 = a.x + (b.x - a.x) * (k2 + 0.5) / steps;
+        const fy2 = a.y + (b.y - a.y) * (k2 + 0.5) / steps;
+        const cx2 = this.px(fx2, fy2), cy2 = this.py(fx2, fy2);
+        let dx2 = Math.sign(b.x - a.x), dy2 = Math.sign(b.y - a.y);
+        if (this.portrait) { const tmp = dx2; dx2 = dy2; dy2 = tmp; }
+        const L2 = this.cell * 0.16, W2 = this.cell * 0.13;
+        arrowG.fillStyle(0xffd75d, 0.72).fillTriangle(
+          cx2 + dx2 * L2, cy2 + dy2 * L2,
+          cx2 - dx2 * L2 - dy2 * W2, cy2 - dy2 * L2 + dx2 * W2,
+          cx2 - dx2 * L2 + dy2 * W2, cy2 - dy2 * L2 - dx2 * W2);
+      }
+    }
+    bake.add(arrowG);
+    // 下半棋盘环境密度：空建造格 faint 齿轮水印 + 铆钉点（不抢塔、不像塔）
+    const wmG = this.add.graphics();
+    for (let c = 0; c < COLS; c++) {
+      for (let r = 0; r < ROWS; r++) {
+        if (paths.has(`${c},${r}`)) continue;
+        const x = this.px(c, r), y = this.py(c, r);
+        const hash = (c * 31 + r * 17) % 5;
+        // 每格铆钉+钢板接缝，先把暗空填满（路径格不画，保可读性）
+        wmG.fillStyle(0xffe9b0, 0.28);
+        for (const [ox2, oy2] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]] as const) {
+          wmG.fillCircle(x + ox2 * this.cell, y + oy2 * this.cell, Math.max(1.6, this.cell * 0.032));
+        }
+        if (hash === 0) { // 齿轮水印
+          wmG.lineStyle(2, 0xe8bc5e, 0.3).strokeCircle(x, y, this.cell * 0.31);
+          wmG.lineStyle(2, 0xe8bc5e, 0.22).strokeCircle(x, y, this.cell * 0.18);
+          for (let k2 = 0; k2 < 8; k2++) {
+            const ang = k2 * Math.PI / 4 + (c + r) * 0.2;
+            wmG.fillStyle(0xe8bc5e, 0.3).fillCircle(x + Math.cos(ang) * this.cell * 0.31, y + Math.sin(ang) * this.cell * 0.31, 2.4);
+          }
+        } else if (hash === 1) { // 管线槽
+          wmG.lineStyle(Math.max(2, this.cell * 0.05), 0x8a6a44, 0.4)
+            .lineBetween(x - this.cell * 0.42, y + this.cell * 0.28, x + this.cell * 0.42, y + this.cell * 0.28);
+          wmG.fillStyle(0xffc85e, 0.35).fillCircle(x, y + this.cell * 0.28, Math.max(2, this.cell * 0.05));
+        } else if (hash === 2) { // 暖色地灯点
+          wmG.fillStyle(0xffb36b, 0.16).fillCircle(x, y, this.cell * 0.34);
+          wmG.fillStyle(0xffd75d, 0.5).fillCircle(x, y, Math.max(2, this.cell * 0.055));
+        } else if (hash === 3) { // 斜纹钢板
+          wmG.lineStyle(2, 0xd9a441, 0.2);
+          for (let k2 = -1; k2 <= 1; k2++) {
+            wmG.lineBetween(x - this.cell * 0.34, y + k2 * this.cell * 0.2 + this.cell * 0.14,
+              x + this.cell * 0.34, y + k2 * this.cell * 0.2 - this.cell * 0.14);
+          }
+        }
+      }
+    }
+    bake.add(wmG);
+    // 散布小齿轮地贴（空建造格，低透明不冒充塔）
+    for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
+      if (!isBuildable(c, r) || obstacleSet.has(`${c},${r}`) || paths.has(`${c},${r}`)) continue;
+      if ((c * 13 + r * 7) % 3 !== 0) continue;
+      bake.add(this.add.image(this.px(c, r), this.py(c, r), 'decor-gears')
+        .setDisplaySize(this.cell * 0.88, this.cell * 0.88)
+        .setTint(0xd9a441).setAlpha(0.34).setRotation((c * 7 + r * 3) % 6));
+    }
+    for (const [lc, lr] of [[2, 6], [11, 5], [6, 8], [3, 2], [8, 3], [6, 6], [12, 3]] as const) {
+      bake.add(this.add.image(this.px(lc, lr), this.py(lc, lr), 'fx-glow')
+        .setDisplaySize(this.cell * 2.8, this.cell * 2.8).setTint(0xffb36b).setAlpha(0.26)
+        .setBlendMode(Phaser.BlendModes.ADD));
+    }
+    // 障碍装饰：实物 + 地面阴影 + 灯位光晕，密度拉满
     const decorAssets = ['decor-gears', 'decor-pipe', 'decor-crates', 'decor-lamp'];
+    const shadowG = this.add.graphics();
     obstacleCells.forEach(([c, r], i) => {
-      bake.add(this.add.image(this.px(c, r), this.py(c, r) + this.cell * 0.3, decorAssets[i % 4])
-        .setOrigin(0.5, 1).setDisplaySize(this.cell * 1.05, this.cell * 1.05).setAlpha(0.72).setTint(0xc4b096));
+      shadowG.fillStyle(0x000000, 0.4).fillEllipse(this.px(c, r), this.py(c, r) + this.cell * 0.36, this.cell * 0.95, this.cell * 0.3);
+      const isPipe = decorAssets[i % 4] === 'decor-pipe';
+      bake.add(this.add.image(this.px(c, r), this.py(c, r) + this.cell * 0.38, decorAssets[i % 4])
+        .setOrigin(0.5, 1)
+        .setDisplaySize(this.cell * (isPipe ? 0.92 : 1.12), this.cell * (isPipe ? 0.66 : 1.12))
+        .setTint(isPipe ? 0xa89070 : 0xe6d0a8).setAlpha(isPipe ? 0.85 : 1));
+      if (i % 4 === 3) {
+        bake.add(this.add.image(this.px(c, r), this.py(c, r) - this.cell * 0.25, 'fx-glow')
+          .setDisplaySize(this.cell * 2.6, this.cell * 2.6).setTint(0xffb36b).setAlpha(0.32)
+          .setBlendMode(Phaser.BlendModes.ADD));
+      }
     });
+    bake.add(shadowG);
+    // 入口警示条纹 + 熔炉口
     const entry = MAPS[this.currentMap].routes[0][1] ?? { x: 0, y: 1 };
-    bake.add(this.add.image(this.px(Math.max(0, entry.x), entry.y) - this.cell * 0.35, this.py(Math.max(0, entry.x), entry.y) + this.cell * 0.3, 'decor-pipe')
-      .setOrigin(0.5, 1).setDisplaySize(this.cell * 1.4, this.cell * 1.4).setTint(0xff9a7a));
+    const stripeG = this.add.graphics();
+    const ex = this.px(Math.max(0, entry.x), entry.y) - this.cell * 0.5;
+    const ey = this.py(Math.max(0, entry.x), entry.y) - this.cell * 0.5;
+    for (let i = 0; i < 6; i++) {
+      stripeG.fillStyle(i % 2 ? 0x1d140d : 0xffc85e, 0.9)
+        .fillTriangle(ex, ey + i * this.cell / 6, ex, ey + (i + 1) * this.cell / 6, ex + this.cell * 0.16, ey + (i + 0.5) * this.cell / 6);
+    }
+    bake.add(stripeG);
+    bake.add(this.add.image(this.px(Math.max(0, entry.x), entry.y) - this.cell * 0.3, this.py(Math.max(0, entry.x), entry.y) + this.cell * 0.34, 'decor-pipe')
+      .setOrigin(0.5, 1).setDisplaySize(this.cell * 1.05, this.cell * 0.78).setTint(0xa88a72).setAlpha(0.85));
+    bake.add(this.add.image(this.px(Math.max(0, entry.x), entry.y) - this.cell * 0.3, this.py(Math.max(0, entry.x), entry.y) - this.cell * 0.15, 'fx-glow')
+      .setDisplaySize(this.cell * 2.2, this.cell * 2.2).setTint(0xff5a47).setAlpha(0.3)
+      .setBlendMode(Phaser.BlendModes.ADD));
+    // 四角铆钉框 + 边缘暗角
+    const frameG = this.add.graphics();
+    frameG.lineStyle(2, 0xffe9b0, 0.35).strokeRect(4, 4, bw - 8, bh - 8);
+    for (let i = 0; i <= 14; i++) {
+      frameG.fillStyle(0xd9a441, 0.8).fillCircle(10 + i * (bw - 20) / 14, 10, 3);
+      frameG.fillStyle(0xd9a441, 0.8).fillCircle(10 + i * (bw - 20) / 14, bh - 10, 3);
+    }
+    bake.add(frameG);
     const rt = this.add.renderTexture(0, 0, bw, bh).setOrigin(0, 0);
     rt.draw(bake);
     bake.destroy(true);
     this.staticC.add(rt);
-    // 核心（呼吸动画，动态层）
+    // 路径能量流光点（动态）：沿路线流动，指示敌潮方向
+    for (let i = 0; i < 26; i++) {
+      const dot = this.add.image(0, 0, 'fx-glow').setDisplaySize(this.cell * 0.5, this.cell * 0.5)
+        .setTint(0xffc85e).setAlpha(0.4).setBlendMode(Phaser.BlendModes.ADD).setData('t', i / 26);
+      this.staticC.add(dot); this.flowDots.push(dot);
+    }
+    // 核心光晕 + 呼吸动画
+    this.coreGlow = this.add.image(this.px(this.coreCell[0], this.coreCell[1]), this.py(this.coreCell[0], this.coreCell[1]) - this.cell * 0.25, 'fx-glow')
+      .setDisplaySize(this.cell * 3.4, this.cell * 3.4).setTint(0xff9a5e).setAlpha(0.4)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.staticC.add(this.coreGlow);
     this.coreSprite = this.add.sprite(this.px(this.coreCell[0], this.coreCell[1]), this.py(this.coreCell[0], this.coreCell[1]) + this.cell * 0.42, 'core-heart')
-      .setOrigin(0.5, 1).setDisplaySize(this.cell * 2.0, this.cell * 2.0);
+      .setOrigin(0.5, 1).setDisplaySize(this.cell * 2.05, this.cell * 2.05);
     this.coreSprite.play('core-pulse');
     this.staticC.add(this.coreSprite);
-    // 推荐建造位幽灵圈
+    // 推荐建造位幽灵圈（r7）：金色塔影+双圈+弹跳箭头，一眼可见；位置分散上下半棋盘
     this.ghostRings = [];
-    if (!this.preview && this.sim && this.sim.state.towers.length < 2 && this.sim.state.wave <= 2) {
-      for (const [c, r] of RECOMMENDED_SPOTS) {
+    void RECOMMENDED_SPOTS;
+    if (!this.preview && this.sim && this.sim.state.towers.length < 3 && this.sim.state.wave <= 3) {
+      const spots: [number, number, TowerKind][] = [[9, 3, 'mortar'], [4, 6, 'rivet'], [11, 6, 'rivet']];
+      let primary = true;
+      for (const [c, r, kind] of spots) {
         if (this.sim.state.towers.some((t) => t.col === c && t.row === r)) continue;
+        if ((this.sim.state.obstacles ?? []).some((o) => o.col === c && o.row === r)) continue;
+        const x = this.px(c, r), y = this.py(c, r);
         const g = this.add.graphics();
-        g.lineStyle(3, 0xffd75d, 0.95).strokeCircle(this.px(c, r), this.py(c, r), this.cell * 0.46);
-        g.fillStyle(0xffd75d, 0.18).fillCircle(this.px(c, r), this.py(c, r), this.cell * 0.46);
-        this.staticC.add(g);
-        this.ghostRings.push(g);
-        this.tweens.add({ targets: g, alpha: 0.25, duration: 550, yoyo: true, repeat: -1 });
+        g.fillStyle(0xffd75d, primary ? 0.3 : 0.16).fillCircle(x, y, this.cell * 0.5);
+        g.lineStyle(Math.max(3, this.cell * 0.07), 0xffe9b0, 1).strokeCircle(x, y, this.cell * 0.5);
+        g.lineStyle(2, 0xff9a3c, 0.95).strokeCircle(x, y, this.cell * 0.38);
+        this.staticC.add(g); this.ghostRings.push(g);
+        const glow = this.add.image(x, y, 'fx-glow').setDisplaySize(this.cell * 2.1, this.cell * 2.1)
+          .setTint(0xffc85e).setAlpha(primary ? 0.55 : 0.16).setBlendMode(Phaser.BlendModes.ADD);
+        this.staticC.add(glow);
+        const ghost = this.add.sprite(x, y + this.cell * 0.36, towerDisplay(kind).asset)
+          .setOrigin(0.5, 1).setDisplaySize(this.cell * 1.3, this.cell * 1.3)
+          .setTint(0xffd75d).setAlpha(primary ? 0.62 : 0.3);
+        this.staticC.add(ghost);
+        // 弹跳箭头（主推荐位）
+        const arrow = this.add.graphics();
+        if (!primary) arrow.setAlpha(0.45);
+        arrow.fillStyle(0xffd75d, 1).lineStyle(2, 0x6b4a12, 1);
+        const aw = this.cell * 0.3, ah = this.cell * 0.34, ay = y - this.cell * 1.05;
+        arrow.fillTriangle(x - aw / 2, ay, x + aw / 2, ay, x, ay + ah);
+        arrow.strokeTriangle(x - aw / 2, ay, x + aw / 2, ay, x, ay + ah);
+        this.staticC.add(arrow);
+        const star = this.add.image(x, y + this.cell * 0.52, 'particle-star')
+          .setDisplaySize(this.cell * 0.42, this.cell * 0.42).setTint(0xffd75d);
+        this.staticC.add(star);
+        this.tweens.add({ targets: [g, glow, ghost], alpha: primary ? 0.5 : 0.22, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: arrow, y: this.cell * 0.16, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        primary = false;
       }
     }
   }
@@ -369,7 +634,7 @@ export class GameScene extends Phaser.Scene {
   // ---------- 预览（标题屏战场） ----------
   private buildPreview(): void {
     const spots: [TowerKind, number, number][] = [
-      ['rivet', 5, 2], ['mortar', 8, 3], ['cryo', 4, 6], ['tesla', 9, 5], ['tesla', 2, 2], ['rivet', 11, 6],
+      ['rivet', 5, 2], ['mortar', 9, 3], ['mortar', 4, 6], ['rivet', 11, 6], ['rivet', 2, 5], ['mortar', 8, 5],
     ];
     for (const [kind, c, r] of spots) {
       const s = this.add.sprite(this.px(c, r), this.py(c, r) + this.cell * 0.34, towerDisplay(kind).asset)
@@ -378,11 +643,13 @@ export class GameScene extends Phaser.Scene {
       this.towerC.add(s);
       this.previewTowers.push(s);
     }
-    const kinds: EnemyKind[] = ['scrapper', 'runner', 'scrapper', 'plated', 'runner', 'scrapper', 'plated', 'runner'];
+    const kinds: EnemyKind[] = ['scrapper', 'runner', 'scrapper', 'runner', 'scrapper', 'runner', 'scrapper', 'runner'];
     kinds.forEach((kind, i) => {
       const asset = ENEMIES[kind].asset;
       const s = this.add.sprite(0, 0, asset).setOrigin(0.5, 1);
       s.play(`${asset}-walk`);
+      s.anims.setProgress((i % 4) / 4);
+      s.setTint([0xffffff, 0xffe2c4, 0xd8e6ff, 0xffd2c2][i % 4]);
       const bar = this.add.graphics();
       this.enemyC.add([s, bar]);
       this.previewEnemies.push({ sprite: s, bar, t: i / kinds.length, speed: 1 / 26, kind });
@@ -410,6 +677,8 @@ export class GameScene extends Phaser.Scene {
   get inPreview(): boolean { return this.preview; }
 
   startRun(config: RunConfig, seed: number): void {
+    this.runToken++;
+    this.killTimes = []; this.lastStreakTier = 0; this.runKills = 0;
     this.clearPreview();
     this.clearEntities();
     this.currentMap = config.mapId;
@@ -417,6 +686,7 @@ export class GameScene extends Phaser.Scene {
     this.sim = createGameSim(config, seed);
     this.preview = false;
     this.paused = false;
+    this.prepGraceWave = -1;
     this.acc = 0;
     this.prevHp.clear();
     this.gateStateKey = '';
@@ -425,6 +695,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   stopToPreview(): void {
+    this.runToken++;
+    this.killTimes = []; this.lastStreakTier = 0;
     this.sim = null;
     this.currentMap = 'sCurve';
     this.coreCell = CORE_CELL;
@@ -437,10 +709,28 @@ export class GameScene extends Phaser.Scene {
   }
 
   setPaused(p: boolean): void { this.paused = p; }
-  setSheetHold(on: boolean): void { this.sheetHold = on; }
+  setSheetHold(on: boolean): void {
+    const was = this.sheetHold;
+    this.sheetHold = on;
+    // r10 面板在最后5秒关掉：倒计时补回5秒再走，不瞬间自动开波打断操作；
+    // 已暂停（paused）则保持暂停，本函数绝不解除暂停。
+    if (was && !on) this.prepGraceTopUp();
+  }
+
+  /** r10 布防最后5秒宽限：玩家正在操作（关面板/花钱/建造）时把倒计时补回5秒，每波一次。 */
+  private prepGraceTopUp(): void {
+    const s = this.sim?.state;
+    if (!s || s.phase !== 'prep' || this.paused) return;
+    if (s.prepSecondsLeft > 5 || s.prepSecondsLeft > 900) return;
+    if (this.prepGraceWave === s.wave) return;
+    this.prepGraceWave = s.wave;
+    (s as { prepSecondsLeft: number }).prepSecondsLeft = 5; // 快照只读标记，底层 sim 字段可写
+    this.pushState(true);
+  }
   get isPaused(): boolean { return this.paused; }
   setSpeed(n: number): void { this.speed = n; }
   setFxQuality(q: 'auto' | 'high' | 'low'): void {
+    this.fxQuality = q;
     this.fxScale = q === 'low' ? 0.4 : 1;
   }
   setAimMode(on: boolean): void { this.aimMode = on; }
@@ -477,6 +767,10 @@ export class GameScene extends Phaser.Scene {
   dispatch(action: PlayerAction): SimEvent[] {
     if (!this.sim) return [];
     const events = this.sim.dispatch(action);
+    // r10 最后5秒还在花钱/建造/升级（含一键快花）：补5秒宽限，别自动开波打断
+    const spendy = ['build', 'upgrade', 'chooseSpec', 'overcharge', 'overchargeAll',
+      'buyCorePlating', 'chooseOverloadBranch', 'placeWager'].includes(action.type);
+    if (spendy && !events.some((e) => e.type === 'actionRejected')) this.prepGraceTopUp();
     this.processEvents(events);
     this.pushState(true);
     return events;
@@ -485,7 +779,7 @@ export class GameScene extends Phaser.Scene {
   private clearEntities(): void {
     for (const v of this.towerViews.values()) v.c.destroy();
     for (const v of this.enemyViews.values()) v.c.destroy();
-    for (const v of this.projViews.values()) v.destroy();
+    for (const v of this.projViews.values()) { v.img.destroy(); v.halo.destroy(); v.shadow?.destroy(); v.reticle?.destroy(); }
     this.towerViews.clear(); this.enemyViews.clear(); this.projViews.clear();
     this.selectedCell = null; this.rangePreview = null;
     this.drawRangePreview(); this.drawSelection();
@@ -493,6 +787,17 @@ export class GameScene extends Phaser.Scene {
 
   // ---------- 主循环 ----------
   update(time: number, deltaMs: number): void {
+    // fps 自动降级（auto 档）：持续掉帧逐级压粒子量，回稳再逐级恢复
+    if (deltaMs > 0 && deltaMs < 250) {
+      this.fpsEma += (1000 / deltaMs - this.fpsEma) * 0.04;
+      if (this.fxQuality === 'auto' && ++this.fpsFrames >= 90) {
+        this.fpsFrames = 0;
+        if (this.fpsEma < 32) this.fxScale = Math.max(0.3, this.fxScale - 0.25);
+        else if (this.fpsEma < 46) this.fxScale = Math.max(0.45, this.fxScale - 0.15);
+        else if (this.fpsEma > 57 && this.fxScale < 1) this.fxScale = Math.min(1, this.fxScale + 0.15);
+      }
+    }
+    this.updateAmbient(time, deltaMs);
     if (this.preview) {
       this.updatePreview(time, deltaMs);
       return;
@@ -501,7 +806,9 @@ export class GameScene extends Phaser.Scene {
     const prepHeld = this.sheetHold && this.sim.state.phase === 'prep';
     if (!this.paused && !prepHeld) {
       const slowmo = time < this.slowmoUntil ? 0.3 : 1;
-      this.acc += Math.min(0.1, deltaMs / 1000) * this.speed * slowmo;
+      // r9：布防倒计时按真实秒走，3x 只加速战斗、不加速自动开波（面板打开另有 sheetHold 全暂停）
+      const effSpeed = this.sim.state.phase === 'prep' ? 1 : this.speed;
+      this.acc += Math.min(0.1, deltaMs / 1000) * effSpeed * slowmo;
       let steps = 0;
       const batch: SimEvent[] = [];
       while (this.acc >= 1 / 30 && steps < 14) {
@@ -550,13 +857,17 @@ export class GameScene extends Phaser.Scene {
         }
         d -= segs[i];
       }
-      const size = ENEMIES[e.kind].size * (this.cell / 64) * 1.32;
+      const size = ENEMIES[e.kind].size * (this.cell / 64) * 1.32 * (0.9 + (this.previewEnemies.indexOf(e) % 5) * 0.055);
       e.sprite.setPosition(this.px(x, y), this.py(x, y) + this.cell * 0.34 + Math.sin(time / 180 + e.t * 40) * 2)
         .setDisplaySize(size, size);
     }
     this.previewTowers.forEach((s, i) => {
-      s.setRotation(Math.sin(time / 1400 + i * 1.7) * 0.35);
-      if (Math.floor(time / 900 + i) % 3 === 0) s.setFrame(1); else s.setFrame(0);
+      const ph = time / 620 + i * 1.7;
+      s.setRotation(Math.sin(ph * 0.4) * 0.05);
+      const base = this.cell * 1.45;
+      const firing = Math.sin(ph) > 0.86;
+      s.setDisplaySize(base * (firing ? 1.1 : 1 + Math.sin(ph) * 0.02), base * (firing ? 0.88 : 1 - Math.sin(ph) * 0.015));
+      s.setFrame(firing ? 1 : 0);
     });
   }
 
@@ -569,19 +880,71 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ---------- 事件表现 ----------
-  private burst(name: string, x: number, y: number, n: number): void {
+  private burst(name: string, x: number, y: number, n: number, priority = false): void {
     const em = this.emitters.get(name);
     if (!em) return;
-    em.explode(Math.max(1, Math.round(n * this.fxScale)), this.ox + x, this.oy + y);
+    let alive = 0;
+    for (const e of this.emitters.values()) alive += e.getAliveParticleCount();
+    // 普通特效只能用 cap-80，预留 80 给暴击/精英/Boss/大演出，满池时小火花先被裁
+    const budget = (priority ? this.particleCap() : this.particleCap() - 80) - alive;
+    let want = Math.max(1, Math.round(n * this.fxScale));
+    if (want > budget) { this.clampedBursts++; want = budget; }
+    if (want <= 0) return;
+    em.explode(want, this.ox + x, this.oy + y);
+    if (alive + want > this.peakAlive) this.peakAlive = alive + want;
   }
 
-  private floater(x: number, y: number, text: string, color: string, size: number): void {
-    const f = this.floaters.find((o) => o.until <= performance.now()) ?? this.floaters[0];
-    f.text.setText(text).setColor(color)
+  /** 冲击波光环（棋盘坐标）：并发上限 12，普通环满了直接跳过不遮棋盘。 */
+  private ringFx(x: number, y: number, rCells: number, color: number, alpha = 0.8, dur = 320, priority = false): void {
+    if (this.ringCount >= (priority ? 16 : 12)) return;
+    this.ringCount++;
+    const g = this.add.graphics();
+    this.fxC.add(g);
+    g.setPosition(x, y);
+    g.lineStyle(Math.max(2, this.cell * 0.06), color, alpha)
+      .strokeCircle(0, 0, Math.max(6, rCells * this.cell));
+    g.setScale(0.25);
+    this.tweens.add({
+      targets: g, scaleX: 1, scaleY: 1, alpha: 0, duration: dur, ease: 'Cubic.easeOut',
+      onComplete: () => { this.ringCount--; g.destroy(); },
+    });
+  }
+
+  private shakeFx(dur: number, intensity: number, force = false): void {
+    const now = performance.now();
+    if (!force && now - this.lastShakeAt < 280) return; // 震屏节流，防连续击杀抖个不停
+    this.lastShakeAt = now;
+    this.cameras.main.shake(dur, intensity);
+  }
+
+  /** 顿帧感：短暂慢动作。节流防暴击连发把游戏拖成幻灯片。 */
+  private hitstop(ms: number, minGapMs: number): void {
+    const now = performance.now();
+    if (now - this.lastHitstopAt < minGapMs) return;
+    this.lastHitstopAt = now;
+    this.slowmoUntil = Math.max(this.slowmoUntil, now + ms);
+  }
+
+  private floater(x: number, y: number, text: string, color: string, size: number,
+    opts: { life?: number; pop?: number; prio?: boolean } = {}): void {
+    const now = performance.now();
+    // 普通伤害字同屏封顶 9 个，超了直接丢弃（暴击/赏金/横幅 prio 不受限），防叠压糊团
+    if (!opts.prio && this.floaters.filter((o) => o.until > now && !o.prio).length >= 9) return;
+    // 优先空位；满池时普通字偷最旧的普通字，绝不顶掉暴击/赏金/连杀字
+    let f = this.floaters.find((o) => o.until <= now);
+    if (!f) {
+      const pool = opts.prio ? this.floaters : this.floaters.filter((o) => !o.prio);
+      f = (pool.length ? pool : this.floaters).reduce((a, b) => (a.until <= b.until ? a : b));
+    }
+    f.text.setText(text).setColor(color).setStroke('#2a1503', size >= 30 ? 8 : size >= 22 ? 6 : 4)
       .setFontSize(Math.max(12, size * (this.cell / 64)))
-      .setPosition(this.ox + x, this.oy + y).setAlpha(1).setVisible(true).setScale(1);
-    f.until = performance.now() + 850;
+      .setPosition(this.ox + x, this.oy + y).setAlpha(1).setVisible(true)
+      .setScale(1 + (opts.pop ?? 0));
+    f.until = now + (opts.life ?? 850);
     f.vy = -46;
+    f.pop = opts.pop ?? 0;
+    f.popUntil = now + 190;
+    f.prio = !!opts.prio;
   }
 
   private updateFloaters(time: number, deltaMs: number): void {
@@ -590,6 +953,11 @@ export class GameScene extends Phaser.Scene {
       if (!f.text.visible) continue;
       if (now > f.until) { f.text.setVisible(false); continue; }
       f.text.y += (f.vy * deltaMs) / 1000;
+      if (f.pop > 0) {
+        const k = Math.max(0, (f.popUntil - now) / 190);
+        f.text.setScale(1 + f.pop * k * k);
+        if (k === 0) f.pop = 0;
+      }
       const left = f.until - now;
       if (left < 300) f.text.setAlpha(left / 300);
     }
@@ -630,6 +998,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private coinFly(x: number, y: number): void {
+    if (this.coinCount >= 10) return; // 连杀时金币雨封顶，赏金飘字照常
+    this.coinCount++;
     const coin = this.add.image(this.ox + x, this.oy + y, 'icon-coin')
       .setDisplaySize(26, 26).setDepth(65);
     this.screenC.add(coin);
@@ -637,8 +1007,159 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({
       targets: coin, x: target.x, y: target.y, scaleX: 0.5, scaleY: 0.5,
       duration: 480, ease: 'Cubic.easeIn',
-      onComplete: () => { coin.destroy(); this.audio.playSfx('coin'); this.hooks.onCoinArrive(); },
+      onComplete: () => { this.coinCount--; coin.destroy(); this.audio.playSfx('coin'); this.hooks.onCoinArrive(); },
     });
+  }
+
+
+  // ---------- r6 大演出助手 ----------
+  private pillarFx(x: number, y: number, color: number, hCells = 3.2, wCells = 0.9, dur = 620): void {
+    if (!this.textures.exists('fx-pillar')) return;
+    const img = this.add.image(x, y + this.cell * 0.3, 'fx-pillar').setOrigin(0.5, 1)
+      .setDisplaySize(wCells * this.cell, hCells * this.cell).setTint(color)
+      .setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
+    this.fxC.add(img);
+    this.tweens.add({ targets: img, alpha: 0.62, duration: dur * 0.22, ease: 'Cubic.easeOut' });
+    this.tweens.add({
+      targets: img, alpha: 0, scaleX: img.scaleX * 1.7, delay: dur * 0.3, duration: dur * 0.7,
+      ease: 'Cubic.easeIn', onComplete: () => img.destroy(),
+    });
+  }
+
+  private shockwaveFx(x: number, y: number, rCells: number, color: number, dur = 520): void {
+    if (!this.textures.exists('fx-shockwave')) { this.ringFx(x, y, rCells, color, 0.9, dur, true); return; }
+    const img = this.add.image(x, y, 'fx-shockwave').setTint(color).setAlpha(0.6)
+      .setDisplaySize(this.cell * 0.6, this.cell * 0.6).setBlendMode(Phaser.BlendModes.ADD);
+    this.fxC.add(img);
+    this.tweens.add({
+      targets: img, displayWidth: rCells * 2 * this.cell, displayHeight: rCells * 1.35 * this.cell,
+      alpha: 0, duration: dur, ease: 'Cubic.easeOut', onComplete: () => img.destroy(),
+    });
+  }
+
+  private particleRain(n: number, color: 'star' | 'amber' = 'star'): void {
+    const bw = (this.portrait ? ROWS : COLS) * this.cell;
+    for (let i = 0; i < 6; i++) {
+      this.time.delayedCall(i * 110, () => {
+        if (this.preview) return;
+        this.burst(color, Math.random() * bw, -this.cell * 0.4 + Math.random() * this.cell, Math.ceil(n / 6), true);
+      });
+    }
+  }
+
+  private centerBanner(text: string, color = '#ffd75d', size = 44): void {
+    const bw = (this.portrait ? ROWS : COLS) * this.cell;
+    const bh = (this.portrait ? COLS : ROWS) * this.cell;
+    // 横幅固定棋盘上部 18%（特效糊团在中下部），prio 飘字 depth 最高不被盖
+    this.floater(bw / 2, bh * 0.18, text, color, size, { life: 1500, pop: 0.8, prio: true });
+  }
+
+  /** 塔开火完整序列：炮口闪光 + 后坐形变触发 + 弹壳/火花。towerFired 与弹道生成双路去重。 */
+  private fireFx(v: TowerView, targetX: number, targetY: number): void {
+    const now = performance.now();
+    if (now - v.lastFireAt < 80) return;
+    v.lastFireAt = now;
+    v.fireT0 = now;
+    const fx = KIND_FX[v.kind];
+    v.attackUntil = now + fx.frameHold;
+    v.sprite.setFrame(1);
+    const dx = this.px(targetX, targetY) - v.c.x;
+    const dy = this.py(targetX, targetY) - v.c.y;
+    const len = Math.hypot(dx, dy) || 1;
+    v.aimX = dx / len; v.aimY = dy / len;
+    v.sprite.setFlipX(dx < -4);
+    // 炮口闪光：朝目标方向偏移到塔身前上方
+    v.muzzle.setPosition(v.aimX * this.cell * 0.42, -this.cell * 0.72 + v.aimY * this.cell * 0.2)
+      .setRotation(Math.atan2(v.aimY, v.aimX) + (Math.random() - 0.5) * 0.4)
+      .setDisplaySize(this.cell * fx.muzzle * 1.5, this.cell * fx.muzzle * 1.5)
+      .setTint(fx.color).setAlpha(1).setVisible(true);
+    const mx = v.c.x + v.aimX * this.cell * 0.45, my = v.c.y - this.cell * 0.7;
+    if (v.kind === 'mortar' || v.kind === 'furnace') {
+      this.burst('smoke', mx, my, 5);
+      this.ringFx(v.c.x, v.c.y + this.cell * 0.3, 0.55, 0xffc85e, 0.5, 260);
+      this.shakeFx(90, 0.0016);
+    } else if (v.kind === 'tesla') {
+      this.burst('cyan', mx, my, 6);
+    } else if (v.kind === 'cryo') {
+      this.burst('cyan', mx, my, 4);
+    } else if (v.kind === 'sniper') {
+      this.burst('amber', mx, my, 7);
+      this.shakeFx(80, 0.0014);
+    } else if (v.kind === 'rivet') {
+      if (Math.random() < 0.6) this.burst('gear', mx, my, 1); // 弹壳
+    }
+    this.audio.playSfx(`fire-${v.kind}`);
+  }
+
+  /** 敌人死亡碎裂：克隆精灵压扁消散 + 碎片飞散，按等级分级。 */
+  private deathGhost(ev: { enemyId: number; kind: EnemyKind; x: number; y: number }, tier: number): void {
+    const v = this.enemyViews.get(ev.enemyId);
+    const x = this.px(ev.x, ev.y), y = this.py(ev.x, ev.y);
+    if (v) {
+      const ghost = this.add.sprite(x, y + this.cell * 0.34, v.sprite.texture.key, v.sprite.frame.name)
+        .setOrigin(0.5, 1).setDisplaySize(v.sprite.displayWidth, v.sprite.displayHeight)
+        .setFlipX(v.sprite.flipX).setTintFill(0xffe9b0);
+      this.fxC.add(ghost);
+      this.tweens.add({
+        targets: ghost, alpha: 0, scaleX: ghost.scaleX * (1.25 + tier * 0.15), scaleY: ghost.scaleY * 0.45,
+        y: ghost.y + this.cell * 0.12, duration: 300 + tier * 90, ease: 'Cubic.easeOut',
+        onComplete: () => ghost.destroy(),
+      });
+      v.c.destroy(); this.enemyViews.delete(ev.enemyId);
+    }
+    const shards = tier === 3 ? 14 : tier === 2 ? 9 : tier === 1 ? 6 : 4;
+    for (let i = 0; i < shards; i++) {
+      if (!this.textures.exists('fx-shard')) break;
+      const sh = this.add.image(x, y - this.cell * 0.2, 'fx-shard')
+        .setDisplaySize(this.cell * (0.16 + Math.random() * 0.22), this.cell * (0.16 + Math.random() * 0.22))
+        .setTint([0xd9a441, 0x8a7a63, 0xffc85e, 0x6a5844][i % 4])
+        .setRotation(Math.random() * Math.PI * 2);
+      this.fxC.add(sh);
+      const ang = Math.random() * Math.PI * 2, dist = this.cell * (0.5 + Math.random() * (0.7 + tier * 0.4));
+      this.tweens.add({
+        targets: sh, x: x + Math.cos(ang) * dist, y: y + Math.abs(Math.sin(ang)) * dist * 0.5 + this.cell * 0.25,
+        rotation: sh.rotation + (Math.random() - 0.5) * 9, alpha: 0,
+        duration: 420 + Math.random() * 260, ease: 'Cubic.easeOut', onComplete: () => sh.destroy(),
+      });
+    }
+  }
+
+  /** 环境动效：背景齿轮慢转、挂灯呼吸、路径流光、核心光晕、余烬上浮（粒子上限内）。 */
+  private updateAmbient(time: number, deltaMs: number): void {
+    for (const g of this.backdropGears) g.rotation += (g.getData('spd') as number) * deltaMs / 1000;
+    this.lampGlows.forEach((g, i) => g.setAlpha(0.13 + Math.sin(time / 700 + i * 1.9) * 0.045));
+    if (this.coreGlow) {
+      const k = 1 + Math.sin(time / 520) * 0.14;
+      this.coreGlow.setDisplaySize(this.cell * 3.4 * k, this.cell * 3.4 * k)
+        .setAlpha(0.34 + Math.sin(time / 520) * 0.1);
+    }
+    const route = MAPS[this.currentMap].routes[0];
+    const segs: number[] = []; let total = 0;
+    for (let i = 1; i < route.length; i++) {
+      const d = Math.hypot(route[i].x - route[i - 1].x, route[i].y - route[i - 1].y);
+      segs.push(d); total += d;
+    }
+    for (const dot of this.flowDots) {
+      let t = ((dot.getData('t') as number) + deltaMs / 26000) % 1;
+      dot.setData('t', t);
+      let d = t * total, x = route[0].x, y = route[0].y;
+      for (let i = 0; i < segs.length; i++) {
+        if (d <= segs[i]) {
+          const f = segs[i] === 0 ? 0 : d / segs[i];
+          x = route[i].x + (route[i + 1].x - route[i].x) * f;
+          y = route[i].y + (route[i + 1].y - route[i].y) * f;
+          break;
+        }
+        d -= segs[i];
+      }
+      dot.setPosition(this.px(x, y), this.py(x, y)).setAlpha(0.34 + Math.sin(time / 300 + t * 40) * 0.07);
+    }
+    if (time - this.ambientAt > 420 && this.fxScale > 0.45) {
+      this.ambientAt = time;
+      const bw = (this.portrait ? ROWS : COLS) * this.cell;
+      const bh = (this.portrait ? COLS : ROWS) * this.cell;
+      this.burst('amber', Math.random() * bw, bh * (0.55 + Math.random() * 0.45), 1);
+    }
   }
 
   private processEvents(events: SimEvent[]): void {
@@ -646,66 +1167,195 @@ export class GameScene extends Phaser.Scene {
     const state = this.sim.state;
     const firedTowers = new Set<number>();
     const damagedIds = new Set<number>();
+    // 单批事件上限：3 倍速一帧可积十几步模拟，小火花/飘字超量自动降级，暴击与击杀不受限
+    let hitFxBatch = 0;
+    let floaterBatch = 0;
+    const tierOf = (kind: EnemyKind, elite?: boolean): number =>
+      kind === 'juggernaut' || kind === 'rustKing' ? 3 : elite ? 2 : ENEMIES[kind].size >= 72 ? 1 : 0;
     for (const ev of events) {
       switch (ev.type) {
         case 'towerFired': {
           firedTowers.add(ev.towerId);
           const v = this.towerViews.get(ev.towerId);
-          if (v) {
-            v.attackUntil = performance.now() + 150;
-            v.sprite.setFrame(1);
-            v.sprite.setRotation(Math.atan2(
-              this.py(ev.targetX, ev.targetY) - this.py(ev.x, ev.y),
-              this.px(ev.targetX, ev.targetY) - this.px(ev.x, ev.y)) * 0.55);
-          }
-          if (ev.kind === 'mortar' || ev.kind === 'furnace') this.audio.playSfx('explosion');
-          else if (ev.kind === 'tesla') this.audio.playSfx('skill');
-          else this.audio.playSfx('shoot');
+          if (v) this.fireFx(v, ev.targetX, ev.targetY);
           break;
         }
         case 'damage': {
           damagedIds.add(ev.enemyId);
           const v = this.enemyViews.get(ev.enemyId);
-          if (v) v.flashUntil = performance.now() + 80;
-          if (ev.amount >= 8 || ev.crit) {
-            const size = ev.crit ? 30 : ev.amount < 50 ? 15 : ev.amount <= 200 ? 20 : 27;
-            this.floater(this.px(ev.x, ev.y) + (Math.random() - 0.5) * 18, this.py(ev.x, ev.y) - this.cell * 0.4,
-              ev.crit ? `${ev.amount}!` : `${ev.amount}`, ev.crit ? '#ffd75d' : '#ffe9b0', size);
+          const foe = state.enemies.find((e) => e.id === ev.enemyId);
+          const tier = tierOf(foe?.kind ?? v?.kind ?? 'scrapper', foe?.elite ?? v?.elite);
+          if (v) {
+            v.flashUntil = performance.now() + (tier >= 2 ? 130 : 90);
+            v.hitT0 = performance.now();
+            v.hitAmp = Math.min(1, 0.35 + ev.amount / 90) * (tier >= 3 ? 0.45 : tier === 2 ? 0.7 : 1);
+            v.barPopUntil = performance.now() + 160;
+            const foe2 = foe;
+            if (foe2) { // 击退感：沿移动反方向视觉偏移（不改 sim 位置）
+              const mvx = foe2.x - v.lastX, mvy = foe2.y - v.lastY;
+              const ml = Math.hypot(mvx, mvy);
+              if (ml > 0.001) { v.knockX = -mvx / ml; v.knockY = -mvy / ml; }
+            }
+          }
+          const hx = this.px(ev.x, ev.y), hy = this.py(ev.x, ev.y) - this.cell * 0.28;
+          if (ev.crit) {
+            // 暴击：金星爆裂 + 光环 + 金字弹跳 + 顿帧，梯度顶格但节流
+            this.burst('star', hx, hy, 15, true);
+            this.burst('amber', hx, hy, 7, true);
+            this.ringFx(hx, hy, 0.55, 0xffd75d, 0.9, 260, true);
+            this.hitstop(75, 260);
+            this.audio.playSfx('crit');
+            const critSize = Math.min(52, 36 + ev.amount / 14) * (state.wave >= 8 ? 1.18 : state.wave >= 5 ? 1.08 : 1);
+            this.floater(hx + (Math.random() - 0.5) * 18, hy - this.cell * 0.26,
+              `${ev.amount}!`, '#ffd75d', critSize, { life: 1150, pop: 0.7, prio: true });
+          } else if (hitFxBatch < 16) {
+            hitFxBatch++;
+            // 命中火花按伤害×敌人等级分级：小怪轻火花，精英/Boss 受击明显更重
+            if (ev.amount >= 110 || (tier >= 2 && ev.amount >= 55)) {
+              this.burst('amber', hx, hy, 10 + tier * 3);
+              this.burst('star', hx, hy, 5);
+              this.ringFx(hx, hy, 0.42 + tier * 0.08, 0xffc85e, 0.55, 220);
+              this.audio.playSfx('hit', 1.35);
+            } else if (ev.amount >= 40) {
+              this.burst('amber', hx, hy, 6 + tier * 2);
+              this.audio.playSfx('hit', 1);
+            } else if (ev.amount >= 15) {
+              this.burst('amber', hx, hy, 3 + tier);
+              this.audio.playSfx('hit', 0.7);
+            } else {
+              this.burst('amber', hx, hy, 2);
+            }
+            if (ev.amount >= 12 && (floaterBatch < 5 || ev.amount >= 150)) {
+              floaterBatch++;
+              const lateK = state.wave >= 8 ? 1.28 : state.wave >= 5 ? 1.14 : 1;
+              const size = (ev.amount < 25 ? 17 : ev.amount < 60 ? 22 : ev.amount < 150 ? 28
+                : ev.amount < 350 ? 35 : 43) * lateK;
+              const big = ev.amount >= 150;
+              this.floater(hx + (Math.random() - 0.5) * (big ? 16 : 34),
+                hy - this.cell * (0.12 + (floaterBatch % 3) * 0.18),
+                `${ev.amount}`, big ? '#ffd75d' : ev.amount >= 60 ? '#ffdf8a' : '#ffe9b0',
+                size, { life: big ? 1050 : 720, pop: big ? 0.55 : ev.amount >= 60 ? 0.3 : 0, prio: big });
+            }
           }
           break;
         }
-        case 'chain': this.chainFx(ev.points); break;
+        case 'chain': {
+          this.chainFx(ev.points);
+          for (const pt of ev.points.slice(1)) {
+            this.burst('cyan', this.px(pt.x, pt.y), this.py(pt.x, pt.y) - this.cell * 0.3, 3);
+          }
+          const last = ev.points[ev.points.length - 1];
+          if (last && hitFxBatch < 16) { hitFxBatch++; this.burst('cyan', this.px(last.x, last.y), this.py(last.x, last.y) - this.cell * 0.25, 5); }
+          break;
+        }
         case 'splash': {
           const x = this.px(ev.x, ev.y), y = this.py(ev.x, ev.y);
           if (ev.kind === 'cryo' || ev.kind === 'beacon') this.explosionFx(x, y, ev.radius, 'fx-frost-ring');
           else if (ev.kind === 'tesla') { this.explosionFx(x, y, ev.radius, 'fx-arc'); this.audio.playSfx('skill'); }
           else { this.explosionFx(x, y, ev.radius); this.audio.playSfx('explosion'); }
           this.burst(ev.kind === 'cryo' ? 'cyan' : 'amber', x, y, Math.round(10 * ev.radius));
+          if (ev.radius >= 0.9) this.ringFx(x, y, ev.radius, ev.kind === 'cryo' ? 0x9fd8ff : 0xff9a5e, 0.5, 300);
           break;
         }
         case 'enemyKilled': {
           const x = this.px(ev.x, ev.y), y = this.py(ev.x, ev.y);
-          const isBoss = ev.kind === 'juggernaut' || ev.kind === 'rustKing';
-          if (isBoss) {
-            this.burst('gear', x, y, 70); this.burst('star', x, y, 50);
-            this.explosionFx(x, y, 2.4);
-            this.cameras.main.shake(300, 0.006);
+          const tier = tierOf(ev.kind, ev.elite);
+          this.deathGhost(ev, tier);
+          this.runKills++;
+          if (this.runKills === 1) {
+            // 首杀大场面（首局前 60 秒）：慢动作 + 光柱 + 金币喷泉 + 报字
+            this.slowmoUntil = performance.now() + 380;
+            this.pillarFx(x, y, 0xffd75d, 3.4, 1.1, 760);
+            this.shockwaveFx(x, y, 1.5, 0xffd75d, 560);
+            this.burst('star', x, y - this.cell * 0.3, 30, true);
+            this.centerBanner(getLanguage() === 'zh' ? '首杀!' : 'FIRST KILL!', '#ffd75d', 46);
+            this.audio.playSfx('firstKill');
+            for (let i = 0; i < 5; i++) {
+              this.time.delayedCall(i * 90, () => this.coinFly(x + (Math.random() - 0.5) * this.cell, y - this.cell * 0.3));
+            }
+          } else if (this.runKills === 10 || this.runKills === 25 || this.runKills === 50 || this.runKills === 100) {
+            this.centerBanner(getLanguage() === 'zh' ? `${this.runKills} 击杀!` : `${this.runKills} KILLS!`, '#ffe9b0', 38);
+            this.particleRain(36);
+            this.audio.playSfx('streak', 1.2);
+          }
+          const sizeK = ENEMIES[ev.kind].size / 64; // 体型系数 0.88 小怪 ~ 3.4 锈王
+          if (tier === 3) {
+            // Boss 死亡连环爆：主爆 + 三段偏移子爆 + 双光环 + 慢动作，runToken 防切屏残留
+            const token = this.runToken;
+            this.burst('gear', x, y, 64, true); this.burst('star', x, y, 46, true);
+            this.burst('smoke', x, y, 18, true);
+            this.explosionFx(x, y, 2.6);
+            this.ringFx(x, y, 2.2, 0xffd75d, 0.9, 620, true);
+            this.ringFx(x, y, 1.4, 0xff9a5e, 0.8, 460, true);
+            this.shakeFx(420, 0.007, true);
             this.cameras.main.flash(220, 255, 240, 200);
-            this.slowmoUntil = performance.now() + 320;
-            this.audio.playSfx('explosion'); this.audio.playSfx('boss');
-          } else if (ev.elite) {
-            this.burst('star', x, y, 26); this.burst('gear', x, y, 14);
-            this.cameras.main.shake(120, 0.002);
-            this.audio.playSfx('explosion');
+            this.slowmoUntil = performance.now() + 460;
+            this.audio.playSfx('explosion', 1.7); this.audio.playSfx('boss');
+            [130, 270, 430].forEach((delay, i) => {
+              this.time.delayedCall(delay, () => {
+                if (token !== this.runToken || this.preview) return;
+                const ox2 = x + (Math.random() - 0.5) * this.cell * 1.6;
+                const oy2 = y + (Math.random() - 0.5) * this.cell * 1.1;
+                this.explosionFx(ox2, oy2, 1.9 - i * 0.35);
+                this.burst(i % 2 ? 'star' : 'gear', ox2, oy2, 34 - i * 7, true);
+                this.audio.playSfx('explosion', 1.35 - i * 0.2);
+                if (i === 2) this.ringFx(x, y, 2.8, 0xffe9b0, 0.7, 700, true);
+              });
+            });
+          } else if (tier === 2) {
+            // 精英击杀：大爆裂 + 金环 + 顿帧，和普通怪拉开一档
+            this.burst('star', x, y, 30, true); this.burst('gear', x, y, 18, true);
+            this.burst('amber', x, y, 12, true);
+            this.explosionFx(x, y, 1.5);
+            this.ringFx(x, y, 1.05, 0xffd75d, 0.9, 420, true);
+            this.shakeFx(150, 0.0028);
+            this.hitstop(90, 400);
+            this.audio.playSfx('eliteKill');
           } else {
-            this.burst('gear', x, y, 5); this.burst('amber', x, y, 3);
+            // 普通击杀按体型分级：小怪碎屑，大体型（重甲/分裂/护盾/召唤）带爆图+光环+烟
+            const big = tier === 1;
+            this.burst('gear', x, y, Math.round(6 * sizeK) + (big ? 5 : 0));
+            this.burst('amber', x, y, big ? 9 : 4);
+            if (big) {
+              this.burst('smoke', x, y, 6);
+              this.explosionFx(x, y, 0.95);
+              this.ringFx(x, y, 0.72, 0xffc85e, 0.55, 300);
+              this.shakeFx(70, 0.0013);
+            }
+            if (ev.kind === 'bomber') { this.burst('red', x, y, 16); this.ringFx(x, y, 0.9, 0xff5a47, 0.7, 320); }
+            this.audio.playSfx('kill', big ? 1.3 : 0.85);
+          }
+          // 连杀演出：2.5 秒窗口内跨 5/10/15/20… 档位才报，音高随档位升
+          const nowK = performance.now();
+          this.killTimes = this.killTimes.filter((t) => nowK - t < 2500);
+          this.killTimes.push(nowK);
+          const streakStep = state.wave <= 2 ? 3 : 5; // 首两波连杀门槛降低，前 60 秒就有报字
+          const streakTier = Math.floor(this.killTimes.length / streakStep);
+          if (streakTier > this.lastStreakTier && streakTier >= 1) {
+            this.lastStreakTier = streakTier;
+            const n = this.killTimes.length;
+            const bwS = (this.portrait ? ROWS : COLS) * this.cell;
+            this.floater(bwS / 2, this.cell * 0.9,
+              getLanguage() === 'zh' ? `${n} 连杀!` : `${n} KILL STREAK!`,
+              '#ffd75d', 30 + Math.min(10, streakTier * 3), { life: 1250, pop: 0.55, prio: true });
+            this.burst('star', x, y, 12 + streakTier * 4, true);
+            this.audio.playSfx('streak', 0.8 + streakTier * 0.25);
+          } else if (streakTier === 0) {
+            this.lastStreakTier = 0;
           }
           if (ev.bounty > 0) {
-            this.floater(x, y - this.cell * 0.55, `+${Math.round(ev.bounty)}`, '#ffd75d', isBoss ? 30 : 16);
+            this.floater(x, y - this.cell * 0.55, `+${Math.round(ev.bounty)}`, '#ffd75d',
+              tier === 3 ? 32 : tier === 2 ? 23 : 16, { prio: tier >= 2, pop: tier >= 2 ? 0.4 : 0 });
             if (ev.gateBonus > 0) {
-              this.floater(x, y - this.cell * 0.95, `+${Math.round(ev.gateBonus)}⚙`, '#7dffb2', 14);
+              this.floater(x, y - this.cell * 0.95, `+${Math.round(ev.gateBonus)}g`, '#7dffb2', 14);
             }
             this.coinFly(x, y - this.cell * 0.3);
+            if (tier >= 2 || state.wave <= 1) {
+              const extra = tier === 3 ? 7 : tier === 2 ? 4 : 2;
+              for (let i = 0; i < extra; i++) {
+                this.time.delayedCall(70 + i * 80, () => this.coinFly(x + (Math.random() - 0.5) * this.cell * 1.2, y - this.cell * 0.3));
+              }
+            }
           }
           break;
         }
@@ -720,9 +1370,28 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'enemySpawned': {
+          const foe = state.enemies.find((e) => e.id === ev.enemyId);
+          const entry = MAPS[this.currentMap].routes[0][1] ?? { x: 0, y: 1 };
+          const sx = this.px(foe?.x ?? entry.x, foe?.y ?? entry.y);
+          const sy = this.py(foe?.x ?? entry.x, foe?.y ?? entry.y);
           if (ev.kind === 'juggernaut' || ev.kind === 'rustKing') {
+            // Boss 登场：烟尘齿轮喷涌 + 双红金光环扩散 + 震屏（横幅由 HUD 出）
+            const token = this.runToken;
             this.audio.playSfx('boss');
-            this.cameras.main.shake(350, 0.004);
+            this.shakeFx(380, 0.005, true);
+            this.burst('smoke', sx, sy, 26, true);
+            this.burst('gear', sx, sy, 30, true);
+            this.burst('red', sx, sy, 18, true);
+            this.ringFx(sx, sy, 1.9, 0xff5a47, 0.9, 640, true);
+            this.time.delayedCall(220, () => {
+              if (token !== this.runToken || this.preview) return;
+              this.ringFx(sx, sy, 2.6, 0xffd75d, 0.75, 700, true);
+              this.burst('star', sx, sy - this.cell * 0.4, 22, true);
+            });
+          } else if (ev.elite) {
+            // 精英登场小提示：金环 + 星火，玩家一眼能认
+            this.ringFx(sx, sy, 0.85, 0xffd75d, 0.85, 420, true);
+            this.burst('star', sx, sy - this.cell * 0.2, 12, true);
           }
           break;
         }
@@ -752,22 +1421,27 @@ export class GameScene extends Phaser.Scene {
         }
         case 'towerSold': this.audio.playSfx('coin'); break;
         case 'resonance': {
-          // 工坊共鸣演出：全屏闪光 + 每座塔星火齿轮 + 共鸣塔大光环
+          // 工坊共鸣大场面：全塔光柱 + 核心冲击波横扫棋盘 + 粒子雨 + 短暂慢动作翻盘感
           this.audio.playSfx('resonance');
-          this.cameras.main.flash(340, 255, 225, 140, false);
+          this.cameras.main.flash(170, 255, 225, 140, false);
+          this.slowmoUntil = performance.now() + 420;
           const rt = state.towers.find((x) => x.id === ev.towerId);
-          if (rt) this.explosionFx(this.px(rt.col, rt.row), this.py(rt.col, rt.row), 2.2, 'upgrade-halo');
-          for (const t of state.towers) {
-            this.burst('star', this.px(t.col, t.row), this.py(t.col, t.row) - this.cell * 0.3, 20);
-            this.burst('gear', this.px(t.col, t.row), this.py(t.col, t.row), 8);
+          if (rt) {
+            this.pillarFx(this.px(rt.col, rt.row), this.py(rt.col, rt.row), 0xffd75d, 3.4, 1.0, 820);
+            this.shockwaveFx(this.px(rt.col, rt.row), this.py(rt.col, rt.row), 3.2, 0xffd75d, 720);
           }
-          const bw2 = (this.portrait ? ROWS : COLS) * this.cell;
-          const bh2 = (this.portrait ? COLS : ROWS) * this.cell;
-          for (let i = 0; i < 5; i++) {
-            this.time.delayedCall(i * 160, () => {
-              this.burst('star', Math.random() * bw2, Math.random() * bh2 * 0.7, 30);
+          const cxR = this.px(this.coreCell[0], this.coreCell[1]);
+          const cyR = this.py(this.coreCell[0], this.coreCell[1]);
+          this.shockwaveFx(cxR, cyR, 5.5, 0xffb36b, 860);
+          state.towers.forEach((t, i) => {
+            this.time.delayedCall(i * 70, () => {
+              if (this.preview) return;
+              this.pillarFx(this.px(t.col, t.row), this.py(t.col, t.row), 0xffd75d, 2.4, 0.55, 640);
+              this.burst('star', this.px(t.col, t.row), this.py(t.col, t.row) - this.cell * 0.3, 8, true);
+              this.burst('gear', this.px(t.col, t.row), this.py(t.col, t.row), 3);
             });
-          }
+          });
+          this.particleRain(34);
           break;
         }
         case 'globalOvercharged': {
@@ -784,39 +1458,85 @@ export class GameScene extends Phaser.Scene {
         }
         case 'skillUsed': {
           if (ev.skill === 'overload') {
-            // 全塔超载演出：闪光+震屏+每塔星火+全屏粒子雨
+            // 全塔超载大场面：闪光+震屏+全塔光柱+冲击波+粒子雨+慢动作
             this.audio.playSfx('overload');
-            this.cameras.main.flash(260, 255, 190, 80, false);
-            this.cameras.main.shake(220, 0.003);
-            for (const t of state.towers) {
-              this.burst('star', this.px(t.col, t.row), this.py(t.col, t.row) - this.cell * 0.3, 16);
-              this.burst('amber', this.px(t.col, t.row), this.py(t.col, t.row), 10);
-            }
-            const bw = (this.portrait ? ROWS : COLS) * this.cell;
-            const bh = (this.portrait ? COLS : ROWS) * this.cell;
-            for (let i = 0; i < 7; i++) {
-              this.time.delayedCall(i * 130, () => {
-                this.burst(i % 2 ? 'star' : 'amber', Math.random() * bw, Math.random() * bh * 0.8, 26);
+            this.cameras.main.flash(160, 255, 190, 80, false);
+            this.cameras.main.shake(280, 0.004);
+            this.slowmoUntil = performance.now() + 360;
+            const bwO = (this.portrait ? ROWS : COLS) * this.cell;
+            const bhO = (this.portrait ? COLS : ROWS) * this.cell;
+            this.shockwaveFx(bwO / 2, bhO / 2, 5.5, 0xff9a5e, 800);
+            state.towers.forEach((t, i) => {
+              this.time.delayedCall(i * 60, () => {
+                if (this.preview) return;
+                this.pillarFx(this.px(t.col, t.row), this.py(t.col, t.row), 0xff9a5e, 2.6, 0.6, 700);
+                this.burst('star', this.px(t.col, t.row), this.py(t.col, t.row) - this.cell * 0.3, 7, true);
+                this.burst('amber', this.px(t.col, t.row), this.py(t.col, t.row), 4);
               });
-            }
+            });
+            this.particleRain(38, 'amber');
           } else if (ev.x !== undefined && ev.y !== undefined) {
+            // 电弧打击：天降光柱 + 连锁电弧 + 双冲击波 + 震屏
             this.audio.playSfx('skill');
-            this.chainFx([{ x: ev.x, y: ev.y - 4 }, { x: ev.x, y: ev.y }]);
-            this.cameras.main.shake(180, 0.004);
+            const ax = this.px(ev.x, ev.y), ay = this.py(ev.x, ev.y);
+            this.pillarFx(ax, ay, 0x9fe8ff, 5, 1.6, 700);
+            this.chainFx([{ x: ev.x, y: ev.y - 5 }, { x: ev.x + 0.3, y: ev.y - 2.5 }, { x: ev.x, y: ev.y }]);
+            this.shockwaveFx(ax, ay, 2.2, 0x9fe8ff, 620);
+            this.burst('cyan', ax, ay - this.cell * 0.3, 34, true);
+            this.burst('star', ax, ay, 18, true);
+            this.cameras.main.flash(160, 180, 230, 255, false);
+            this.cameras.main.shake(240, 0.005);
+            this.hitstop(90, 300);
           }
           break;
         }
         case 'waveStarted': this.audio.playSfx('wave'); break;
         case 'waveCleared': {
-          this.audio.playSfx('coin');
-          this.burst('star', this.px(this.coreCell[0], this.coreCell[1]), this.py(this.coreCell[0], this.coreCell[1]), ev.wave === 10 || ev.wave === 14 ? 60 : 22);
-          if (ev.wave === 10 || ev.wave === 14) this.cameras.main.flash(200, 255, 215, 93, false);
+          // 清波演出分级：普通波核心星火+光环；Boss 波（10/14）全屏星雨+闪光
+          this.audio.playSfx('waveClear');
+          this.killTimes = []; this.lastStreakTier = 0;
+          const cx = this.px(this.coreCell[0], this.coreCell[1]);
+          const cy = this.py(this.coreCell[0], this.coreCell[1]);
+          const bossWave = ev.wave === 10 || ev.wave === 14;
+          this.burst('star', cx, cy, bossWave ? 56 : 24, true);
+          this.burst('gear', cx, cy, bossWave ? 24 : 10, true);
+          this.ringFx(cx, cy, bossWave ? 2.4 : 1.5, 0xffd75d, 0.8, 560, true);
+          this.shockwaveFx(cx, cy, bossWave ? 6 : 3.4, 0xffd75d, bossWave ? 900 : 640);
+          this.pillarFx(cx, cy, 0xffd75d, 3.6, 1.2, 800);
+          if (ev.wave === 1) {
+            this.centerBanner(getLanguage() === 'zh' ? '第 1 波清剿!' : 'WAVE 1 CLEAR!', '#7dffb2', 40);
+            this.particleRain(60);
+            for (let i = 0; i < 6; i++) {
+              this.time.delayedCall(i * 90, () => this.coinFly(cx + (Math.random() - 0.5) * this.cell * 1.6, cy - this.cell * 0.4));
+            }
+          }
+          if (bossWave) {
+            this.cameras.main.flash(200, 255, 215, 93, false);
+            const token = this.runToken;
+            const bwW = (this.portrait ? ROWS : COLS) * this.cell;
+            const bhW = (this.portrait ? COLS : ROWS) * this.cell;
+            for (let i = 0; i < 5; i++) {
+              this.time.delayedCall(i * 170, () => {
+                if (token !== this.runToken || this.preview) return;
+                this.burst(i % 2 ? 'star' : 'amber', Math.random() * bwW, Math.random() * bhW * 0.65, 26, true);
+              });
+            }
+          }
           break;
         }
-        case 'bossPhase':
+        case 'bossPhase': {
           this.audio.playSfx('boss');
-          this.cameras.main.shake(300, 0.005);
+          this.shakeFx(320, 0.005, true);
+          const boss = state.enemies.find((e) => e.kind === 'juggernaut' || e.kind === 'rustKing');
+          if (boss) {
+            const bx = this.px(boss.x, boss.y), by = this.py(boss.x, boss.y);
+            this.explosionFx(bx, by, 1.8);
+            this.burst('red', bx, by, 26, true);
+            this.burst('gear', bx, by, 22, true);
+            this.ringFx(bx, by, 1.7, 0xff5a47, 0.9, 540, true);
+          }
           break;
+        }
         case 'revived':
           this.audio.playSfx('victory');
           this.burst('star', this.px(this.coreCell[0], this.coreCell[1]), this.py(this.coreCell[0], this.coreCell[1]), 50);
@@ -845,7 +1565,8 @@ export class GameScene extends Phaser.Scene {
         const v = this.enemyViews.get(e.id);
         if (v) v.flashUntil = performance.now() + 80;
         const amt = Math.round(prev - e.hp);
-        if (amt >= 8) this.floater(this.px(e.x, e.y), this.py(e.x, e.y) - this.cell * 0.4, `${amt}`, '#ffe9b0', amt < 50 ? 15 : 20);
+        if (hitFxBatch < 16) { hitFxBatch++; this.burst('amber', this.px(e.x, e.y), this.py(e.x, e.y) - this.cell * 0.28, amt >= 40 ? 6 : 3); }
+        if (amt >= 12 && floaterBatch < 5) { floaterBatch++; this.floater(this.px(e.x, e.y) + (Math.random() - 0.5) * 26, this.py(e.x, e.y) - this.cell * (0.34 + (floaterBatch % 3) * 0.15), `${amt}`, '#ffe9b0', amt < 50 ? 15 : 19, { life: 680 }); }
       }
       this.prevHp.set(e.id, e.hp);
     }
@@ -864,6 +1585,7 @@ export class GameScene extends Phaser.Scene {
     const lerpK = Math.min(1, deltaMs / 55);
     // 塔
     const seenT = new Set<number>();
+    const nowMs = performance.now();
     for (const t of state.towers) {
       seenT.add(t.id);
       let v = this.towerViews.get(t.id);
@@ -874,19 +1596,58 @@ export class GameScene extends Phaser.Scene {
           aura = this.add.image(0, 0, 'fx-aura-ring').setAlpha(0.5);
           c.add(aura);
         }
-        const sprite = this.add.sprite(0, this.cell * 0.34, towerDisplay(t.kind).asset).setOrigin(0.5, 1);
+        // 黄铜底座圈 + 地面阴影：塔"站"在棋盘上
+        const baseG = this.add.graphics();
+        baseG.fillStyle(0x000000, 0.45).fillEllipse(0, this.cell * 0.36, this.cell * 1.05, this.cell * 0.34);
+        baseG.lineStyle(Math.max(2.5, this.cell * 0.055), 0xd9a441, 0.9)
+          .strokeEllipse(0, this.cell * 0.36, this.cell * 1.0, this.cell * 0.32);
+        baseG.fillStyle(0xffd75d, 0.14).fillEllipse(0, this.cell * 0.36, this.cell * 1.0, this.cell * 0.32);
+        // r9 塔底座光池：大椭圆暖光+外圈，7 塔也撑满棋盘不显稀疏
+        baseG.lineStyle(2, 0xffd75d, 0.4)
+          .strokeEllipse(0, this.cell * 0.36, this.cell * 1.42, this.cell * 0.5);
+        const baseGlow = this.add.image(0, this.cell * 0.36, 'fx-glow')
+          .setTint(KIND_FX[t.kind].color).setAlpha(0.34).setBlendMode(Phaser.BlendModes.ADD)
+          .setDisplaySize(this.cell * 2.15, this.cell * 1.25);
+        const rig = this.add.container(0, this.cell * 0.34);
+        const glow = this.add.image(0, -this.cell * 0.62, 'fx-glow')
+          .setTint(KIND_FX[t.kind].color).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
+        const tAsset = towerDisplay(t.kind).asset;
+        const sprite = this.add.sprite(0, 0, this.textures.exists(tAsset) ? tAsset : 'tower-cannon').setOrigin(0.5, 1);
         if (t.kind === 'furnace') sprite.setTint(0xffb36b);
+        const muzzle = this.add.image(0, -this.cell * 0.72, 'fx-muzzle')
+          .setAlpha(0).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
+        rig.add([glow, sprite, muzzle]);
         const pips = this.add.graphics();
-        c.add([sprite, pips]);
-        c.setScale(0.6);
-        this.tweens.add({ targets: c, scaleX: 1, scaleY: 1, duration: 220, ease: 'Back.easeOut' });
+        c.add([baseGlow, baseG, rig, pips]);
+        // 建塔砸落：从上方落下 + 压扁回弹（首塔更夸张）
+        const first = state.towers.length === 1;
+        c.setScale(0.6); rig.setY(this.cell * 0.34 - this.cell * (first ? 1.5 : 0.9));
+        this.tweens.add({
+          targets: c, scaleX: 1, scaleY: 1, duration: 240, ease: 'Back.easeOut',
+        });
+        this.tweens.add({
+          targets: rig, y: this.cell * 0.34, duration: first ? 340 : 260, ease: 'Bounce.easeOut',
+          onComplete: () => {
+            this.burst('smoke', this.px(t.col, t.row), this.py(t.col, t.row) + this.cell * 0.3, first ? 14 : 8);
+            this.ringFx(this.px(t.col, t.row), this.py(t.col, t.row) + this.cell * 0.3, first ? 0.85 : 0.6, 0xd9a441, 0.7, 320);
+            if (first) this.shakeFx(120, 0.0022, true);
+          },
+        });
         this.towerC.add(c);
-        v = { c, sprite, overlay: null, pips, aura, attackUntil: 0, level: 0, spec: null, disabled: false };
+        v = {
+          c, rig, sprite, glow, baseGlow, muzzle, overlay: null, pips, specBeam: null, specTag: null, aura, kind: t.kind,
+          attackUntil: 0, lastFireAt: 0, fireT0: 0, aimX: 1, aimY: 0, chargeK: 0,
+          bornAt: nowMs, level: 0, spec: null, disabled: false,
+        };
         this.towerViews.set(t.id, v);
       }
       v.c.setPosition(this.px(t.col, t.row), this.py(t.col, t.row));
-      const size = this.cell * 1.45;
-      v.sprite.setDisplaySize(size, size).setY(this.cell * 0.34);
+      const haloPulse = 1 + Math.sin(time / 520 + t.id * 1.9) * 0.07;
+      v.baseGlow.setDisplaySize(this.cell * 2.15 * haloPulse, this.cell * 1.25 * haloPulse)
+        .setY(this.cell * 0.36)
+        .setAlpha(0.3 + Math.sin(time / 520 + t.id * 1.9) * 0.08 + ((state.overloadLeft ?? 0) > 0 ? 0.18 : 0));
+      const size = this.cell * 1.44;
+      v.sprite.setDisplaySize(size, size);
       if (v.aura) {
         const range = towerDisplay('beacon').range[Math.min(3, t.level - 1)];
         v.aura.setDisplaySize(range * 2 * this.cell, range * 1.25 * this.cell)
@@ -897,13 +1658,66 @@ export class GameScene extends Phaser.Scene {
         v.pips.clear();
         for (let i = 0; i < t.level; i++) {
           v.pips.fillStyle(t.level === 4 ? 0xffd75d : 0xd9a441, 1)
-            .fillCircle((i - (t.level - 1) / 2) * this.cell * 0.17, this.cell * 0.44, Math.max(2.5, this.cell * 0.05));
+            .fillCircle((i - (t.level - 1) / 2) * this.cell * 0.17, this.cell * 0.5, Math.max(2.5, this.cell * 0.05));
         }
         if (t.level === 4 && !v.overlay && this.textures.exists(SPEC_OVERLAY[t.kind])) {
-          v.overlay = this.add.image(this.cell * 0.3, -this.cell * 0.55, SPEC_OVERLAY[t.kind])
+          v.overlay = this.add.image(this.cell * 0.3, -this.cell * 0.95, SPEC_OVERLAY[t.kind])
             .setDisplaySize(this.cell * 0.85, this.cell * 0.85);
-          v.c.add(v.overlay);
+          v.rig.add(v.overlay);
           v.sprite.setTint(0xffd76e);
+        }
+      }
+      // r10 专精可达光柱：3级且金币够最便宜专精（首座半价）时塔身金色光柱+标签，
+      // 别让玩家错过共鸣；选完/钱不够立刻熄。纯视觉，不改 sim。
+      {
+        const tdSpec = towerDisplay(t.kind);
+        const specBase = Math.min(tdSpec.costs[3], tdSpec.costs[4]);
+        const specCost = (state.stats.specsChosen ?? 0) === 0 ? Math.ceil(specBase / 2) : specBase;
+        const specReady = t.level === 3 && state.gold >= specCost
+          && (state.phase === 'prep' || state.phase === 'combat');
+        if (specReady) {
+          if (!v.specBeam) {
+            v.specBeam = this.add.graphics();
+            v.c.addAt(v.specBeam, 1); // 塔身之后、底座光池之上
+            const zh = getLanguage() === 'zh';
+            const resonance = (state.stats.specsChosen ?? 0) === 0;
+            v.specTag = this.add.text(0, 0, zh
+              ? (resonance ? '可专精 · 共鸣!' : '可专精!')
+              : (resonance ? 'SPEC · RESONANCE!' : 'SPEC READY!'), {
+              fontFamily: 'sans-serif', fontSize: '15px', fontStyle: 'bold', color: '#241a08',
+              backgroundColor: 'rgba(255,215,93,0.95)', padding: { x: 8, y: 3 },
+            }).setOrigin(0.5, 1);
+            v.c.add(v.specTag);
+          }
+          const pulse = 0.72 + Math.sin(time / 260 + t.id) * 0.28;
+          const bh = this.cell * 2.7;
+          v.specBeam.clear();
+          v.specBeam.fillStyle(0xffd75d, 0.26 * pulse)
+            .fillRect(-this.cell * 0.42, this.cell * 0.36 - bh, this.cell * 0.84, bh);
+          v.specBeam.fillStyle(0xffe9b0, 0.45 * pulse)
+            .fillRect(-this.cell * 0.18, this.cell * 0.36 - bh, this.cell * 0.36, bh);
+          v.specBeam.fillStyle(0xffffff, 0.6 * pulse)
+            .fillRect(-this.cell * 0.07, this.cell * 0.36 - bh, this.cell * 0.14, bh);
+          v.specBeam.lineStyle(3, 0xffd75d, 0.9 * pulse)
+            .strokeEllipse(0, this.cell * 0.36, this.cell * (1.25 + pulse * 0.25), this.cell * 0.44);
+          v.specBeam.setVisible(true);
+          if (v.specTag) {
+            const zh2 = getLanguage() === 'zh';
+            const want = zh2
+              ? ((state.stats.specsChosen ?? 0) === 0 ? '可专精 · 共鸣!' : '可专精!')
+              : ((state.stats.specsChosen ?? 0) === 0 ? 'SPEC · RESONANCE!' : 'SPEC READY!');
+            if (v.specTag.text !== want) v.specTag.setText(want);
+          }
+          v.specTag?.setVisible(true)
+            .setPosition(0, -this.cell * 1.62 + Math.sin(time / 340 + t.id) * 3)
+            .setScale(Math.max(0.72, this.cell / 64));
+          if (Math.random() < 0.12) {
+            this.burst('star', v.c.x + (Math.random() - 0.5) * this.cell * 0.5,
+              v.c.y - this.cell * (0.6 + Math.random() * 1.4), 1);
+          }
+        } else {
+          v.specBeam?.setVisible(false);
+          v.specTag?.setVisible(false);
         }
       }
       const disabled = t.disabledLeft > 0;
@@ -914,24 +1728,67 @@ export class GameScene extends Phaser.Scene {
         else if (t.kind === 'furnace') v.sprite.setTint(0xffb36b);
         else v.sprite.clearTint();
       }
-      if (performance.now() > v.attackUntil && String(v.sprite.frame.name) !== '0') {
-        v.sprite.setFrame(0);
+      if (nowMs > v.attackUntil && String(v.sprite.frame.name) !== '0') v.sprite.setFrame(0);
+      // 瞄准：找射程内最近敌人，翻面 + 微倾（不再整塔大角度旋转）
+      let nearest: { x: number; y: number } | null = null; let nd = 99;
+      const rangeCells = towerDisplay(t.kind).range[Math.min(3, t.level - 1)] || 2.6;
+      for (const e of state.enemies) {
+        const d = Math.hypot(e.x - t.col, e.y - t.row);
+        if (d < nd) { nd = d; nearest = e; }
       }
-      // 瞄准：朝最近敌人微转（攻击帧时已转，平时缓转）
-      if (performance.now() > v.attackUntil && t.kind !== 'furnace' && t.kind !== 'beacon') {
-        let nearest: { x: number; y: number } | null = null; let nd = 3.2;
-        for (const e of state.enemies) {
-          const d = Math.hypot(e.x - t.col, e.y - t.row);
-          if (d < nd) { nd = d; nearest = e; }
-        }
-        const targetRot = nearest ? Math.atan2(
-          this.py(nearest.x, nearest.y) - this.py(t.col, t.row),
-          this.px(nearest.x, nearest.y) - this.px(t.col, t.row)) * 0.55
-          : Math.sin(time / 1600 + t.id) * 0.12;
-        v.sprite.rotation += (targetRot - v.sprite.rotation) * Math.min(1, deltaMs / 160);
+      const hasTarget = nearest !== null && nd <= rangeCells + 0.4 && !disabled;
+      if (hasTarget && nearest && nowMs - v.lastFireAt > 120) {
+        const dx = this.px(nearest.x, nearest.y) - v.c.x;
+        if (Math.abs(dx) > 6) v.sprite.setFlipX(dx < 0);
+        const tilt = Phaser.Math.Clamp(Math.atan2(this.py(nearest.x, nearest.y) - v.c.y, Math.abs(dx) + 1) * 0.16, -0.13, 0.13);
+        v.rig.rotation += ((v.sprite.flipX ? -tilt : tilt) - v.rig.rotation) * Math.min(1, deltaMs / 140);
+      } else if (!hasTarget) {
+        v.rig.rotation += (Math.sin(time / 1500 + t.id * 2) * 0.03 - v.rig.rotation) * Math.min(1, deltaMs / 300);
+      }
+      // 蓄力：cooldownLeft 进入蓄力窗且有目标 -> 发光渐强 + 预压扁（真蓄力，不是假动画）
+      const fx = KIND_FX[t.kind];
+      const charging = hasTarget && t.cooldownLeft > 0 && t.cooldownLeft < fx.charge && state.phase === 'combat';
+      const targetCharge = charging ? 1 - t.cooldownLeft / fx.charge : 0;
+      v.chargeK += (targetCharge - v.chargeK) * Math.min(1, deltaMs / 45);
+      const ck = v.chargeK;
+      v.glow.setDisplaySize(this.cell * (0.7 + ck * 1.5), this.cell * (0.7 + ck * 1.5))
+        .setAlpha(ck * 0.85).setY(-this.cell * 0.62);
+      if (ck > 0.75 && Math.random() < 0.35) {
+        this.burst(t.kind === 'cryo' || t.kind === 'tesla' ? 'cyan' : 'amber',
+          v.c.x + (Math.random() - 0.5) * this.cell * 0.7, v.c.y - this.cell * 0.6, 1);
+      }
+      // 后坐曲线：发射瞬间压扁+反冲位移，弹簧回弹过冲，再回正；叠加呼吸待机
+      const sinceFire = nowMs - v.fireT0;
+      let squashK = 0, recoilK = 0;
+      if (v.fireT0 > 0 && sinceFire < fx.recoil) {
+        const u = sinceFire / fx.recoil;
+        squashK = Math.sin(Math.min(1, u * 1.15) * Math.PI) * (1 - u * 0.35);
+        recoilK = Math.sin(Math.min(1, u * 1.3) * Math.PI) * (1 - u * 0.4);
+      }
+      const breath = Math.sin(time / 680 + t.id * 1.7) * 0.016;
+      const over = (state.overloadLeft ?? 0) > 0 || (state.resonanceLeft ?? 0) > 0;
+      const amp = over ? 1.35 : 1;
+      v.rig.setScale(
+        1 + squashK * fx.squash * amp + ck * 0.05 - breath,
+        1 - squashK * fx.squash * 0.85 * amp - ck * 0.07 + breath,
+      );
+      if (!this.tweens.isTweening(v.rig)) {
+        v.rig.setPosition(
+          -v.aimX * recoilK * fx.kick * this.cell,
+          this.cell * 0.34 - v.aimY * recoilK * fx.kick * this.cell * 0.6 - ck * this.cell * 0.03,
+        );
+      }
+      // 炮口闪光快速衰减
+      if (v.muzzle.visible) {
+        const mk = 1 - (nowMs - v.lastFireAt) / (fx.recoil * 0.55);
+        if (mk <= 0) v.muzzle.setVisible(false).setAlpha(0);
+        else v.muzzle.setAlpha(mk).setScale(v.muzzle.scaleX * (1 + deltaMs / 260));
+      }
+      if (over && Math.random() < 0.1) {
+        this.burst('star', v.c.x + (Math.random() - 0.5) * this.cell, v.c.y - this.cell * 0.7, 1);
       }
       if ((state.overloadLeft ?? 0) > 0 && Math.random() < 0.06) {
-        this.burst('smoke', this.px(t.col, t.row), this.py(t.col, t.row) - this.cell * 0.5, 1);
+        this.burst('smoke', v.c.x, v.c.y - this.cell * 0.5, 1);
       }
     }
     for (const [id, v] of [...this.towerViews]) {
@@ -953,97 +1810,180 @@ export class GameScene extends Phaser.Scene {
         const asset = this.textures.exists(wanted) ? wanted : 'enemy-scrap';
         const sprite = this.add.sprite(0, this.cell * 0.34, asset).setOrigin(0.5, 1);
         const animKey = e.kind === 'juggernaut' || e.kind === 'rustKing' ? 'boss-walk' : `${asset}-walk`;
-        if (this.anims.exists(animKey)) sprite.play(animKey);
-        if (e.kind === 'summoner') sprite.setTint(0xc99aff);
+        if (this.anims.exists(animKey)) { sprite.play(animKey); sprite.anims.setProgress((e.id % 4) / 4); }
+        const tintV = e.kind === 'summoner' ? 0xc99aff
+          : [0xffffff, 0xffe2c4, 0xd8e6ff, 0xffd2c2, 0xe6ffd9][Math.abs(e.id * 37) % 5];
+        sprite.setTint(tintV);
         const bar = this.add.graphics();
         c.add([ring, sprite, bar]);
+        c.setScale(0.5);
+        this.tweens.add({ targets: c, scaleX: 1, scaleY: 1, duration: 200, ease: 'Back.easeOut' });
         this.enemyC.add(c);
-        v = { c, sprite, bar, ring, flashUntil: 0, kind: e.kind };
+        v = {
+          c, sprite, bar, ring, flashUntil: 0, hitT0: 0, hitAmp: 0, knockX: 0, knockY: 0,
+          ghostFrac: 1, barPopUntil: 0, bornAt: nowMs, lastX: e.x, lastY: e.y,
+          lane: ((Math.abs(e.id * 37) % 5) - 2) / 2,
+          scaleV: 0.82 + (Math.abs(e.id * 53) % 5) * 0.1, tintV, dirX: 1, dirY: 0, // r9 大小差 0.82~1.22
+          kind: e.kind, elite: e.elite,
+        };
         this.enemyViews.set(e.id, v);
       }
-      const tx = this.px(e.x, e.y), ty = this.py(e.x, e.y);
+      // 同类拆火车：按 id 分 5 条车道，沿移动方向的垂直方向错位（不改 sim 位置）
+      const mvx2 = e.x - v.lastX, mvy2 = e.y - v.lastY, mvl = Math.hypot(mvx2, mvy2);
+      if (mvl > 0.0005) { v.dirX = mvx2 / mvl; v.dirY = mvy2 / mvl; }
+      const perpX = this.portrait ? -v.dirX : -v.dirY;
+      const perpY = this.portrait ? -v.dirY : v.dirX;
+      const bossKind = e.kind === 'juggernaut' || e.kind === 'rustKing';
+      const laneOff = (bossKind ? 0 : v.lane) * this.cell * 0.35; // r9 车道 ±0.35 格
+      // r9 沿轨错位 ±0.16 格：大群不再挤成一列火车（纯视觉，不改 sim）
+      const alongOff = bossKind ? 0 : (((Math.abs(e.id * 29) % 5) - 2) / 2) * this.cell * 0.16;
+      const dirPx = this.portrait ? v.dirY : v.dirX;
+      const dirPy = this.portrait ? v.dirX : v.dirY;
+      const tx = this.px(e.x, e.y) + perpX * laneOff + dirPx * alongOff;
+      const ty = this.py(e.x, e.y) + perpY * laneOff + dirPy * alongOff;
       v.c.x += (tx - v.c.x) * lerpK;
       v.c.y += (ty - v.c.y) * lerpK;
-      const baseSize = ENEMIES[e.kind].size * (this.cell / 64) * 1.3 * (e.elite ? 1.45 : 1); // 2026-12-24 敌人放大提亮
-      const bob = e.flying ? Math.sin(time / 160 + e.id * 2) * this.cell * 0.07 - this.cell * 0.22 : 0;
-      v.sprite.setDisplaySize(baseSize, baseSize).setY(this.cell * 0.34 + bob);
-      // 朝向：与上一位置差分
+      v.lastX = e.x; v.lastY = e.y;
+      const baseSize = ENEMIES[e.kind].size * (this.cell / 64) * 1.3 * (e.elite ? 1.4 : 1) * v.scaleV;
+      const bob = e.flying ? Math.sin(time / 150 + e.id * 2) * this.cell * 0.08 - this.cell * 0.24
+        : Math.abs(Math.sin(time / 130 + e.id * 2.3)) * -this.cell * 0.035;
+      // 受击形变：压扁 + 击退偏移，180ms 弹簧恢复
+      const sinceHit = nowMs - v.hitT0;
+      let hitK = 0;
+      if (v.hitT0 > 0 && sinceHit < 190) hitK = Math.sin((sinceHit / 190) * Math.PI) * v.hitAmp;
+      const walkSquash = Math.sin(time / 130 + e.id * 2.3) * 0.045;
+      v.sprite.setDisplaySize(
+        baseSize * (1 + hitK * 0.22 + walkSquash),
+        baseSize * (1 - hitK * 0.2 - walkSquash),
+      ).setY(this.cell * 0.34 + bob)
+        .setX(v.knockX * hitK * this.cell * 0.16);
       const dx = tx - v.c.x;
       if (Math.abs(dx) > 0.6) v.sprite.setFlipX(dx < 0);
-      // 受击闪 / 减速染色 / 眩晕
-      if (performance.now() < v.flashUntil) v.sprite.setTintFill(0xffffff);
+      if (nowMs < v.flashUntil) v.sprite.setTintFill(0xffffff);
       else if (e.stunLeft > 0) v.sprite.setTint(0xffe27a);
       else if (e.slowPct > 0) v.sprite.setTint(0x9fd8ff);
-      else if (e.kind === 'summoner') v.sprite.setTint(0xc99aff);
-      else v.sprite.clearTint();
-      // 底影 + 红色敌意圈（与路径/装饰拉开，竖屏小格也可读）；精英金圈 + 护盾圈叠加
+      else v.sprite.setTint(v.tintV);
+      // 低血冒烟 + 血条闪烁
+      const frac = Math.max(0, e.hp / e.hpMax);
+      if (frac < 0.25 && frac > 0 && Math.random() < 0.08) {
+        this.burst('smoke', v.c.x, v.c.y - this.cell * 0.55, 1);
+      }
+      // 底影 + 敌意圈（收细收淡，不再抢主体）；精英金圈 + 护盾圈
       v.ring.clear();
-      v.ring.fillStyle(0x000000, 0.45)
-        .fillEllipse(0, this.cell * 0.34, this.cell * 0.9, this.cell * 0.34);
-      v.ring.fillStyle(0xff5a47, 0.14)
-        .fillEllipse(0, this.cell * 0.34, this.cell * 0.96, this.cell * 0.4);
-      v.ring.lineStyle(Math.max(2.5, this.cell * 0.07), 0xff6a55, 0.95)
-        .strokeEllipse(0, this.cell * 0.34, this.cell * 0.94, this.cell * 0.38);
+      v.ring.fillStyle(0x000000, 0.5)
+        .fillEllipse(0, this.cell * 0.36, this.cell * 0.92 * v.scaleV, this.cell * 0.32);
+      v.ring.lineStyle(Math.max(2, this.cell * 0.05), 0xff6a55, 0.75)
+        .strokeEllipse(0, this.cell * 0.36, this.cell * 0.9 * v.scaleV, this.cell * 0.34);
       if (e.elite) {
-        v.ring.lineStyle(3, 0xffd75d, 0.9).strokeCircle(0, 0, this.cell * 0.52);
+        const pulse = 0.52 + Math.sin(time / 260) * 0.03;
+        v.ring.lineStyle(3, 0xffd75d, 0.95).strokeCircle(0, -this.cell * 0.05, this.cell * pulse);
       }
       if (e.shield > 0) {
-        v.ring.lineStyle(2, 0x7ac7ff, 0.75).strokeCircle(0, -this.cell * 0.1, this.cell * 0.48);
+        v.ring.lineStyle(2, 0x7ac7ff, 0.8).strokeCircle(0, -this.cell * 0.12, this.cell * 0.5);
       }
-      // 血条
+      // 血条：白条残影追赶（伤害可读）+ 受击弹跳
+      v.ghostFrac += (frac - v.ghostFrac) * Math.min(1, deltaMs / 260);
+      if (v.ghostFrac < frac) v.ghostFrac = frac;
       v.bar.clear();
       if (e.hp < e.hpMax || e.shield > 0) {
-        const wBar = Math.max(26, baseSize * 0.72);
-        const yBar = -this.cell * 0.62 - (e.kind === 'rustKing' || e.kind === 'juggernaut' ? this.cell * 0.5 : 0);
-        v.bar.fillStyle(0x14100c, 0.75).fillRoundedRect(-wBar / 2, yBar, wBar, 6, 3);
-        const frac = Math.max(0, e.hp / e.hpMax);
-        v.bar.fillStyle(frac > 0.45 ? 0x7dffb2 : frac > 0.2 ? 0xffd75d : 0xff5a47, 1)
-          .fillRoundedRect(-wBar / 2 + 1, yBar + 1, (wBar - 2) * frac, 4, 2);
+        const pop = nowMs < v.barPopUntil ? 1.25 : 1;
+        const wBar = Math.max(30, baseSize * 0.78) * pop;
+        const hBar = 7 * pop;
+        const yBar = -this.cell * 0.72 - (e.kind === 'rustKing' || e.kind === 'juggernaut' ? this.cell * 0.55 : 0);
+        v.bar.fillStyle(0x14100c, 0.82).fillRoundedRect(-wBar / 2, yBar, wBar, hBar, 3);
+        v.bar.fillStyle(0xffffff, 0.85)
+          .fillRoundedRect(-wBar / 2 + 1, yBar + 1, (wBar - 2) * v.ghostFrac, hBar - 2, 2);
+        const lowPulse = frac < 0.25 ? (Math.sin(time / 110) > 0 ? 0xff5a47 : 0xffb36b) : null;
+        v.bar.fillStyle(lowPulse ?? (frac > 0.45 ? 0x7dffb2 : frac > 0.2 ? 0xffd75d : 0xff5a47), 1)
+          .fillRoundedRect(-wBar / 2 + 1, yBar + 1, (wBar - 2) * frac, hBar - 2, 2);
         if (e.shield > 0) {
-          v.bar.fillStyle(0x7ac7ff, 0.9).fillRoundedRect(-wBar / 2 + 1, yBar - 5, (wBar - 2) * Math.min(1, e.shield / (e.hpMax * 0.5)), 3, 1);
+          v.bar.fillStyle(0x7ac7ff, 0.95).fillRoundedRect(-wBar / 2 + 1, yBar - 6, (wBar - 2) * Math.min(1, e.shield / (e.hpMax * 0.5)), 4, 2);
         }
       }
-      v.c.setDepth(10 + (this.portrait ? e.x : e.y));
+      v.c.setDepth(10 + (this.portrait ? tx : ty) / this.cell + v.lane * 0.05); // r9 按屏幕纵深排序
     }
     for (const [id, v] of [...this.enemyViews]) {
       if (!seenE.has(id)) { v.c.destroy(); this.enemyViews.delete(id); }
     }
-    // 弹道
+    if (state.enemies.length > 1) this.enemyC.sort('depth'); // r9 深度排序真正生效（容器默认按加入序）
+    // 弹道：光晕 + 拖尾池（常开）+ 迫击炮地面影/落点圈
     const seenP = new Set<number>();
     for (const p of state.projectiles) {
       seenP.add(p.id);
-      let img = this.projViews.get(p.id);
+      let pv = this.projViews.get(p.id);
       const kind = p.kind ?? state.towers.find((t) => t.id === p.fromTowerId)?.kind ?? 'rivet';
-      if (!img) {
+      if (!pv) {
         const projAsset = PROJ_ASSET[kind] ?? 'fx-shell';
-        img = this.add.image(this.px(p.x, p.y), this.py(p.x, p.y),
+        const halo = this.add.image(this.px(p.x, p.y), this.py(p.x, p.y), 'fx-glow')
+          .setTint(KIND_FX[kind].color).setAlpha(0.75).setBlendMode(Phaser.BlendModes.ADD);
+        const img = this.add.image(this.px(p.x, p.y), this.py(p.x, p.y),
           this.textures.exists(projAsset) ? projAsset : 'particle-dot');
-        this.projC.add(img);
-        this.projViews.set(p.id, img);
-        // 弹道出现 = 塔开火（真 sim 无 towerFired 时的推断）
+        this.projC.add([halo, img]);
+        let shadow: Phaser.GameObjects.Image | null = null;
+        let reticle: Phaser.GameObjects.Image | null = null;
+        if (kind === 'mortar') {
+          shadow = this.add.image(this.px(p.x, p.y), this.py(p.x, p.y) + this.cell * 0.3, 'fx-glow')
+            .setTint(0x000000).setAlpha(0.45);
+          reticle = this.add.image(this.px(p.targetX, p.targetY), this.py(p.targetX, p.targetY), this.textures.exists('fx-shockwave') ? 'fx-shockwave' : 'fx-glow')
+            .setTint(0xff5a47).setAlpha(0.85)
+            .setDisplaySize(this.cell * 1.7, this.cell * 1.1);
+          this.projC.add([shadow, reticle]);
+        }
+        pv = { img, halo, shadow, reticle, lastTrailAt: 0 };
+        this.projViews.set(p.id, pv);
         const tv = this.towerViews.get(p.fromTowerId);
-        if (tv && performance.now() > tv.attackUntil) {
-          tv.attackUntil = performance.now() + 150;
-          tv.sprite.setFrame(1);
+        if (tv) this.fireFx(tv, p.targetX, p.targetY);
+      }
+      const px2 = this.px(p.x, p.y), py2 = this.py(p.x, p.y);
+      const angle = Math.atan2(py2 - pv.img.y, px2 - pv.img.x);
+      if (Math.abs(px2 - pv.img.x) + Math.abs(py2 - pv.img.y) > 1) pv.img.setRotation(angle);
+      pv.img.setPosition(px2, py2);
+      pv.halo.setPosition(px2, py2);
+      const size = (kind === 'mortar' ? 44 : kind === 'sniper' ? 58 : kind === 'cryo' ? 40 : 34) * (this.cell / 64);
+      const arcK = kind === 'mortar'
+        ? Math.sin(Math.min(1, Math.max(0, 1 - Math.hypot(p.targetX - p.x, p.targetY - p.y) / 4.2)) * Math.PI) : 0;
+      pv.img.setDisplaySize(size * (1 + arcK * 0.55), size * (1 + arcK * 0.55));
+      pv.halo.setDisplaySize(size * 2.1, size * 2.1);
+      if (pv.shadow) {
+        pv.shadow.setPosition(px2, py2 + this.cell * 0.34)
+          .setDisplaySize(size * (1.1 - arcK * 0.45), size * 0.45);
+      }
+      if (pv.reticle) {
+        const pulse = 1 + Math.sin(time / 90) * 0.1;
+        pv.reticle.setPosition(this.px(p.targetX, p.targetY), this.py(p.targetX, p.targetY))
+          .setDisplaySize(this.cell * 1.7 * pulse, this.cell * 1.1 * pulse)
+          .setAlpha(0.6 + arcK * 0.4);
+      }
+      // 拖尾：池化光点，常开（过载/共鸣更密更大），总池封顶防爆
+      const over2 = (state.overloadLeft ?? 0) > 0 || (state.resonanceLeft ?? 0) > 0;
+      if (nowMs - pv.lastTrailAt > (over2 ? 16 : 30)) {
+        pv.lastTrailAt = nowMs;
+        let slot = this.trailPool.find((o) => o.until <= nowMs);
+        if (!slot && this.trailPool.length < 110) {
+          const img2 = this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+          this.projC.add(img2);
+          slot = { img: img2, until: 0 };
+          this.trailPool.push(slot);
+        }
+        if (slot) {
+          slot.until = nowMs + (over2 ? 300 : 220);
+          slot.img.setPosition(px2, py2).setTint(KIND_FX[kind].color)
+            .setDisplaySize(size * (over2 ? 1.5 : 1.1), size * (over2 ? 1.5 : 1.1))
+            .setAlpha(0.55).setVisible(true);
+          this.tweens.add({
+            targets: slot.img, alpha: 0, scaleX: slot.img.scaleX * 0.4, scaleY: slot.img.scaleY * 0.4,
+            duration: over2 ? 300 : 220, onComplete: () => slot?.img.setVisible(false),
+          });
         }
       }
-      const px = this.px(p.x, p.y), py = this.py(p.x, p.y);
-      const angle = Math.atan2(py - img.y, px - img.x);
-      if (Math.abs(px - img.x) + Math.abs(py - img.y) > 1) img.setRotation(angle);
-      img.setPosition(px, py);
-      const size = (kind === 'mortar' ? 36 : kind === 'sniper' ? 48 : kind === 'cryo' ? 32 : 28) * (this.cell / 64);
-      const arcScale = kind === 'mortar' ? 1 + Math.sin(Math.min(1, Math.hypot(p.targetX - p.x, p.targetY - p.y) / 4) * Math.PI) * 0.5 : 1;
-      img.setDisplaySize(size * arcScale, size * arcScale);
-      // 过载/共鸣期间弹道拖尾
-      if (((state.overloadLeft ?? 0) > 0 || (state.resonanceLeft ?? 0) > 0) && Math.random() < 0.75) {
-        this.burst((state.overloadLeft ?? 0) > 0 ? 'amber' : 'star', px, py, 1);
+    }
+    for (const [id, pv] of [...this.projViews]) {
+      if (!seenP.has(id)) {
+        pv.img.destroy(); pv.halo.destroy(); pv.shadow?.destroy(); pv.reticle?.destroy();
+        this.projViews.delete(id);
       }
     }
-    for (const [id, img] of [...this.projViews]) {
-      if (!seenP.has(id)) { img.destroy(); this.projViews.delete(id); }
-    }
-    // 幽灵推荐位随建塔消失
-    if (state.towers.length >= 2 && this.ghostRings.length) {
+    if (state.towers.length >= 3 && this.ghostRings.length) {
       this.gateStateKey = '';
       this.drawStatic(true);
     }

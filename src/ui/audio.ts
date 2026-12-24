@@ -8,7 +8,12 @@
 export type SfxName =
   | 'shoot' | 'explosion' | 'coin' | 'upgrade' | 'ui'
   | 'place' | 'leak' | 'wave' | 'victory' | 'defeat'
-  | 'boss' | 'skill' | 'gate' | 'error' | 'overload' | 'resonance';
+  | 'boss' | 'skill' | 'gate' | 'error' | 'overload' | 'resonance'
+  // r5 分级打击音：命中/暴击/击杀/精英击杀/连杀（power 参数缩放力度与音高）
+  | 'hit' | 'crit' | 'kill' | 'eliteKill' | 'streak'
+  // r6：每种塔独立开火音 + 首杀/清波演出音
+  | 'fire-rivet' | 'fire-mortar' | 'fire-cryo' | 'fire-tesla' | 'fire-sniper'
+  | 'fire-furnace' | 'fire-beacon' | 'firstKill' | 'waveClear';
 
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
@@ -71,6 +76,8 @@ export class AudioEngine {
   private voices = 0;
   private lastAt = new Map<string, number>();
   private coinStreak = 0;
+  private killCombo = 0;
+  private lastKillAt = 0;
   private lastCoinAt = 0;
 
   constructor(opts: AudioOptions = {}) {
@@ -101,7 +108,7 @@ export class AudioEngine {
     comp.release.value = 0.24;
     comp.connect(ctx.destination);
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 1;
+    this.master.gain.value = this.muted ? 0 : 0.92; // 留余量防叠音破音，后级压缩器限幅
     this.master.connect(comp);
 
     this.sfxBus = ctx.createGain();
@@ -178,7 +185,7 @@ export class AudioEngine {
   setMuted(muted: boolean): void {
     this.muted = muted;
     if (this.ctx && this.master) {
-      this.master.gain.setTargetAtTime(muted ? 0 : 1, this.ctx.currentTime, 0.02);
+      this.master.gain.setTargetAtTime(muted ? 0 : 0.92, this.ctx.currentTime, 0.02);
     }
     this.onMuteChange?.(muted);
   }
@@ -282,10 +289,11 @@ export class AudioEngine {
   }
 
   // ---------- 合成原语 ----------
-  private gate(name: string, minGapMs: number): boolean {
+  private gate(name: string, minGapMs: number, priority = false): boolean {
     const now = performance.now();
     if (now - (this.lastAt.get(name) ?? 0) < minGapMs) return false;
-    if (this.voices > 40) return false;
+    // 同时发声上限：普通音 40 声封顶先丢，Boss/精英/胜利等重要音可越到 56，后级压缩器限幅防破音
+    if (this.voices > (priority ? 56 : 40)) return false;
     this.lastAt.set(name, now);
     return true;
   }
@@ -371,18 +379,64 @@ export class AudioEngine {
   }
 
   // ---------- 基础音色 ----------
-  playSfx(name: SfxName): void {
+  /** power 0.5~1.8：分级力度（大体型/Boss 更响更低沉，连杀档位音高更高）。 */
+  playSfx(name: SfxName, power = 1): void {
     if (!this.ctx || this.muted) return;
+    const pw = Math.min(1.8, Math.max(0.5, power));
     switch (name) {
       case 'shoot':
         if (!this.gate(name, 45)) return;
         this.tone({ type: 'square', from: rand(880, 990), to: 320, dur: 0.09, gain: 0.06, filterFreq: 3200, partials: 0.2 });
         break;
       case 'explosion':
-        if (!this.gate(name, 70)) return;
-        this.noise({ dur: 0.5, gain: 0.4, filterFreq: 1400, filterTo: 90, send: 0.5 });
-        this.tone({ type: 'sine', from: 130, to: 38, dur: 0.45, gain: 0.35, partials: 0.1 });
+        if (!this.gate(name, 70, pw > 1.2)) return;
+        this.noise({ dur: 0.5 * pw, gain: Math.min(0.55, 0.4 * pw), filterFreq: 1400 / pw, filterTo: 90, send: 0.5 });
+        this.tone({ type: 'sine', from: 130 / pw, to: 38, dur: 0.45 * pw, gain: Math.min(0.5, 0.35 * pw), partials: 0.1 });
         break;
+      case 'hit':
+        // 命中轻响：短噪声擦 + 方波咔哒，55ms 节流防高频塔叠成噪声墙
+        if (!this.gate(name, 55)) return;
+        this.noise({ dur: 0.05, gain: 0.05 * pw, filterFreq: 3600, filterTo: 1400 });
+        this.tone({ type: 'square', from: rand(620, 760) * pw, to: 300, dur: 0.05, gain: 0.028 * pw, filterFreq: 2800, partials: 0.15 });
+        break;
+      case 'crit':
+        // 暴击金属高 ping + 上行泛音，140ms 节流
+        if (!this.gate(name, 140, true)) return;
+        this.tone({ type: 'triangle', from: 1560, to: 2340, dur: 0.16, gain: 0.11, humanize: 0.01, partials: 0.5, send: 0.4, echo: 0.25 });
+        this.noise({ dur: 0.08, gain: 0.07, filterFreq: 6400, filterTo: 2400, send: 0.3 });
+        break;
+      case 'kill': {
+        // 击杀碎裂 + 连杀音高阶梯：2 秒内连续击杀音高逐级爬升，断连重置
+        if (!this.gate(name, 60)) return;
+        const nowK = performance.now();
+        this.killCombo = nowK - this.lastKillAt < 2000 ? Math.min(this.killCombo + 1, 16) : 0;
+        this.lastKillAt = nowK;
+        const ladder = Math.pow(2, this.killCombo / 18);
+        this.noise({ dur: 0.22 * pw, gain: Math.min(0.34, 0.2 * pw), filterFreq: 1100 / pw, filterTo: 160, send: 0.35 });
+        this.tone({ type: 'triangle', from: rand(420, 520) / pw * ladder, to: 140 * ladder, dur: 0.18 * pw, gain: 0.09 * pw, partials: 0.6 });
+        if (this.killCombo >= 4) {
+          this.tone({ type: 'sine', from: midiHz(74 + Math.min(12, this.killCombo)), dur: 0.14, gain: 0.05, humanize: 0.006, send: 0.35 });
+        }
+        break;
+      }
+      case 'eliteKill':
+        // 精英击杀：大爆 + 金币上行琶音，重要音越过普通声部上限
+        if (!this.gate(name, 250, true)) return;
+        this.noise({ dur: 0.55, gain: 0.42, filterFreq: 1300, filterTo: 80, send: 0.55 });
+        this.tone({ type: 'sine', from: 110, to: 36, dur: 0.5, gain: 0.4, partials: 0.1 });
+        [0, 7, 12].forEach((semi, i) => {
+          this.tone({ type: 'triangle', from: midiHz(76 + semi), dur: 0.2, gain: 0.08, delay: 0.06 + i * 0.07, humanize: 0.006, send: 0.4 });
+        });
+        break;
+      case 'streak': {
+        // 连杀：三音上行，档位越高音越高（power 0.8 起步逐档 +0.25）
+        if (!this.gate(name, 300, true)) return;
+        const base = 62 + Math.round((pw - 0.8) * 12);
+        [0, 4, 7].forEach((semi, i) => {
+          this.tone({ type: 'triangle', from: midiHz(base + semi), dur: 0.24, gain: 0.1, delay: i * 0.08, humanize: 0.006, send: 0.45, echo: 0.3 });
+        });
+        break;
+      }
       case 'coin': {
         if (!this.gate(name, 40)) return;
         const now = performance.now();
@@ -423,7 +477,7 @@ export class AudioEngine {
         });
         break;
       case 'boss':
-        if (!this.gate(name, 400)) return;
+        if (!this.gate(name, 400, true)) return;
         this.tone({ type: 'sawtooth', from: 82, to: 55, dur: 0.9, gain: 0.3, filterFreq: 700, partials: 0.4, send: 0.6 });
         this.tone({ type: 'sawtooth', from: 123, to: 82, dur: 0.9, gain: 0.18, delay: 0.08, filterFreq: 900, send: 0.6 });
         this.noise({ dur: 0.7, gain: 0.16, filterFreq: 500, filterTo: 120, send: 0.5 });
@@ -447,17 +501,73 @@ export class AudioEngine {
           this.tone({ type: 'square', from: midiHz(50 + semi), dur: 0.2, gain: 0.035, delay: i * 0.09, filterFreq: 2400 });
         });
         this.noise({ dur: 1.1, gain: 0.12, filterFreq: 900, filterTo: 5200, send: 0.3 });
+        this.tone({ type: 'sine', from: 160, to: 42, dur: 0.8, gain: 0.34, partials: 0.1, send: 0.4 });
+        this.tone({ type: 'sawtooth', from: 220, to: 1760, dur: 0.85, gain: 0.045, filterFreq: 3600, send: 0.4 });
         break;
       }
       case 'resonance': {
         // 工坊共鸣：钟声琶音上行 + 低音根音
         if (!this.gate(name, 200)) return;
-        this.tone({ type: 'sine', from: midiHz(38), dur: 1.4, gain: 0.22, partials: 0.3, send: 0.6 });
+        this.tone({ type: 'sine', from: midiHz(38), dur: 1.4, gain: 0.26, partials: 0.3, send: 0.6 });
+        this.tone({ type: 'sine', from: 190, to: 48, dur: 0.9, gain: 0.3, partials: 0.1, send: 0.5 });
+        this.noise({ dur: 1.0, gain: 0.08, filterFreq: 700, filterTo: 4800, send: 0.45 });
         [12, 15, 19, 24, 27, 31].forEach((semi, i) => {
           this.tone({ type: 'triangle', from: midiHz(62 + semi), dur: 0.7, gain: 0.1, delay: 0.08 + i * 0.11, humanize: 0.006, send: 0.6, echo: 0.4 });
         });
         break;
       }
+      case 'fire-rivet':
+        if (!this.gate(name, 50)) return;
+        this.noise({ dur: 0.045, gain: 0.075, filterFreq: 4200, filterTo: 1500 });
+        this.tone({ type: 'square', from: rand(980, 1120), to: 340, dur: 0.07, gain: 0.05, filterFreq: 3400, partials: 0.2 });
+        break;
+      case 'fire-mortar':
+        if (!this.gate(name, 120)) return;
+        this.noise({ dur: 0.34, gain: 0.3, filterFreq: 900, filterTo: 110, send: 0.45 });
+        this.tone({ type: 'sine', from: 150, to: 44, dur: 0.36, gain: 0.3, partials: 0.12, send: 0.35 });
+        this.tone({ type: 'triangle', from: 520, to: 980, dur: 0.3, gain: 0.035, delay: 0.05, send: 0.3 }); // 炮弹呼啸
+        break;
+      case 'fire-cryo':
+        if (!this.gate(name, 80)) return;
+        this.tone({ type: 'sine', from: rand(1500, 1750), to: 620, dur: 0.18, gain: 0.07, partials: 0.45, send: 0.4, echo: 0.25 });
+        this.noise({ dur: 0.14, gain: 0.05, filterFreq: 6800, filterTo: 2600, type: 'highpass', send: 0.3 });
+        break;
+      case 'fire-tesla':
+        if (!this.gate(name, 90)) return;
+        this.tone({ type: 'sawtooth', from: rand(1900, 2300), to: 300, dur: 0.16, gain: 0.08, filterFreq: 5200, partials: 0.25, send: 0.35 });
+        this.noise({ dur: 0.12, gain: 0.09, filterFreq: 6000, filterTo: 1200, send: 0.3 });
+        break;
+      case 'fire-sniper':
+        if (!this.gate(name, 140, true)) return;
+        this.noise({ dur: 0.28, gain: 0.34, filterFreq: 2600, filterTo: 240, send: 0.55 });
+        this.tone({ type: 'sine', from: 210, to: 52, dur: 0.34, gain: 0.32, partials: 0.1, send: 0.4 });
+        this.tone({ type: 'triangle', from: 2340, to: 1560, dur: 0.2, gain: 0.05, delay: 0.03, humanize: 0.01, send: 0.45 });
+        break;
+      case 'fire-furnace':
+        if (!this.gate(name, 120)) return;
+        this.noise({ dur: 0.4, gain: 0.2, filterFreq: 1100, filterTo: 180, send: 0.4 });
+        this.tone({ type: 'sawtooth', from: 130, to: 65, dur: 0.38, gain: 0.14, filterFreq: 800, partials: 0.3 });
+        break;
+      case 'fire-beacon':
+        if (!this.gate(name, 200)) return;
+        this.tone({ type: 'triangle', from: midiHz(69), dur: 0.4, gain: 0.08, humanize: 0.006, send: 0.55, echo: 0.35 });
+        this.tone({ type: 'triangle', from: midiHz(76), dur: 0.4, gain: 0.06, delay: 0.12, humanize: 0.006, send: 0.55 });
+        break;
+      case 'firstKill':
+        if (!this.gate(name, 500, true)) return;
+        this.noise({ dur: 0.5, gain: 0.3, filterFreq: 1500, filterTo: 120, send: 0.5 });
+        this.tone({ type: 'sine', from: 180, to: 48, dur: 0.5, gain: 0.3, partials: 0.1 });
+        [0, 4, 7, 12].forEach((semi, i) => {
+          this.tone({ type: 'triangle', from: midiHz(74 + semi), dur: 0.34, gain: 0.1, delay: 0.05 + i * 0.09, humanize: 0.006, send: 0.5, echo: 0.3 });
+        });
+        break;
+      case 'waveClear':
+        if (!this.gate(name, 400, true)) return;
+        [0, 4, 7, 12].forEach((semi, i) => {
+          this.tone({ type: 'triangle', from: midiHz(66 + semi), dur: 0.42, gain: 0.1, delay: i * 0.1, humanize: 0.006, send: 0.5, echo: 0.3 });
+        });
+        this.noise({ dur: 0.5, gain: 0.06, filterFreq: 5000, filterTo: 1800, type: 'highpass', send: 0.4 });
+        break;
       case 'error':
         if (!this.gate(name, 120)) return;
         this.tone({ type: 'square', from: 220, to: 185, dur: 0.14, gain: 0.08, filterFreq: 1400 });

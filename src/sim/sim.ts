@@ -2,9 +2,17 @@
 // 不碰 Phaser/DOM/localStorage，不用 Math.random/Date.now。
 // 数值全部来自 RunConfig.balance（默认 DEFAULT_BALANCE，源头 DESIGN.md）。
 import {
-  ANTI_AIR_MULT, BASE_EVENT_POOL, DEFAULT_BALANCE, DT, EVENT_WAVES, GRID_COLS, GRID_ROWS,
-  EARLY_PRESSURE, GLOBAL_OVERCHARGE_DMG_PER_STACK, HEAT_DMG_MULT, MAPS, OVERCHARGE_DMG_PER_STACK,
-  RESONANCE_DAMAGE_MULT, RESONANCE_SECONDS, globalOverchargeCost, isHeatCell, overchargeCost, pathCells,
+  ANTI_AIR_MULT, BASE_EVENT_POOL, CORE_PLATING_CAP, CORE_PLATING_HP, DEFAULT_BALANCE, DT,
+  EVENT_WAVES, FIRST_RUN_CORE_BONUS, FIRST_RUN_GOLD_BONUS, FIRST_RUN_SUPPLY_GOLD,
+  FIRST_RUN_EARLY_BOUNTY_MULT, FIRST_RUN_EARLY_SUPPLY, FIRST_RUN_EARLY_WAVES,
+  FIRST_RUN_OVERLOAD_CD_MULT, FIRST_WAVE_PREP_SECONDS, WAVE1_HEAD_START_CELLS,
+  FIRST_RUN_SUPPLY_WAVES, GRID_COLS, GRID_ROWS, OVERLOAD_BRANCH_COST,
+  OVERLOAD_BRANCH_DURATION_BONUS, OVERLOAD_BRANCH_RAPID_CD_MULT, STARTER_TOWERS,
+  WAGER_BOUNTY_MULT, WAGER_COST, WAGER_HP_MULT, corePlatingCost, firstRunHpFactor,
+  BOSS_CLEAR_SUPPLY_GOLD, EARLY_PRESSURE, HEAT_DMG_MULT, MAPS, globalOverchargeMult, overchargeMult,
+  RESONANCE_DAMAGE_MULT, RESONANCE_SECONDS, firstSpecCost, globalOverchargeCost, isHeatCell, latePressure, overchargeCost, pathCells,
+  RESONANCE_RENEW_WAVES, LATE_CORE_REPAIR_WAVE, LATE_CORE_REPAIR_HP, CLEAR17_SUPPLY_GOLD,
+  MID_REPAIR_WAVES, MID_REPAIR_HP, MID_REPAIR_THRESHOLD, MID_REPAIR_SUPPLY_GOLD,
 } from './balance';
 import { Rng } from './rng';
 import type {
@@ -83,6 +91,11 @@ function emptyStats(): RunStats {
     damageByWave: {}, combatSecondsByWave: {}, fieldDpsByWave: {},
     goldEarned: 0, gateBonusTotal: 0, interestTotal: 0, earlyBonusTotal: 0,
     coreDamageTaken: 0, durationTicks: 0, leakedKinds: {}, bossKillProgress: 1,
+    resonanceCombatSeconds: 0, resonancePrepBurnSeconds: 0,
+    resonanceEngagedSeconds: 0, resonanceIdleBurnSeconds: 0, resonanceTriggers: 0, coreRepairTotal: 0,
+    corePlatingBought: 0, overloadBranchPicks: { duration: 0, rapid: 0 },
+    wagersPlaced: 0, sinkGoldSpent: { plating: 0, branch: 0, wager: 0, globalOvercharge: 0 },
+    firstRunSupplyGold: 0,
   };
 }
 
@@ -104,8 +117,8 @@ export function estimateFieldDps(state: Readonly<SimState>, balance: BalanceTabl
     if (s.damage <= 0 || s.fireRate <= 0) continue;
     const aura = auraFor(state.towers, balance, t);
     let dps = s.damage * s.fireRate * (1 + aura.fireRatePct) * (1 + aura.damagePct)
-      * (1 + OVERCHARGE_DMG_PER_STACK * (t.overcharge ?? 0))
-      * (1 + GLOBAL_OVERCHARGE_DMG_PER_STACK * (state.globalOvercharge ?? 0))
+      * overchargeMult(t.overcharge ?? 0)
+      * globalOverchargeMult(state.globalOvercharge ?? 0)
       * (isHeatCell(t.col, t.row) ? HEAT_DMG_MULT : 1);
     if (t.kind === 'sniper') dps *= 1.375; // 每 4 发暴击 ×2.5 的期望
     if (t.kind === 'rivet' && t.level === 4 && t.spec === 'A') dps *= 2; // 双管双目标按总输出计
@@ -126,7 +139,7 @@ function auraFor(towers: TowerState[], balance: BalanceTable, self: TowerState):
     if (b.kind !== 'beacon' || b.id === self.id || b.disabledLeft > 0) continue;
     const s = towerStats(balance, b);
     if (dist(b.col, b.row, self.col, self.row) > (s.auraRadius ?? 0)) continue;
-    const oc = 1 + OVERCHARGE_DMG_PER_STACK * (b.overcharge ?? 0);
+    const oc = overchargeMult(b.overcharge ?? 0);
     const cand: Aura = {
       fireRatePct: (s.auraFireRatePct ?? 0) * oc,
       damagePct: (s.auraDamagePct ?? 0) * oc,
@@ -172,21 +185,32 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
   const obstacles = obstacleCandidates.slice(0, balance.obstacleCount);
   const obstacleSet = new Set(obstacles.map((o) => `${o.col},${o.row}`));
 
-  const coreHpMax = balance.coreHp + (relic === 'relicCore' ? 6 : 0);
+  // 首局判定（第五轮）：显式 config.firstRun 优先；省略时「普通难度+仅起始4塔+无电弧打击」
+  // 即新存档第 1 局（解锁链保证第 2 局起必有狙击，画面层适配器不透传新字段也成立）。
+  const firstRun = config.firstRun ?? (config.difficulty === 'normal'
+    && config.unlockedTowers.every((k) => STARTER_TOWERS.includes(k))
+    && !unlockedSkills.includes('arcStrike'));
+  const coreHpMax = balance.coreHp + (relic === 'relicCore' ? 6 : 0)
+    + (firstRun ? FIRST_RUN_CORE_BONUS : 0);
   const state: SimState = {
     tick: 0,
     phase: 'prep',
     wave: 1,
-    gold: balance.startGold + (relic === 'relicGold' ? 80 : 0),
+    gold: balance.startGold + (relic === 'relicGold' ? 80 : 0) + (firstRun ? FIRST_RUN_GOLD_BONUS : 0),
     coreHp: coreHpMax,
     coreHpMax,
-    prepSecondsLeft: balance.prepSeconds,
-    prepUnlimited: true,
+    prepSecondsLeft: FIRST_WAVE_PREP_SECONDS, // 第六轮：第1波布防有限倒计时，自动开波（面板打开时画面层暂停计时）
+    prepUnlimited: false,
     gates: { A: false, B: false, cooldownLeft: 0 },
     gatesDisabled: { A: false, B: false },
     skillCooldowns: { overload: 0, arcStrike: 0 },
     overloadLeft: 0,
     resonanceLeft: 0,
+    resonancePending: false,
+    firstRun,
+    corePlating: 0,
+    overloadBranch: null,
+    wagerWave: 0,
     globalOvercharge: 0,
     airdropsLeft: 2,
     towers: [],
@@ -235,7 +259,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
 
   // ---------- 公式（DESIGN 4.2） ----------
   const hpMult = (w: number) => Math.pow(balance.hpBase, w - 1) * diff.hpMult
-    * (w <= EARLY_PRESSURE.length ? EARLY_PRESSURE[w - 1] : 1);
+    * (w <= EARLY_PRESSURE.length ? EARLY_PRESSURE[w - 1] : 1) * latePressure(w); // r9 难度中段->后期
   const bountyMult = (w: number) => (1 + balance.bountyRatePerWave * (w - 1)) * diff.bountyMult;
   const speedMult = (w: number) => 1 + Math.min(balance.speedCap, balance.speedRatePerWave * (w - 1));
 
@@ -256,7 +280,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
   function specCost(t: ITower, spec: SpecId): number {
     const base = spec === 'A' ? balance.towers[t.kind].specA.cost : balance.towers[t.kind].specB.cost;
     if (mods.nextSpecFree) return 0;
-    if (!mods.firstSpecUsed) return relic === 'relicSpec' ? 0 : Math.ceil(base / 2); // 第四轮：第一座专精半价必触发共鸣（遗物⑦改免费）
+    if (!mods.firstSpecUsed) return relic === 'relicSpec' ? 0 : firstSpecCost(base); // r9 首专精大幅折扣（遗物⑦免费），见 balance FIRST_SPEC_FRACTION
     return base;
   }
 
@@ -323,10 +347,12 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       + openGates * (relic === 'relicGate' ? 0.075 : 0);
 
     const hpScale = (opts.hpScale ?? 1) * (elite ? balance.eliteHpMult : 1);
-    const hpMax = eb.hp * hpMult(wave) * hpScale * (opts.at ? 1 : mods.curWaveHpMult);
+    const hpMax = eb.hp * hpMult(wave) * hpScale * (opts.at ? 1 : mods.curWaveHpMult)
+      * (firstRun ? firstRunHpFactor(wave, kind) : 1);
     const shieldMax = (eb.shield ?? 0) * hpMult(wave) * (elite ? balance.eliteHpMult : 1);
     const bounty = eb.bounty * bountyMult(wave) * mods.bountyMult * mods.curWaveBountyMult
-      * (elite ? balance.eliteBountyMult : 1) * (opts.bountyScale ?? 1);
+      * (elite ? balance.eliteBountyMult : 1) * (opts.bountyScale ?? 1)
+      * (firstRun && wave <= 3 ? FIRST_RUN_EARLY_BOUNTY_MULT : 1);
 
     let route: Pt[];
     let seg = 0;
@@ -354,6 +380,17 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       y = route[0].y;
     }
     const totalLength = routeLength(route);
+    if (wave === 1 && !opts.at && !opts.routeFrom) {
+      // 第六轮首波节奏：出生即预置推进，省掉入口到射程的空走（首杀 ≤20 秒）
+      let advance = Math.min(WAVE1_HEAD_START_CELLS, totalLength * 0.5);
+      distAlong = advance;
+      while (advance > 0 && seg < route.length - 1) {
+        const target = route[seg + 1];
+        const d = dist(x, y, target.x, target.y);
+        if (d <= advance) { x = target.x; y = target.y; advance -= d; seg++; }
+        else { x += ((target.x - x) / d) * advance; y += ((target.y - y) / d) * advance; advance = 0; }
+      }
+    }
     const baseSpeed = (opts.speedOverride ?? eb.speed) * speedMult(wave) * (affix === 'swift' ? 1.3 : 1);
 
     const e: IEnemy = {
@@ -441,7 +478,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       state.stats.bossPhaseReached = Math.max(state.stats.bossPhaseReached, phase);
       if (phase === 2) {
         // 获得护盾 800（基础值，随 hpMult 缩放，DESIGN 4.2）
-        e.shieldMax = 150 * hpMult(e.spawnWave); // 2026-12-24 锈王二阶段盾下调
+        e.shieldMax = 150 * hpMult(e.spawnWave) * (firstRun ? firstRunHpFactor(e.spawnWave, e.kind) : 1); // 2026-12-24 锈王二阶段盾下调
         e.shield = e.shieldMax;
       }
       pendingEvents.push({ type: 'bossPhase', phase: phase as 1 | 2 | 3 });
@@ -521,7 +558,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
   // ---------- 波次流程 ----------
   function waveComposition(wave: number): { entries: SpawnEntry[]; interval: number } {
     if (wave <= 20) {
-      const wb = balance.waves[wave - 1];
+      const wb = (firstRun && FIRST_RUN_EARLY_WAVES[wave]) || balance.waves[wave - 1];
       const entries: SpawnEntry[] = [];
       for (const g of wb.groups) {
         for (let i = 0; i < g.count; i++) {
@@ -590,8 +627,8 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
 
   function enterPrep(events: SimEvent[]): void {
     state.phase = 'prep';
-    state.prepSecondsLeft = mods.prepSeconds;
-    state.prepUnlimited = state.wave === 1 && !waveRestart;
+    state.prepSecondsLeft = state.wave === 1 ? FIRST_WAVE_PREP_SECONDS : mods.prepSeconds;
+    state.prepUnlimited = false;
     const isEventWave = EVENT_WAVES.includes(state.wave)
       || (config.difficulty === 'endless' && state.wave > 20 && state.wave % 5 === 4);
     if (isEventWave && !offeredEventWaves.has(state.wave) && !waveRestart) {
@@ -607,21 +644,72 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     }
   }
 
+  /** r8 交战判定：任一敌人进入任一伤害塔射程（迫击炮只算地面目标，信标/未专精熔炉不算）。 */
+  function resonanceEngaged(): boolean {
+    for (const t of towers) {
+      if (t.disabledLeft > 0) continue;
+      const ts = towerStats(balance, t);
+      if (ts.damage <= 0 || ts.fireRate <= 0 || ts.range <= 0) continue;
+      const range = ts.range * (1 + auraCached(t).rangePct);
+      for (const e of enemies) {
+        if (e.dead || (t.kind === 'mortar' && e.flying)) continue;
+        if (dist(t.col, t.row, e.x, e.y) <= range) return true;
+      }
+    }
+    return false;
+  }
+
+  function triggerResonance(events: SimEvent[], towerId: number, kind: TowerKind): void {
+    state.resonanceLeft = Math.max(state.resonanceLeft, RESONANCE_SECONDS);
+    state.resonancePending = !resonanceEngaged();
+    state.stats.resonanceTriggers++;
+    events.push({ type: 'resonance', towerId, kind });
+  }
+
   function clearWave(events: SimEvent[]): void {
-    const clearBonus = balance.clearBonusBase + balance.clearBonusPerWave * state.wave;
+    const clearBonus = balance.clearBonusBase + balance.clearBonusPerWave * state.wave
+      + (state.wave === 10 ? BOSS_CLEAR_SUPPLY_GOLD : 0)
+      + (state.wave === 17 ? CLEAR17_SUPPLY_GOLD : 0); // r10 清17补给+80，18波前转构筑
     let furnacePaid = 0;
     for (const t of towers) {
       if (t.kind !== 'furnace') continue;
       const s = towerStats(balance, t);
       furnacePaid += (s.payout ?? 0) * mods.furnacePayoutMult
-        * (1 + OVERCHARGE_DMG_PER_STACK * t.overcharge)
-        * (1 + GLOBAL_OVERCHARGE_DMG_PER_STACK * state.globalOvercharge);
+        * overchargeMult(t.overcharge)
+        * globalOverchargeMult(state.globalOvercharge);
     }
     state.gold = round2(state.gold + clearBonus + furnacePaid);
     state.stats.goldFromClearBonus = round2(state.stats.goldFromClearBonus + clearBonus);
     state.stats.goldFromFurnace = round2(state.stats.goldFromFurnace + furnacePaid);
     state.stats.wavesCleared++;
     events.push({ type: 'waveCleared', wave: state.wave, clearBonus, furnacePaid });
+    const supplyGold = firstRun
+      ? (FIRST_RUN_EARLY_SUPPLY[state.wave]
+        ?? (FIRST_RUN_SUPPLY_WAVES.includes(state.wave) ? FIRST_RUN_SUPPLY_GOLD : 0))
+      : 0;
+    if (supplyGold > 0) {
+      // 首局专属补给（第五轮）：前两波金币爆发 + 翻盘点后/决战前追赶补给
+      state.gold = round2(state.gold + supplyGold);
+      state.stats.firstRunSupplyGold += supplyGold;
+      state.stats.goldFromEvents += supplyGold;
+      events.push({ type: 'firstRunSupply', wave: state.wave, gold: supplyGold });
+    }
+    // r10 翻盘窗口：清10/16波共鸣续杯（待命，交战才烧）；清17波修核心+4再进18
+    if (RESONANCE_RENEW_WAVES.includes(state.wave) && towers.length > 0) {
+      triggerResonance(events, towers[0].id, towers[0].kind);
+    }
+    if (MID_REPAIR_WAVES.includes(state.wave) && state.coreHp > 0
+      && state.coreHp <= state.coreHpMax * 0.5) {
+      if (state.coreHp <= state.coreHpMax * MID_REPAIR_THRESHOLD) {
+        const healed = Math.min(MID_REPAIR_HP, state.coreHpMax - state.coreHp);
+        if (healed > 0) { state.coreHp += healed; state.stats.coreRepairTotal += healed; }
+      }
+      state.gold = round2(state.gold + MID_REPAIR_SUPPLY_GOLD);
+    }
+    if (state.wave === LATE_CORE_REPAIR_WAVE && state.coreHp > 0) {
+      const healed = Math.min(LATE_CORE_REPAIR_HP, state.coreHpMax - state.coreHp);
+      if (healed > 0) { state.coreHp += healed; state.stats.coreRepairTotal += healed; }
+    }
     if (state.wave >= 20 && config.difficulty !== 'endless') {
       state.phase = 'won';
       events.push({ type: 'runWon', stats: state.stats });
@@ -789,9 +877,9 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         );
         events.push({ type: 'specChosen', towerId: t.id, kind: t.kind, spec: action.spec });
         if (state.stats.specsChosen === 1) {
-          // 工坊共鸣：第一座专精完成 = 构筑爆发点，全塔 +50% 伤害 15 秒（战斗计时）
-          state.resonanceLeft = RESONANCE_SECONDS;
-          events.push({ type: 'resonance', towerId: t.id, kind: t.kind });
+          // 工坊共鸣（r8 交战计时）：第一座专精触发，全塔 +80% 伤害 15 秒；
+          // 只在敌人进入塔射程交战时走表——布防/敌人未接敌零烧。
+          triggerResonance(events, t.id, t.kind);
         }
         return events;
       }
@@ -845,8 +933,11 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         if (state.phase !== 'combat') return reject(action, 'combat only');
         if (!unlockedSkills.includes('overload')) return reject(action, 'skill locked');
         if (state.skillCooldowns.overload > 0) return reject(action, 'on cooldown');
-        state.overloadLeft = balance.skills.overload.duration;
-        state.skillCooldowns.overload = balance.skills.overload.cooldown * mods.skillCooldownMult;
+        state.overloadLeft = balance.skills.overload.duration
+          + (state.overloadBranch === 'duration' ? OVERLOAD_BRANCH_DURATION_BONUS : 0);
+        state.skillCooldowns.overload = balance.skills.overload.cooldown * mods.skillCooldownMult
+          * (state.overloadBranch === 'rapid' ? OVERLOAD_BRANCH_RAPID_CD_MULT : 1)
+          * (firstRun ? FIRST_RUN_OVERLOAD_CD_MULT : 1); // 首局过载转得快，首分钟就能再摸一次
         state.stats.skillsUsed++; state.stats.skillsUsedByKind.overload++;
         events.push({ type: 'skillUsed', skill: 'overload' });
         return events;
@@ -919,8 +1010,50 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         const cost = globalOverchargeCost(state.globalOvercharge);
         if (state.gold < cost) return reject(action, 'not enough gold');
         state.gold = round2(state.gold - cost);
+        state.stats.sinkGoldSpent.globalOvercharge += cost;
         state.globalOvercharge++;
         events.push({ type: 'globalOvercharged', stacks: state.globalOvercharge });
+        return events;
+      }
+      case 'buyCorePlating': {
+        if (!inBuildPhase) return reject(action, 'not in build phase');
+        if (state.corePlating >= CORE_PLATING_CAP) return reject(action, 'plating cap');
+        const cost = corePlatingCost(state.corePlating);
+        if (state.gold < cost) return reject(action, 'not enough gold');
+        state.gold = round2(state.gold - cost);
+        state.corePlating++;
+        state.coreHpMax += CORE_PLATING_HP;
+        state.coreHp = Math.min(state.coreHpMax, state.coreHp + CORE_PLATING_HP / 2); // 上限+4、即时回复+2，防买血硬扛
+        state.stats.corePlatingBought++;
+        state.stats.sinkGoldSpent.plating += cost;
+        events.push({
+          type: 'corePlatingBought', stacks: state.corePlating,
+          coreHp: state.coreHp, coreHpMax: state.coreHpMax,
+        });
+        return events;
+      }
+      case 'chooseOverloadBranch': {
+        if (!inBuildPhase) return reject(action, 'not in build phase');
+        if (state.overloadBranch !== null) return reject(action, 'branch already chosen');
+        if (state.gold < OVERLOAD_BRANCH_COST) return reject(action, 'not enough gold');
+        state.gold = round2(state.gold - OVERLOAD_BRANCH_COST);
+        state.overloadBranch = action.branch;
+        state.stats.overloadBranchPicks[action.branch]++;
+        state.stats.sinkGoldSpent.branch += OVERLOAD_BRANCH_COST;
+        events.push({ type: 'overloadBranchChosen', branch: action.branch });
+        return events;
+      }
+      case 'placeWager': {
+        if (state.phase !== 'prep') return reject(action, 'prep only');
+        if (state.wagerWave === state.wave) return reject(action, 'already wagered this wave');
+        if (state.gold < WAGER_COST) return reject(action, 'not enough gold');
+        state.gold = round2(state.gold - WAGER_COST);
+        state.wagerWave = state.wave;
+        mods.nextWaveHpMult *= WAGER_HP_MULT;
+        mods.nextWaveBountyMult *= WAGER_BOUNTY_MULT;
+        state.stats.wagersPlaced++;
+        state.stats.sinkGoldSpent.wager += WAGER_COST;
+        events.push({ type: 'wagerPlaced', wave: state.wave, cost: WAGER_COST });
         return events;
       }
       case 'grantAirdrop': {
@@ -994,8 +1127,8 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     if (enemies.length === 0) return;
     const aura = auraCached(t);
     const range = s.range * (1 + aura.rangePct);
-    const dmgMult = (1 + aura.damagePct) * (1 + OVERCHARGE_DMG_PER_STACK * t.overcharge)
-      * (1 + GLOBAL_OVERCHARGE_DMG_PER_STACK * state.globalOvercharge)
+    const dmgMult = (1 + aura.damagePct) * overchargeMult(t.overcharge)
+      * globalOverchargeMult(state.globalOvercharge)
       * (state.resonanceLeft > 0 ? RESONANCE_DAMAGE_MULT : 1)
       * (isHeatCell(t.col, t.row) ? HEAT_DMG_MULT : 1);
     const groundOnly = t.kind === 'mortar';
@@ -1079,7 +1212,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
               const cy = current.y;
               for (const e of [...enemies]) {
                 if (!e.dead && dist(e.x, e.y, cx, cy) <= 1.5) {
-                  damageEnemy(e, 120 * dmgMult, { source: 'tesla' });
+                  damageEnemy(e, 180 * dmgMult, { source: 'tesla' }); // 第七轮：静电引爆三位数
                 }
               }
             }
@@ -1203,7 +1336,19 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     }
 
     // ---- combat ----
-    state.resonanceLeft = Math.max(0, state.resonanceLeft - DT); // 共鸣只在战斗计时，布防期选专精不浪费
+    // 共鸣交战计时（r8）：敌人进入塔射程/发生交火才走表；
+    // 布防期、敌人未接敌（场上只有未进射程的敌人/待生成队列）一秒不烧。
+    if (state.resonanceLeft > 0) {
+      if (resonanceEngaged()) {
+        state.resonancePending = false;
+        const burn = Math.min(DT, state.resonanceLeft);
+        state.resonanceLeft -= burn;
+        state.stats.resonanceCombatSeconds += burn; // 不逐 tick 舍入（1/30 舍到 0.03 会少计 10%）
+        state.stats.resonanceEngagedSeconds += burn;
+      } else {
+        state.resonancePending = true;
+      }
+    }
     const w = state.wave;
     state.stats.combatSecondsByWave[w] = (state.stats.combatSecondsByWave[w] ?? 0) + DT;
 
@@ -1262,7 +1407,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       if (e.kind === 'juggernaut') {
         e.bossDisableTimer -= DT; // 攻城炮：每 12 秒轰核心 -1（第四轮，Boss 必掉血威胁）
         if (e.bossDisableTimer <= 0) {
-          e.bossDisableTimer += 12;
+          e.bossDisableTimer += 15; // 第七轮攻城炮12→15秒，Boss波不崩核心
           events.push({
             type: 'enemyLeaked', enemyId: e.id, kind: e.kind,
             coreDamage: 1, coreHpLeft: Math.max(0, state.coreHp - 1),

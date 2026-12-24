@@ -8,7 +8,7 @@ import { AudioEngine } from './ui/audio';
 import { loadProfile, saveProfile } from './ui/storage';
 import { Telemetry, detectPlatform, detectSource } from './ui/telemetry';
 import {
-  ACHIEVEMENTS, L, RUN_UNLOCKS, WIN_LINE,
+  ACHIEVEMENTS, L, RUN_UNLOCKS, TOWERS, WIN_LINE,
   type RunConfig, type SimEvent, type SimState,
 } from './view/contract';
 import { v } from './view/strings';
@@ -89,7 +89,16 @@ function refreshTexts(): void {
   $('title-best').textContent = profile.best
     ? `${t('best')}: ${t('wave', { n: profile.best.wave })} · ⚙${profile.cores} ${v('cores')}`
     : `⚙${profile.cores} ${v('cores')}`;
-  $('codex-btn').textContent = v('codex');
+  {
+    const unlocked = unlockedTowers();
+    const locked = TOWERS.filter((td) => !unlocked.includes(td.kind));
+    $('codex-btn').textContent = locked.length
+      ? `${v('codex')} ${v('codexProgress', { a: unlocked.length, b: TOWERS.length })} · ${v('codexNext', {
+          n: locked.length + (arcUnlocked() ? 0 : 1),
+          name: L(locked[0].name), r: Math.max(1, locked[0].unlockRun - profile.runs),
+        })}`
+      : `${v('codex')} · ${v('codexAll')}`;
+  }
   $('howto-body').textContent = v('howtoBody');
   $('settings-fx-label').textContent = v('fxQuality');
   $('settings-fx-btn').textContent =
@@ -190,6 +199,8 @@ function startRun(): void {
   telemetry.track('run_start', {
     seed: currentSeed, map: selectedMap, difficulty: currentDifficulty,
     mode: selectedMode, relic: relicId, lang: getLanguage(),
+    // 首局保底由 sim 按「普通+仅起始4塔+无电弧」自动判定（适配器不透传新字段）
+    firstRun: profile.runs === 0,
   });
   $('title-overlay').classList.remove('on');
   $('settlement-overlay').classList.remove('on');
@@ -212,6 +223,14 @@ function quitToTitle(): void {
   $('title-overlay').classList.add('on');
   refreshTexts();
 }
+
+
+const UNLOCK_DESC: Record<string, { en: string; zh: string }> = {
+  'tower:sniper': { en: 'Huge range, deletes the strongest bot. Try it next run!', zh: '超远射程专点最强怪，下一局试试！' },
+  'skill:arcStrike': { en: 'Tap anywhere: AoE damage + stun. New button bottom-right!', zh: '点任意位置范围伤害+眩晕，右下新技能按钮！' },
+  'tower:furnace': { en: 'Prints gold every wave. Build early, get rich.', zh: '每波产金币，早建早回本。' },
+  'tower:beacon': { en: 'Buffs every tower around it — cluster up!', zh: '光环强化周围所有塔，扎堆建！' },
+};
 
 function unlockLabel(id: string): string {
   for (const u of Object.values(RUN_UNLOCKS)) {
@@ -274,7 +293,11 @@ function handleRunEnd(won: boolean, state: SimState): void {
   const secs = Math.floor((stats.durationTicks / 30) % 60);
   const leaked = hud.leakedSummary(state);
   const newUnlockHtml = outcome.newUnlocks.length
-    ? `<div style="color:var(--good)">${outcome.newUnlocks.map((id) => `🎉 ${v('newUnlock', { name: unlockLabel(id) })}`).join('<br>')}</div>`
+    ? `<div style="background:rgba(55,214,122,.14);border:2px solid var(--good);border-radius:16px;padding:12px 16px;margin:10px 0">`
+      + `<div style="font-family:var(--display);font-size:24px;color:var(--good)">${v('unlockShowcase')}</div>`
+      + outcome.newUnlocks.map((id) => `<div style="font-size:19px;font-weight:900">${unlockLabel(id)}</div>`
+        + (UNLOCK_DESC[id] ? `<div>${L(UNLOCK_DESC[id])}</div>` : '')).join('')
+      + `</div>`
     : '';
   let nextHtml = '';
   if (outcome.nextUnlockPreview) {
@@ -335,7 +358,16 @@ function trackEvents(events: SimEvent[], state: SimState): void {
       case 'revived': telemetry.track('revive_accept', { wave: state.wave }); break;
       case 'runWon': handleRunEnd(true, state); break;
       case 'runLost': handleRunEnd(false, state); break;
-      default: break;
+      default: {
+        // 第五轮新事件埋点（telemetry 事件名表未含新名，经 cast 发出）
+        const ext = ev as unknown as { type: string; branch?: string; wave?: number };
+        const track = telemetry.track.bind(telemetry) as (n: string, d?: Record<string, unknown>) => void;
+        if (ext.type === 'corePlatingBought') track('sink_plating', { wave: state.wave });
+        else if (ext.type === 'overloadBranchChosen') track('sink_branch', { branch: ext.branch, wave: state.wave });
+        else if (ext.type === 'wagerPlaced') track('sink_wager', { wave: ext.wave });
+        else if (ext.type === 'firstRunSupply') track('first_run_supply', { wave: ext.wave });
+        break;
+      }
     }
   }
 }

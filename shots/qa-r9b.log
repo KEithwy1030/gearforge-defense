@@ -1,0 +1,43 @@
+loaded 2.284 s
+prep {"phase":"prep","wave":1,"gold":210,"core":26,"towers":[],"enemies":0,"kills":0,"resLeft":0,"resPend":false,"resStats":{"trig":0,"eng":0,"idle":0,"prepBurn":0},"cd":{"overload":0,"arcStrike":0},"stats":{"kills":0,"leaks":0,"leakDamageTotal":0,"goldFromBounty":0,"goldFromGateBonus":0,"goldFromInterest":0,"goldFromEarlyCall":0,"goldFromFurnace":0,"goldFromClearBonus":0,"goldFromEvents":0,"towersBuilt":0,"towersSold":0,"upgrades":0,"specsChosen":0,"maxSpecsSimultaneous":0,"skillsUsed":0,"skillsUsedByKind":{"overload":0,"arcStrike":0},"gatesOpened":0,"eventsChosen":[],"wavesCleared":0,"highestWaveReached":1,"juggernautKilled":false,"bossKilled":false,"bossKillPathProgress":null,"bossPhaseReached":0,"revived":false,"damageDealt":0,"damageByKind":{},"specPicks":{},"damageByWave":{},"combatSecondsByWave":{},"fieldDpsByWave":{},"goldEarned":0,"gateBonusTotal":0,"interestTotal":0,"earlyBonusTotal":0,"coreDamageTaken":0,"durationTicks":14,"leakedKinds":{},"bossKillProgress":1,"resonanceCombatSeconds":0,"resonancePrepBurnSeconds":0,"resonanceEngagedSeconds":0,"resonanceIdleBurnSeconds":0,"resonanceTriggers":0,"coreRepairTotal":0,"corePlatingBought":0,"overloadBranchPicks":{"duration":0,"rapid":0},"wagersPlaced":0,"sinkGoldSpent":{"plating":0,"branch":0,"wager":0,"globalOvercharge":0},"firstRunSupplyGold":0}}
+opening [{"kind":"mortar","col":9,"row":3,"level":1,"oc":0},{"kind":"rivet","col":4,"row":6,"level":1,"oc":0}] gold 60
+wave 1 combat core 26 gold 60 towers 2 kills 0
+FIRST KILL 17.8 s
+wave 2 prep core 26 gold 149 towers 2 kills 16
+wave 3 combat core 26 gold 175 towers 4 kills 38
+first60 {"phase":"combat","wave":3,"gold":175,"core":26,"towers":[{"kind":"mortar","col":9,"row":3,"level":1,"oc":0},{"kind":"rivet","col":4,"row":6,"level":1,"oc":0},{"kind":"cryo","col":5,"row":3,"level":1,"oc":0},{"kind":"rivet","col":11,"row":6,"level":1,"oc":0}],"enemies":1,"kills":38,"resLeft":0,"resPend":false,"resStats":{"trig":0,"eng":0,"idle":0,"prepBurn":0},"cd":{"overload":0,"arcStrike":0},"stats":{"kills":38,"leaks":0,"leakDamageTotal":0,"goldFromBounty":129.92,"goldFromGateBonus":0,"goldFromInterest":4.23,"goldFromEarlyCall":24,"goldFromFurnace":0,"goldFromClearBonus":27,"goldFromEvents":40,"towersBuilt":4,"towersSold":0,"upgrades":0,"specsChosen":0,"maxSpecsSimultaneous":0,"skillsUsed":1,"skillsUsedByKind":{"overload":1,"arcStrike":0},"gatesOpened":0,"eventsChosen":[],"wavesCleared":2,"highestWaveReached":3,"juggernautKilled":false,"bossKilled":false,"bossKillPathProgress":null,"bossPhaseReached":0,"revived":false,"damageDealt":1057.50208,"damageByKind":{"mortar":742.5527999999999,"rivet":172.644,"cryo":142.30528},"specPicks":{},"damageByWave":{"1":436.8000000000001,"2":620.70208},"combatSecondsByWave":{"1":22.066666666666922,"2":23.200000000000312,"3":0.2333333333333333},"fieldDpsByWave":{"1":31,"2":59,"3":59},"goldEarned":225.15,"gateBonusTotal":0,"interestTotal":4.23,"earlyBonusTotal":24,"coreDamageTaken":0,"durationTicks":1934,"leakedKinds":{},"bossKillProgress":1,"resonanceCombatSeconds":0,"resonancePrepBurnSeconds":0,"resonanceEngagedSeconds":0,"resonanceIdleBurnSeconds":0,"resonanceTriggers":0,"coreRepairTotal":0,"corePlatingBought":0,"overloadBranchPicks":{"duration":0,"rapid":0},"wagersPlaced":0,"sinkGoldSpent":{"plating":0,"branch":0,"wager":0,"globalOvercharge":0},"firstRunSupplyGold":40}}
+speed 3×
+wave 4 prep core 26 gold 280 towers 4 kills 72
+wave 5 combat core 26 gold 214 towers 7 kills 113
+wave 6 prep core 26 gold 292 towers 7 kills 120
+workshop wave 6 gold 292 geo {"ovOc":false,"sheet":{"l":300,"t":328,"r":980,"b":622},"oc":{"l":1048,"t":636,"r":1126,"b":710}}
+OC with workshop open gold 292 -> 237
+tower panel 9 3 pick 1 ["","升级 · 70 金\n2 级","索敌：最前","过载 · 35 金\n威力 +20% 复利叠加，可重复购买（当前 +0%）","出售 · +70 金"]
+spec picked
+mid wave 6 enemies 12 core 26
+wave 8 prep core 26 gold 462 towers 8 kills 175
+tower panel 8 5 pick 1 ["","升级 · 80 金\n2 级","索敌：最前","过载 · 35 金\n威力 +20% 复利叠加，可重复购买（当前 +0%）","出售 · +70 金"]
+spec picked
+tower panel 6 6 pick 1 ["","升级 · 70 金\n2 级","索敌：最前","过载 · 35 金\n威力 +20% 复利叠加，可重复购买（当前 +0%）","出售 · +70 金"]
+spec picked
+tower panel 5 5 pick 1 ["","升级 · 80 金\n2 级","索敌：最前","过载 · 35 金\n威力 +20% 复利叠加，可重复购买（当前 +0%）","出售 · +70 金"]
+spec picked
+tower panel 9 3 pick 1 ["","升级 · 110 金\n3 级","索敌：最前","过载 · 35 金\n威力 +20% 复利叠加，可重复购买（当前 +0%）","出售 · +118 金"]
+spec picked
+tower panel 8 5 pick 1 ["","升级 · 130 金\n3 级","索敌：最前","过载 · 35 金\n威力 +20% 复利叠加，可重复购买（当前 +0%）","出售 · +125 金"]
+spec picked
+wave 9 eventChoice core 26 gold 369 towers 8 kills 201
+tower panel 8 5 pick 1 ["","升级 · 130 金\n3 级","索敌：最前","过载 · 35 金\n威力 +20% 复利叠加，可重复购买（当前 +0%）","出售 · +125 金"]
+spec picked
+tower panel 6 6 pick 1 ["","升级 · 110 金\n3 级","索敌：最前","过载 · 35 金\n威力 +20% 复利叠加，可重复购买（当前 +0%）","出售 · +118 金"]
+spec picked
+tower panel 5 5 pick 1 ["","升级 · 130 金\n3 级","索敌：最前","过载 · 35 金\n威力 +20% 复利叠加，可重复购买（当前 +0%）","出售 · +125 金"]
+spec picked
+wave 10 combat core 23 gold 590 towers 8 kills 259
+boss wave 10 enemies 7 core 23
+wave 11 prep core 16 gold 727 towers 8 kills 275
+REVIVE wave 11
+ENDED lost wave 11
+FINAL {"phase":"lost","wave":11,"gold":815,"core":0,"towers":[{"kind":"mortar","col":9,"row":3,"level":3,"oc":0},{"kind":"rivet","col":4,"row":6,"level":1,"oc":0},{"kind":"cryo","col":5,"row":3,"level":1,"oc":0},{"kind":"rivet","col":11,"row":6,"level":1,"oc":0},{"kind":"tesla","col":8,"row":5,"level":3,"oc":0},{"kind":"mortar","col":6,"row":6,"level":3,"oc":0},{"kind":"cryo","col":8,"row":6,"level":1,"oc":0},{"kind":"tesla","col":5,"row":5,"level":2,"oc":0}],"enemies":1,"kills":288,"resLeft":0,"resPend":false,"resStats":{"trig":0,"eng":0,"idle":0,"prepBurn":0},"cd":{"overload":0,"arcStrike":0},"stats":{"kills":288,"leaks":19,"leakDamageTotal":26,"goldFromBounty":1358.94,"goldFromGateBonus":0,"goldFromInterest":39.48,"goldFromEarlyCall":112,"goldFromFurnace":0,"goldFromClearBonus":255,"goldFromEvents":165,"towersBuilt":8,"towersSold":0,"upgrades":7,"specsChosen":0,"maxSpecsSimultaneous":0,"skillsUsed":4,"skillsUsedByKind":{"overload":4,"arcStrike":0},"gatesOpened":0,"eventsChosen":["rustInfighting","heartgearResonance"],"wavesCleared":10,"highestWaveReached":11,"juggernautKilled":false,"bossKilled":false,"bossKillPathProgress":null,"bossPhaseReached":0,"revived":false,"damageDealt":60536.009886149775,"damageByKind":{"mortar":29633.471855201118,"rivet":4386.882232620898,"cryo":4569.62284185605,"tesla":21594.14378250152},"specPicks":{},"damageByWave":{"1":436.8000000000001,"2":620.70208,"3":1569.6079971840013,"4":1906.8481981880054,"5":3377.420333943202,"6":3312.735551137962,"7":3955.7381362215547,"8":9598.452509630006,"9":12333.338188335825,"10":7822.228213877419,"11":15602.13867763138},"combatSecondsByWave":{"1":22.066666666666922,"2":23.200000000000312,"3":26.26666666666713,"4":26.166666666667126,"5":52.0999999999996,"6":23.133333333333642,"7":32.30000000000073,"8":43.36666666666677,"9":39.00000000000035,"10":62.099999999999035,"11":55.366666666666084},"fieldDpsByWave":{"1":31,"2":59,"3":59,"4":100,"5":100,"6":138,"7":138,"8":174,"9":205,"10":205,"11":205},"goldEarned":1930.42,"gateBonusTotal":0,"interestTotal":39.48,"earlyBonusTotal":112,"coreDamageTaken":26,"durationTicks":14946,"leakedKinds":{"runner":6,"juggernaut":1,"scrapper":9,"mender":2,"plated":1},"bossKillProgress":1,"resonanceCombatSeconds":0,"resonancePrepBurnSeconds":0,"resonanceEngagedSeconds":0,"resonanceIdleBurnSeconds":0,"resonanceTriggers":0,"coreRepairTotal":0,"corePlatingBought":0,"overloadBranchPicks":{"duration":0,"rapid":0},"wagersPlaced":0,"sinkGoldSpent":{"plating":0,"branch":0,"wager":0,"globalOvercharge":55},"firstRunSupplyGold":165}}
+waveLog {"1":{"core":26,"gold":60,"kills":0,"towers":2},"2":{"core":26,"gold":149,"kills":16,"towers":2},"3":{"core":26,"gold":175,"kills":38,"towers":4},"4":{"core":26,"gold":280,"kills":72,"towers":4},"5":{"core":26,"gold":214,"kills":113,"towers":7},"6":{"core":26,"gold":292,"kills":120,"towers":7},"8":{"core":26,"gold":462,"kills":175,"towers":8},"9":{"core":26,"gold":369,"kills":201,"towers":8},"10":{"core":23,"gold":590,"kills":259,"towers":8},"11":{"core":16,"gold":727,"kills":275,"towers":8}}
+skills 9 spentOC 55 errors 0 []

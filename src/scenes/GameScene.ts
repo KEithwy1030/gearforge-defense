@@ -94,6 +94,7 @@ interface EnemyView {
   halo: Phaser.GameObjects.Image; // 精英/Boss 低曝光晕(普通怪隐藏)
   shadow: Phaser.GameObjects.Sprite;
   sepX: number; sepY: number; // 渲染分离偏移(平滑跟随目标, 不抖)
+  crowdScale: number; // 密集时体型微缩(平滑, 防邻居进出时大小跳变)
   bar: Phaser.GameObjects.Graphics;
   ring: Phaser.GameObjects.Graphics;
   flashUntil: number;
@@ -2131,22 +2132,44 @@ export class GameScene extends Phaser.Scene {
       }
     }
     // 敌人渲染分离(表现层, sim 位置零改动): 近距邻居互斥 + 按 id 金色角环绕错位,
-    // 目标偏移在下方平滑跟随(时间常数 ~110ms)不抖; 血条/敌意圈/影都在容器内, 随偏移走。
-    const sepTarget = new Map<number, { x: number; y: number }>();
+    // 目标偏移在下方平滑跟随(时间常数 ~90ms)不抖; 血条/敌意圈/影都在容器内, 随偏移走。
+    // 密集轮加强(36 只同屏探针 scripts/dense-separation-probe.mjs): 半径按真实体型算
+    // (旧 0.44 系数比体型小一圈, 团内力互相抵消只剩环绕量级); 欠松弛 0.45+多迭代+
+    // 锚点弹簧拉回 sim 位, 防旧版全量修正的相邻交替顶满封顶/交叉抖动; 封顶异性:
+    // 沿路径方向放宽(密集 1.0 格, 摊成长队)、垂直路径收紧(0.62 格, 不飘出走廊压塔)。
+    const sepTarget = new Map<number, { x: number; y: number; near: number }>();
     {
-      const pos = state.enemies.map((e) => ({
-        e, x: this.px(e.x, e.y), y: this.py(e.x, e.y),
-        r: Math.min(this.cell * 0.66, ENEMIES[e.kind].size * (this.cell / 64) * 0.44) * (e.elite ? 1.2 : 1),
-        boss: e.kind === 'juggernaut' || e.kind === 'rustKing',
-      }));
-      // 迭代松弛: 在虚拟位置上反复互斥, 团内部的力不再互相抵消, 整团摊成盘面
-      const vx = pos.map((a) => a.x), vy = pos.map((a) => a.y);
+      const dense = state.enemies.length >= 24;
+      const pos = state.enemies.map((e) => {
+        const boss = e.kind === 'juggernaut' || e.kind === 'rustKing';
+        const view = this.enemyViews.get(e.id);
+        // 屏幕系移动方向(竖屏转置): 异性封顶与车道偏移都按它分解
+        const dirPx = this.portrait ? (view?.dirY ?? 0) : (view?.dirX ?? 1);
+        const dirPy = this.portrait ? (view?.dirX ?? 1) : (view?.dirY ?? 0);
+        const dl = Math.hypot(dirPx, dirPy) || 1;
+        const lane = ((Math.abs(e.id * 37) % 5) - 2) / 2;
+        const laneOff = (boss ? 0 : lane) * this.cell * 0.15;
+        const alongOff = boss ? 0 : (((Math.abs(e.id * 29) % 5) - 2) / 2) * this.cell * 0.08;
+        return {
+          e, x: this.px(e.x, e.y), y: this.py(e.x, e.y), boss,
+          r: Math.min(this.cell * 1.1,
+            ENEMIES[e.kind].size * (this.cell / 64) * 0.46 * (e.elite ? 1.34 : 1)),
+          ux: dirPx / dl, uy: dirPy / dl,
+          // 车道/沿程错位并入求解起点, 总偏移一并受封顶管, 不再与分离互相抵消
+          startX: this.px(e.x, e.y) + (-dirPy / dl) * laneOff + (dirPx / dl) * alongOff,
+          startY: this.py(e.x, e.y) + (dirPx / dl) * laneOff + (dirPy / dl) * alongOff,
+        };
+      });
+      // 迭代松弛: 虚拟位置反复互斥+锚点拉回, 整团摊开但不脱离各自 sim 位太远
+      const vx = pos.map((a) => a.startX + Math.cos(a.e.id * 2.399963) * this.cell * 0.04);
+      const vy = pos.map((a) => a.startY + Math.sin(a.e.id * 2.399963) * this.cell * 0.028);
       const near = pos.map(() => 0);
-      for (let iter = 0; iter < 6; iter++) {
+      const iters = pos.length >= 24 ? 40 : pos.length >= 12 ? 28 : 16;
+      for (let iter = 0; iter < iters; iter++) {
         for (let i = 0; i < pos.length; i++) {
           for (let j = i + 1; j < pos.length; j++) {
             const a = pos[i], b = pos[j];
-            let dx = vx[j] - vx[i], dy = (vy[j] - vy[i]) * 1.4; // 纵向压缩: 椭圆分离不推出路径行
+            let dx = vx[j] - vx[i], dy = (vy[j] - vy[i]) * 1.15; // 纵向轻压缩: 椭圆分离少推出路径行
             const want = (a.r + b.r) * 0.95;
             let d = Math.hypot(dx, dy);
             if (d >= want) continue;
@@ -2155,27 +2178,36 @@ export class GameScene extends Phaser.Scene {
               const ang = Math.min(a.e.id, b.e.id) * 2.399963 + (Math.max(a.e.id, b.e.id) % 7) * 0.9;
               dx = Math.cos(ang); dy = Math.sin(ang); d = 1;
             }
-            const sep = (want - Math.min(d, want)) * 0.85;
+            const sep = (want - Math.min(d, want)) * 0.45; // 欠松弛: 全量修正会相邻交替过冲
             const wa = a.boss ? 0 : a.e.elite ? 0.35 : 1;
             const wb = b.boss ? 0 : b.e.elite ? 0.35 : 1;
             const ws = wa + wb || 1;
-            vx[i] -= (dx / d) * sep * (wa / ws); vy[i] -= (dy / d) * sep * (wa / ws) / 1.4;
-            vx[j] += (dx / d) * sep * (wb / ws); vy[j] += (dy / d) * sep * (wb / ws) / 1.4;
+            vx[i] -= (dx / d) * sep * (wa / ws); vy[i] -= (dy / d) * sep * (wa / ws) / 1.15;
+            vx[j] += (dx / d) * sep * (wb / ws); vy[j] += (dy / d) * sep * (wb / ws) / 1.15;
           }
         }
+        for (let i = 0; i < pos.length; i++) { // 锚点弹簧: 防整团漂移/个体交叉换位
+          vx[i] += (pos[i].x - vx[i]) * 0.04;
+          vy[i] += (pos[i].y - vy[i]) * 0.04;
+        }
       }
-      const acc = pos.map((a, i) => ({ x: vx[i] - a.x, y: vy[i] - a.y, near: near[i] }));
       pos.forEach((a, i) => {
-        const crowdK = Math.min(1, acc[i].near / 2.5); // 独行怪不偏移, 成团才环绕散开
+        const crowdK = Math.min(1, near[i] / 2.5); // 独行怪不偏移, 成团才环绕散开
         const ang = a.e.id * 2.399963; // 金色角: 相邻 id 方向互不重合, 稳定错位
-        const rad = this.cell * (0.13 + 0.045 * (Math.abs(a.e.id * 29) % 3)) * crowdK
+        const rad = this.cell * (0.16 + 0.045 * (Math.abs(a.e.id * 29) % 3)) * crowdK
           * (a.boss ? 0 : a.e.elite ? 0.5 : 1);
-        let ox = acc[i].x + Math.cos(ang) * rad;
-        let oy = acc[i].y + Math.sin(ang) * rad * 0.7;
-        const cap = this.cell * (a.boss ? 0 : a.e.elite ? 0.4 : 0.66);
-        const m = Math.hypot(ox, oy);
-        if (m > cap && m > 0) { ox *= cap / m; oy *= cap / m; }
-        sepTarget.set(a.e.id, { x: ox, y: oy });
+        let ox = vx[i] - a.x + Math.cos(ang) * rad;
+        let oy = vy[i] - a.y + Math.sin(ang) * rad * 0.7;
+        // 异性封顶: 沿路径摊长队、垂直不飘出走廊; Boss 不移、精英少移
+        const capAlong = this.cell * (a.boss ? 0 : a.e.elite ? 0.62 : dense || near[i] >= 5 ? 1.0 : 0.8);
+        const capPerp = this.cell * (a.boss ? 0 : a.e.elite ? 0.42 : 0.62);
+        const along = ox * a.ux + oy * a.uy;
+        const perp = -ox * a.uy + oy * a.ux;
+        const ca = Math.max(-capAlong, Math.min(capAlong, along));
+        const cp = Math.max(-capPerp, Math.min(capPerp, perp));
+        ox = ca * a.ux - cp * a.uy;
+        oy = ca * a.uy + cp * a.ux;
+        sepTarget.set(a.e.id, { x: ox, y: oy, near: near[i] });
       });
     }
     // 敌人
@@ -2209,7 +2241,7 @@ export class GameScene extends Phaser.Scene {
         this.tweens.add({ targets: c, scaleX: 1, scaleY: 1, duration: 200, ease: 'Back.easeOut' });
         this.enemyC.add(c);
         v = {
-          c, sprite, outline, halo, shadow, sepX: 0, sepY: 0,
+          c, sprite, outline, halo, shadow, sepX: 0, sepY: 0, crowdScale: 1,
           bar, ring, flashUntil: 0, hitT0: 0, hitAmp: 0, knockX: 0, knockY: 0,
           ghostFrac: 1, barPopUntil: 0, bornAt: nowMs, lastX: e.x, lastY: e.y,
           lane: ((Math.abs(e.id * 37) % 5) - 2) / 2,
@@ -2221,23 +2253,23 @@ export class GameScene extends Phaser.Scene {
       // 同类拆火车：按 id 分 5 条车道，沿移动方向的垂直方向错位（不改 sim 位置）
       const mvx2 = e.x - v.lastX, mvy2 = e.y - v.lastY, mvl = Math.hypot(mvx2, mvy2);
       if (mvl > 0.0005) { v.dirX = mvx2 / mvl; v.dirY = mvy2 / mvl; }
-      const perpX = this.portrait ? -v.dirX : -v.dirY;
-      const perpY = this.portrait ? -v.dirY : v.dirX;
       const bossKind = e.kind === 'juggernaut' || e.kind === 'rustKing';
-      const laneOff = (bossKind ? 0 : v.lane) * this.cell * 0.15; // 基础车道减半, 分离主力交给 sepTarget
-      const alongOff = bossKind ? 0 : (((Math.abs(e.id * 29) % 5) - 2) / 2) * this.cell * 0.08;
       const dirPx = this.portrait ? v.dirY : v.dirX;
       const dirPy = this.portrait ? v.dirX : v.dirY;
-      const sepT = sepTarget.get(e.id) ?? { x: 0, y: 0 };
-      const sepK = 1 - Math.exp(-deltaMs / 110); // 平滑跟随: 邻居进出不跳位
+      // 车道/沿程错位已并入 sepTarget 求解起点, 这里只跟随总偏移
+      const sepT = sepTarget.get(e.id) ?? { x: 0, y: 0, near: 0 };
+      const sepK = 1 - Math.exp(-deltaMs / 90); // 平滑跟随: 邻居进出不跳位, 密集团不拖尾
       v.sepX += (sepT.x - v.sepX) * sepK;
       v.sepY += (sepT.y - v.sepY) * sepK;
-      const tx = this.px(e.x, e.y) + perpX * laneOff + dirPx * alongOff + v.sepX;
-      const ty = this.py(e.x, e.y) + perpY * laneOff + dirPy * alongOff + v.sepY;
+      const tx = this.px(e.x, e.y) + v.sepX;
+      const ty = this.py(e.x, e.y) + v.sepY;
       v.c.x += (tx - v.c.x) * lerpK;
       v.c.y += (ty - v.c.y) * lerpK;
       v.lastX = e.x; v.lastY = e.y;
-      const baseSize = ENEMIES[e.kind].size * (this.cell / 64) * (bossKind ? 1.14 : 1.0) * (e.elite ? 1.34 : 1) * v.scaleV; // 体型微缩: 一格内塞得下两个个体
+      // 密集微缩: 邻居越多体型越小一档(平滑过渡), 团里个体轮廓分得开; Boss/精英不缩
+      const crowdTarget = bossKind || e.elite ? 1 : sepT.near >= 4 ? 0.9 : sepT.near >= 2 ? 0.95 : 1;
+      v.crowdScale += (crowdTarget - v.crowdScale) * (1 - Math.exp(-deltaMs / 180));
+      const baseSize = ENEMIES[e.kind].size * (this.cell / 64) * (bossKind ? 1.14 : 1.0) * (e.elite ? 1.34 : 1) * v.scaleV * v.crowdScale;
       // 步态与行走动画同周期(普通 8fps×4帧=500ms, Boss 5fps×4帧=800ms), 脚步与压扁对齐不滑步
       const walkPeriod = bossKind ? 800 : 500;
       const walkPh = (time / walkPeriod) * Math.PI * 2 + (e.id % 4) * Math.PI / 2;

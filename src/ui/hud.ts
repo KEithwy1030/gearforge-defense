@@ -97,6 +97,13 @@ export class Hud {
   private resPromptWave = -1; // 深压「现在放」提示音每波只响一次
   private resCoachTimer = 0;
   private coachKind: 'upgrade' | 'skill' | 'spec' | null = null;
+  // 战斗抽屉自动收起: 打开/触摸时刻(宽限防误关正在点的面板)、引导本波抑制、收起提示只演一次
+  private sheetOpenedAt = 0;
+  private sheetTouchedAt = 0;
+  private sheetWasOpen = false;
+  private coachShownAt = 0;
+  private coachSuppressedWave = -1;
+  private autoCollapseHintShown = false;
   private coachShown = new Set<string>(); // 本局已演过（买不起时不循环刷屏，买得起再演）
   private coachDone: Record<string, boolean> = (() => {
     try { return JSON.parse(localStorage.getItem('gearforge-defense:coach') || '{}'); }
@@ -366,6 +373,19 @@ export class Hud {
       body:has(#resonance-chip.urge) #core-alarm{top:106px}
       @media (max-width:560px){#resonance-chip.urge{font-size:14px;padding:6px 14px}
         body:has(#resonance-chip.urge) #core-alarm{top:236px}}
+      /* 战斗交战中抽屉收窄: 建塔/塔/工坊/引导先变窄不压棋盘, 宽限后自动收起(见 autoCollapseDrawers);
+         共鸣红条/金币入口/图鉴 z-index 在抽屉之上, 收窄后照常可点 */
+      /* 收窄即时生效不做 width 过渡: 交战瞬间就要让出棋盘, 过渡只会拖泥带水 */
+      #hud.combat-engaged .sheet{width:min(560px,58vw);max-height:min(34dvh,300px)}
+      #hud.combat-engaged #coach-card{width:min(340px,58vw);max-height:30dvh}
+      @media (max-width:560px){
+        #hud.combat-engaged .sheet{width:min(62vw,calc(100vw - 12px));max-height:32dvh;
+          bottom:calc(152px + env(safe-area-inset-bottom))}
+        #hud.combat-engaged.workshop-open #build-sheet{width:min(62vw,calc(100vw - 12px));max-height:32dvh}
+        #hud.combat-engaged #coach-card{width:min(62vw,340px);max-height:28dvh}
+        /* 面板打开时 toast 抬到抽屉上方左侧槽, 与抽屉/底栏零重叠(提示同口径) */
+        body:has(#hud.sheet-open) #toast{bottom:calc(150px + 38dvh + env(safe-area-inset-bottom));
+          max-width:min(62vw,340px)}}
     `;
     document.head.appendChild(style);
     // 压力红晕 + 核心危急牌（表现层自建 DOM，不改 index.html）
@@ -403,6 +423,12 @@ export class Hud {
     if (ocIcon) ocIcon.innerHTML = '<span style="display:block;width:24px;height:24px;margin:0 auto;background:url(assets/decor-gears.png) center/contain no-repeat"></span>';
     this.installEmojiScrubber();
     $('build-close').addEventListener('click', () => this.closeSheets());
+    // 面板内任何点按都续宽限: 战斗自动收起绝不关掉玩家正在点的面板
+    document.addEventListener('pointerdown', (ev) => {
+      if ((ev.target as HTMLElement).closest?.('.sheet,#coach-card')) {
+        this.sheetTouchedAt = performance.now();
+      }
+    }, true);
     $('tower-close').addEventListener('click', () => this.closeSheets());
     $('next-wave-btn').addEventListener('click', () => {
       this.deps.audio.unlock();
@@ -664,6 +690,7 @@ export class Hud {
   private showCoach(kind: 'upgrade' | 'skill' | 'spec', title: string, body: string, go: string): void {
     if (this.coachKind === kind) return;
     this.coachKind = kind;
+    this.coachShownAt = performance.now();
     $('coach-title').textContent = title;
     $('coach-body').textContent = body;
     $('coach-go').textContent = go;
@@ -814,6 +841,7 @@ export class Hud {
   private maybeCoach(s: SimState,
     up: { tower: SimState['towers'][number]; cost: number; spec: boolean } | null): void {
     if (this.deps.completedRuns() >= 2) { this.hideCoach(); return; }
+    if (this.coachSuppressedWave === s.wave && s.phase === 'combat') return; // 深压收起后本波不再弹
     const sheetOpen = $('hud').classList.contains('sheet-open');
     if (sheetOpen || (s.phase !== 'prep' && s.phase !== 'combat')) return;
     const lv3 = s.towers.find((tw) => tw.level === 3);
@@ -848,6 +876,8 @@ export class Hud {
     this.quickKey = ''; this.specKey = ''; this.specTarget = null;
     this.evolveKey = ''; this.evolveTarget = null; this.pinnedEvolveId = null;
     this.dockKey = ''; this.coachShown.clear(); this.hideCoach();
+    this.coachSuppressedWave = -1; this.autoCollapseHintShown = false;
+    $('hud').classList.remove('combat-engaged');
     this.lastResCharges = -1; this.resPromptWave = -1; this.hideResCoach();
     document.getElementById('res-card-fly')?.remove();
     this.gatePaid = { A: false, B: false }; this.nextSpecFree = false; this.sellRateOverride = null;
@@ -1627,9 +1657,40 @@ export class Hud {
     if (s.phase === 'won' || s.phase === 'lost') this.enhanceSettlement();
   }
 
+  /** 战斗抽屉自动收起(表现层): 交战(敌>=8 或深压/核心危急)时抽屉先收窄(combat-engaged 类),
+   *  面板打开/最后触摸满 8 秒宽限且仍在交战才自动收起; 布防期不收, 玩家主动点开照常能开
+   *  (新开一律重新计宽限)。事件卡是决策阶段(非 combat)不关, 选完自然消失。
+   *  收起后 dock/快花栏恢复, 共鸣红条/金币入口/图鉴全程在抽屉之上可点。 */
+  private autoCollapseDrawers(s: SimState): void {
+    const sheetOpen = $('build-sheet').classList.contains('on')
+      || $('tower-sheet').classList.contains('on');
+    const now = performance.now();
+    if (sheetOpen && !this.sheetWasOpen) { this.sheetOpenedAt = now; this.sheetTouchedAt = now; }
+    this.sheetWasOpen = sheetOpen;
+    const { deep, critical } = this.readPressureHud(s);
+    const engaged = s.phase === 'combat' && (s.enemies.length >= 8 || deep || critical);
+    $('hud').classList.toggle('combat-engaged', engaged);
+    if (!engaged) return;
+    if (sheetOpen && now - Math.max(this.sheetOpenedAt, this.sheetTouchedAt) > 8000) {
+      this.closeSheets();
+      this.sheetWasOpen = false;
+      if (!this.autoCollapseHintShown) {
+        this.autoCollapseHintShown = true;
+        this.showHint(getLanguage() === 'zh'
+          ? '战斗中面板已收起 · 点塔或空位可再开' : 'Panel tucked away in combat · tap a tower or spot to reopen', 3000);
+      }
+    }
+    if (this.coachKind && (deep || critical) && now - this.coachShownAt > 8000
+      && now - this.sheetTouchedAt > 8000) {
+      this.hideCoach();
+      this.coachSuppressedWave = s.wave;
+    }
+  }
+
   // ---------- 状态渲染 ----------
   renderState(s: SimState): void {
     this.renderPressure(s);
+    this.autoCollapseDrawers(s);
     if (s.gold !== this.lastGold) {
       this.lastGold = s.gold;
       $('hud-gold').textContent = `${Math.floor(s.gold)}`;

@@ -474,7 +474,7 @@ export class GameScene extends Phaser.Scene {
       const labelX = this.portrait ? gateCx - this.cell * 1.28 : gateCx - this.cell * 0.82;
       const labelY = this.portrait ? gateCy - this.cell * 0.88 : gateCy - this.cell * 1.04; // r6 门牌在塔层之上且左移上移
       if (!open) { // 锁图标：黄铜锁体+锁梁（不用 emoji），与门牌留一字空
-        const lx = labelX + this.cell * (this.portrait ? (getLanguage() === 'zh' ? 0.78 : 1.08) : 0.85);
+        const lx = labelX + this.cell * (this.portrait ? (getLanguage() === 'zh' ? 0.95 : 1.25) : 1.02);
         const ly = labelY;
         const lg = this.add.graphics();
         lg.lineStyle(Math.max(2, this.cell * 0.055), 0xffd75d, 1)
@@ -483,13 +483,19 @@ export class GameScene extends Phaser.Scene {
         lg.fillStyle(0x2a1a08, 1).fillCircle(lx, ly + this.cell * 0.06, Math.max(2, this.cell * 0.045));
         this.gateC.add(lg);
       }
-      this.gateC.add(this.add.text(labelX, labelY,
+      const plaque = this.add.text(labelX, labelY,
         getLanguage() === 'zh' ? (open ? `${g === 'A' ? '甲' : '乙'}门开` : `${g === 'A' ? '甲' : '乙'}门`)
           : (open ? `Gate ${g === 'A' ? 'Jia' : 'Yi'} open` : `Gate ${g === 'A' ? 'Jia' : 'Yi'}`), {
-          fontFamily: '"Noto Sans SC",sans-serif', fontSize: `${Math.max(11, this.cell * 0.27)}px`,
-          fontStyle: '900', color: open ? '#ffd75d' : '#ffe9b0', stroke: '#14100c', strokeThickness: 4,
-          backgroundColor: 'rgba(20,12,6,.78)', padding: { x: 6, y: 2 },
-        }).setOrigin(0.5));
+          fontFamily: '"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
+          fontSize: `${Math.max(16, this.cell * 0.38)}px`,
+          fontStyle: '900', color: open ? '#ffd75d' : '#fff3d6', stroke: '#14100c', strokeThickness: 5,
+          backgroundColor: 'rgba(20,12,6,.94)', padding: { x: 10, y: 5 },
+        }).setOrigin(0.5);
+      const frame = this.add.graphics();
+      frame.lineStyle(2, 0xd9a441, 0.95)
+        .strokeRoundedRect(labelX - plaque.width / 2, labelY - plaque.height / 2,
+          plaque.width, plaque.height, 6);
+      this.gateC.add([plaque, frame]);
     });
     const sparsePreview = this.preview && this.portrait; // r5 移动标题屏：预览棋盘减装饰与塔位格密度
     const obstacleCells: [number, number][] = (!this.preview && this.sim?.state.obstacles?.length)
@@ -723,27 +729,35 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(0x241708, 0.88).fillCircle(0, y, 13 * u);
     g.lineStyle(1.8 * u, 0xd9a441, 0.95).strokeCircle(0, y, 13 * u);
     g.lineStyle(2.2 * u, 0xffe9b0, 1);
-    if (kind === 'rivet') {
-      g.lineBetween(-9 * u, y - 2 * u, 9 * u, y - 2 * u);
-      g.lineBetween(-6 * u, y - 6 * u, -6 * u, y + 2 * u);
-      g.lineBetween(6 * u, y - 6 * u, 6 * u, y + 2 * u);
-      g.lineBetween(0, y - 7 * u, 0, y + 5 * u);
-      g.fillStyle(0xffe9b0, 1).fillTriangle(-3 * u, y + 4 * u, 3 * u, y + 4 * u, 0, y + 9 * u);
-    } else if (kind === 'mortar') {
-      g.strokeCircle(0, y - 1 * u, 6.5 * u);
-      g.fillStyle(0xffe9b0, 1).fillCircle(0, y - 1 * u, 2.6 * u);
-      g.lineBetween(-7 * u, y + 8 * u, 7 * u, y + 8 * u);
-    } else if (kind === 'cryo') {
-      g.lineBetween(0, y - 10 * u, 5 * u, y - 1 * u);
-      g.lineBetween(5 * u, y - 1 * u, 0, y + 10 * u);
-      g.lineBetween(0, y + 10 * u, -5 * u, y - 1 * u);
-      g.lineBetween(-5 * u, y - 1 * u, 0, y - 10 * u);
-      g.lineBetween(-5 * u, y - 1 * u, 5 * u, y - 1 * u);
-    } else if (kind === 'tesla') {
-      g.strokeRoundedRect(-4.5 * u, y - 10 * u, 9 * u, 20 * u, 2 * u);
-      g.lineBetween(2 * u, y - 7 * u, -2.5 * u, y + 1 * u);
-      g.lineBetween(-2.5 * u, y + 1 * u, 1 * u, y + 1 * u);
-      g.lineBetween(1 * u, y + 1 * u, -2 * u, y + 8 * u);
+    if (kind === 'rivet') { // 弩臂横梁 + 三支箭矢
+      g.lineStyle(3.2 * u, 0xd9a441, 1).lineBetween(-10 * u, y - 4 * u, 10 * u, y - 4 * u);
+      g.lineStyle(2.2 * u, 0xffe9b0, 1);
+      for (const dx of [-6, 0, 6]) {
+        g.lineBetween(dx * u, y - 8 * u, dx * u, y + 6 * u);
+        g.fillStyle(0xffd75d, 1).fillTriangle((dx - 2.6) * u, y + 5 * u, (dx + 2.6) * u, y + 5 * u, dx * u, y + 10 * u);
+      }
+    } else if (kind === 'mortar') { // 炮口圆环 + 炮弹
+      g.lineStyle(3 * u, 0xe8c476, 1).strokeCircle(-2 * u, y - 2 * u, 6.8 * u);
+      g.fillStyle(0x14161c, 1).fillCircle(-2 * u, y - 2 * u, 4.6 * u);
+      g.fillStyle(0x3a3f44, 1).fillCircle(6.5 * u, y + 6 * u, 4.2 * u);
+      g.lineStyle(1.6 * u, 0xe8c476, 1).strokeCircle(6.5 * u, y + 6 * u, 4.2 * u);
+      g.fillStyle(0x9aa5b5, 1).fillCircle(5 * u, y + 4.4 * u, 1.4 * u);
+    } else if (kind === 'cryo') { // 六瓣雪花
+      g.lineStyle(2.2 * u, 0xcfeeff, 1);
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i;
+        const ex = Math.cos(a) * 10 * u, ey = y + Math.sin(a) * 10 * u;
+        g.lineBetween(0, y, ex, ey);
+        g.lineBetween(ex, ey, ex - Math.cos(a - 0.6) * 4 * u, ey - Math.sin(a - 0.6) * 4 * u);
+        g.lineBetween(ex, ey, ex - Math.cos(a + 0.6) * 4 * u, ey - Math.sin(a + 0.6) * 4 * u);
+      }
+      g.fillStyle(0xeaf7ff, 1).fillCircle(0, y, 2.2 * u);
+    } else if (kind === 'tesla') { // 黄符 + 红闪电
+      g.fillStyle(0xf2c14e, 1).fillRoundedRect(-5 * u, y - 10.5 * u, 10 * u, 21 * u, 2 * u);
+      g.fillStyle(0xc8402a, 1).fillPoints([
+        { x: 2.4 * u, y: y - 8 * u }, { x: -3 * u, y: y + 1 * u }, { x: 0.4 * u, y: y + 1 * u },
+        { x: -2.2 * u, y: y + 8.5 * u }, { x: 3.6 * u, y: y - 1.6 * u }, { x: 0.2 * u, y: y - 1.6 * u },
+      ], true);
     } else if (kind === 'sniper') {
       g.beginPath(); g.arc(-3 * u, y, 9 * u, -1.15, 1.15, false); g.strokePath();
       g.lineBetween(-7 * u, y, 9 * u, y);

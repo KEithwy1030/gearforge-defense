@@ -50,13 +50,30 @@ if (dayDiff >= 1) telemetry.track('d1_return', { dayDiff, firstDate: profile.fir
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 let toastTimer = 0;
+let toastQueue: string[] = [];
 function toast(msg: string): void {
   const el = $('toast');
+  if (document.getElementById('hud')?.classList.contains('sheet-open')) {
+    toastQueue.push(msg); // 牌面打开时排队，不遮塔位/面板标题
+    window.setTimeout(() => {
+      if (!document.getElementById('hud')?.classList.contains('sheet-open') && toastQueue.length) {
+        const next = toastQueue.shift()!;
+        toast(next);
+      }
+    }, 900);
+    return;
+  }
   el.textContent = msg;
   el.classList.add('on');
   window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => el.classList.remove('on'), 2400);
+  toastTimer = window.setTimeout(() => {
+    el.classList.remove('on');
+    if (toastQueue.length) toast(toastQueue.shift()!);
+  }, 2400);
 }
+document.addEventListener('DOMContentLoaded', () => {
+  $('toast').addEventListener('click', () => $('toast').classList.remove('on'));
+});
 
 type Mode = 'normal' | 'hard' | 'endless' | 'overdrive' | 'daily';
 let selectedMode: Mode = 'normal';
@@ -221,6 +238,9 @@ function refreshTexts(): void {
 
 function refreshSoundButtons(): void {
   $('mute-btn').textContent = audio.muted ? '🔇' : '🔊';
+  $('mute-btn').setAttribute('aria-label', getLanguage() === 'zh' ? '静音' : 'Mute');
+  $('pause-btn').setAttribute('aria-label', getLanguage() === 'zh' ? '暂歇' : 'Pause');
+  $('speed-btn').setAttribute('aria-label', getLanguage() === 'zh' ? '疾缓' : 'Speed');
   $('settings-sound-btn').textContent = audio.muted ? t('off') : t('on');
 }
 

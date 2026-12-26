@@ -460,6 +460,114 @@ export class Hud {
         #hud[data-stage="0"] #spend-dock,#hud[data-stage="1"] #spend-dock{bottom:calc(84px + env(safe-area-inset-bottom))}
         #hud[data-stage="0"] #hint-bar,#hud[data-stage="1"] #hint-bar{bottom:calc(150px + env(safe-area-inset-bottom))}
       }
+
+      /* ===== r8 盲判改单 ===== */
+      .keep{white-space:nowrap}
+      .gate-btn small{white-space:nowrap;font-size:10px}
+      #global-oc-btn .oc-stacks{display:inline}
+      #global-oc-btn .oc-cost{display:inline;margin-left:3px}
+      #wave-banner{background:rgba(26,20,14,.82)}
+      /* 浮条：半透明、可关、不遮面板标题（牌面打开时排队，见 showHint/toast） */
+      #hint-bar{background:rgba(26,20,14,.82);pointer-events:auto;padding-right:36px}
+      #hint-close{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:28px;height:28px;
+        min-height:28px;border-radius:50%;border:1px solid var(--panel-line);background:rgba(0,0,0,.35);
+        color:var(--ink);font-size:13px;line-height:1;padding:0}
+      #toast{background:rgba(26,20,14,.86);pointer-events:auto;cursor:pointer}
+      #story-banner{background:rgba(26,20,14,.8)}
+      #gold-canbuy{background:rgba(26,20,14,.82)}
+      #hud.sheet-open #gold-canbuy,#hud.sheet-open #codex-hud-btn{opacity:.55}
+      /* 教程卡：收小、半透明、右上角可关，不挡整片棋盘 */
+      #coach-card{width:min(340px,74vw);padding:10px 14px 8px;
+        background:linear-gradient(180deg,rgba(58,40,18,.9),rgba(36,23,8,.9))}
+      #coach-title{font-size:20px}#coach-body{font-size:13px;margin:4px 0 8px}
+      #coach-x{position:absolute;right:6px;top:6px;width:30px;height:30px;min-height:30px;border-radius:50%;
+        border:1px solid var(--panel-line);background:rgba(0,0,0,.35);color:var(--ink);font-size:14px;padding:0}
+      /* 战斗五圆钮：一字注徽章拉开辨识 */
+      .skill-btn .one-note{position:absolute;left:3px;top:3px;z-index:3;width:19px;height:19px;border-radius:50%;
+        background:linear-gradient(180deg,#ecd28a,#c99a3f);color:#33230a;border:1px solid #ffe9b0;
+        font-size:11px;font-weight:900;line-height:18px;text-align:center;padding:0}
+      .skill-btn span{white-space:normal;overflow-wrap:break-word}
+      #resonance-btn .res-sub{white-space:normal}
+      .dock-btn .dk-sub{white-space:normal;overflow:visible;text-overflow:clip}
+      /* 掌柜荐移至卡底，不遮塔图 */
+      .build-card .rec-tag{margin:4px auto 0}
+      /* 连弩/霹雳炮武器签：弩臂箭矢 vs 炮口炮弹，大而分明 */
+      .weapon-mark{position:absolute;right:2px;top:30px;z-index:2;width:34px;height:34px;border-radius:50%;
+        background:radial-gradient(circle at 38% 32%,#4a3319,#241708);border:2px solid #d9a441;
+        display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.55)}
+      .weapon-mark svg{width:27px;height:27px}
+      .kind-mark{width:auto;min-width:34px;height:27px;padding:1px 9px 1px 4px}
+      .kind-mark svg{width:21px;height:21px}
+      .build-card[data-kind="cryo"] .kind-mark{background:radial-gradient(circle at 38% 32%,#1d4a66,#0e2438);border-color:#9fd8ff}
+      .build-card[data-kind="tesla"] .kind-mark{background:radial-gradient(circle at 38% 32%,#5a3a7a,#2c1a44);border-color:#ffd75d}
+      .build-card[data-kind="rivet"] .kind-mark{background:radial-gradient(circle at 38% 32%,#6a3a1a,#331708)}
+      .build-card[data-kind="mortar"] .kind-mark{background:radial-gradient(circle at 38% 32%,#4a4a52,#1c1c22);border-color:#e8c476}
+      /* 全站图标古风立绘化：铜盘衬底+投影，替扁平黄线 */
+      .ws-icon.gf-ic,.codex-row .gf-ic,.howto-ic{
+        background-color:#3a2812;box-shadow:inset 0 0 18px rgba(255,215,93,.28),inset 0 1px 0 rgba(255,233,176,.4),0 4px 10px rgba(0,0,0,.5);
+        border:2px solid rgba(217,164,65,.75);border-radius:14px;
+        filter:drop-shadow(0 2px 3px rgba(0,0,0,.45)) saturate(1.15)}
+      .ws-icon.gf-ic{background-size:76%!important;background-position:center!important}
+      .codex-row .gf-ic{background-size:76%!important;background-position:center!important}
+      .howto-ic{background-size:76%!important;background-position:center!important}
+      .howto-hero .howto-ic{background-size:auto 40px!important}
+      /* 图鉴底行：滚动渐隐+留白，末行不被收起半遮 */
+      #codex-body{padding-bottom:40px;scroll-padding-bottom:40px;
+        -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 30px),transparent);
+        mask-image:linear-gradient(180deg,#000 calc(100% - 30px),transparent)}
+      /* 须知/调理/局式空面板按内容收高 */
+      #howto-body{flex:0 1 auto;max-height:54dvh;padding-bottom:6px}
+      #howto-overlay .panel{justify-content:flex-start}
+      .howto-row{padding:5px 2px}
+      #codex-body{flex:0 1 auto}
+      #howto-overlay .panel,#settings-overlay .panel,#mode-overlay .panel{height:fit-content}
+      /* 工坊卡收高去空 */
+      #hud.workshop-open .build-card{padding:6px 8px}
+      #hud.workshop-open .ws-icon{width:38px;height:38px}
+      /* 底栏减负：五圆钮+甲乙门行合并缩小 */
+      @media (max-width:560px){
+        #bottom-bar{padding:5px 5px calc(5px + env(safe-area-inset-bottom));gap:5px}
+        .skill-btn{height:54px;flex-basis:66px;width:66px}
+        #global-oc-btn,#workshop-btn,#resonance-btn{height:54px}
+        .gate-btn{width:56px;height:46px;font-size:13px}
+        #next-wave-btn{padding:7px 8px;font-size:15px}
+        .skill-btn .one-note{width:17px;height:17px;line-height:16px;font-size:10px}
+        .weapon-mark{width:29px;height:29px}.weapon-mark svg{width:23px;height:23px}
+        #coach-card{width:min(300px,70vw)}
+        #global-oc-btn .oc-stacks{display:inline;font-size:10px;line-height:1.1}
+        #global-oc-btn .oc-cost{display:inline;font-size:10px;line-height:1.1;margin-left:2px}
+        #global-oc-btn{padding:2px 1px;line-height:1.15}
+        #resonance-btn .res-charges{display:inline;font-size:12px;margin-left:3px}
+        .skill-btn{overflow:hidden}
+      }
+      /* 桌面适配：面板居中放大、建塔卡放大、工坊不只占左半、标题钮不压棋盘 */
+      @media (min-width:900px){
+        .sheet{left:50%;right:auto;width:min(920px,94vw);transform:translate(-50%,130%);
+          max-height:min(64dvh,600px)}
+        .sheet.on{transform:translate(-50%,0)}
+        #hud.workshop-open #build-sheet{left:50%;width:min(920px,94vw)}
+        #hud.combat-engaged .sheet{width:min(760px,80vw)}
+        #build-cards{gap:12px}
+        .build-card{padding:12px 8px}
+        .build-card .nm{font-size:16px}
+        .build-card .ds{font-size:13px;line-height:1.45}
+        .build-card .cost{font-size:16px}
+        #build-sheet .build-card .tower-thumb{width:74px!important;height:74px!important;
+          background-size:auto 74px!important}
+        #hud.workshop-open .build-card .nm{font-size:16px}
+        #hud.workshop-open .build-card .ds{font-size:12.5px}
+        #hud.workshop-open .ws-icon{width:52px;height:52px}
+        .sheet-title{font-size:22px}
+        #coach-card{left:calc(50% - var(--board-w,1040px)/2 + 12px);width:min(360px,40vw)}
+        #title-overlay{padding-bottom:30px}
+        #title-overlay .icon-btn{width:56px;height:56px}
+        #kaimo-more-games{margin-bottom:18px!important}
+        .panel{font-size:15px}
+        #settlement-overlay .settlement-panel{width:min(640px,94vw)}
+        .skill-btn{width:66px;height:66px}
+        #global-oc-btn,#workshop-btn,#resonance-btn{height:66px}
+        .gate-btn{width:70px;height:58px;font-size:14px}
+      }
     `;
     document.head.appendChild(style);
     // 压力红晕 + 机关枢危急牌（表现层自建 DOM，不改 index.html）
@@ -598,6 +706,21 @@ export class Hud {
       }
     });
     $('skill-btns').appendChild(resBtn);
+    // r8 战斗五圆钮一字注：火=炉火催发 全=全塔催发 雷=引雷诀 坊=工坊 牌=共鸣牌
+    {
+      const notes: [string, string, string][] = [
+        ['skill-overload-btn', '火', 'F'], ['global-oc-btn', '全', 'A'],
+        ['skill-arc-btn', '雷', 'L'], ['workshop-btn', '坊', 'W'], ['resonance-btn', '牌', 'R'],
+      ];
+      for (const [id, zhNote, enNote] of notes) {
+        const btn = document.getElementById(id);
+        if (!btn || btn.querySelector('.one-note')) continue;
+        const badge = document.createElement('span');
+        badge.className = 'one-note';
+        badge.textContent = getLanguage() === 'zh' ? zhNote : enNote;
+        btn.appendChild(badge);
+      }
+    }
     // 深压提示条本身就是大号打牌钮（陌生人不用找小钮）
     $('resonance-chip').addEventListener('click', () => resBtn.click());
     // r10 快花栏：绝学提示在上、一键花金在下，战斗中常驻可点
@@ -740,9 +863,13 @@ export class Hud {
     });
     hud.appendChild(dock);
     const coach = document.createElement('div'); coach.id = 'coach-card';
-    coach.innerHTML = '<div id="coach-title"></div><div id="coach-body"></div>'
+    coach.innerHTML = '<button id="coach-x" aria-label="关闭">✕</button><div id="coach-title"></div><div id="coach-body"></div>'
       + '<button id="coach-go"></button><button id="coach-skip"></button>';
     hud.appendChild(coach);
+    $('coach-x').addEventListener('click', () => {
+      if (this.coachKind) this.markCoachDone(this.coachKind);
+      this.hideCoach();
+    });
     $('coach-skip').addEventListener('click', () => {
       if (this.coachKind) this.markCoachDone(this.coachKind);
       this.hideCoach();
@@ -1045,6 +1172,7 @@ export class Hud {
       const range = towerDisplay(tower.kind).range[Math.min(3, tower.level - 1)];
       this.deps.showRange(col, row, range > 0 ? range : null);
       this.renderTowerSheet();
+      this.hideHint();
       $('build-sheet').classList.remove('on');
       $('tower-sheet').classList.add('on');
       this.deps.onSheetChange(true);
@@ -1073,6 +1201,10 @@ export class Hud {
 
   closeSheets(): void {
     this.workshopOpen = false;
+    if (this.pendingHint) {
+      const h = this.pendingHint; this.pendingHint = null;
+      window.setTimeout(() => this.showHint(h.text, h.ms), 350);
+    }
     this.sheetKey = '';
     $('build-sheet').classList.remove('on');
     $('tower-sheet').classList.remove('on');
@@ -1117,10 +1249,10 @@ export class Hud {
       if (!isUnlocked) card.setAttribute('aria-disabled', 'true'); // r7 锁定卡可点：抖动+说明启封条件
       card.innerHTML = `
         <img src="assets/${td.asset}.png" alt="" style="object-position:left;object-fit:none;width:52px;height:52px" />
-        ${td.kind === recommended ? `<div class="rec-tag">${esc(v('recommendedTag'))}</div>` : ''}
         <div class="nm">${esc(L(td.name))}</div>
         <div class="cost">${isUnlocked ? `<span class="coin-ic"></span>${cost}` : '<span class="gf-ic gf-ic-lock"></span>'}</div>
-        <div class="ds">${esc(isUnlocked ? L(td.desc) : v('lockedAfterRuns', { n: td.unlockRun }))}</div>`;
+        <div class="ds">${esc(isUnlocked ? L(td.desc) : v('lockedAfterRuns', { n: td.unlockRun }))}</div>
+        ${td.kind === recommended ? `<div class="rec-tag">${esc(v('recommendedTag'))}</div>` : ''}`;
       // 塔图是 2 帧条：用背景定位裁第一帧更准
       const img = card.querySelector('img') as HTMLImageElement;
       img.style.display = 'none';
@@ -1129,9 +1261,9 @@ export class Hud {
       thumb.style.cssText = `width:58px;height:58px;margin:0 auto;background:url(assets/${td.asset}.png) left center/auto 58px no-repeat;`;
       card.prepend(thumb);
       const MARK: Record<string, string> = {
-        rivet: '<path d="M3 7h18M6 7v5M18 7v5M12 7v10M8.5 13.5L12 17l3.5-3.5" fill="none"/><path d="M12 17v4M9.5 19.5L12 22l2.5-2.5" fill="none"/>',
-        mortar: '<circle cx="12" cy="9" r="5.5" fill="#3a3f44"/><path d="M12 3.5c.8-1.6 2.4-2 4-1.6M15.5 4.5l1.8-1.8" fill="none"/><path d="M5 20c2-1.6 4.5-2.4 7-2.4s5 .8 7 2.4" fill="none"/>',
-        cryo: '<path d="M12 2.5v19M4 7l16 10M20 7L4 17M12 2.5L9.5 5M12 2.5L14.5 5M12 21.5L9.5 19M12 21.5l2.5-2.5" fill="none" stroke="#9fd8ff"/>',
+        rivet: '<path d="M2.5 6.5h19" stroke="#d9a441" stroke-width="3"/><path d="M5 6.5v4M19 6.5v4M12 4v13" fill="none"/><path d="M8 13l4 4.5L16 13M12 17.5V22M9 20l3 2.5L15 20" fill="none" stroke="#ffe9b0"/>',
+        mortar: '<circle cx="10" cy="14" r="6.5" fill="#2c2c33" stroke="#e8c476" stroke-width="1.6"/><circle cx="7.8" cy="11.5" r="2" fill="#8a93a3" stroke="none"/><path d="M14.5 8.5L20 3.5M17.5 3h3v3" fill="none" stroke="#ffb36b"/><circle cx="19" cy="17" r="2.6" fill="#3a3f44" stroke="#e8c476"/>',
+        cryo: '<g stroke="#cfeeff" stroke-width="2"><path d="M12 2v20M3.5 7l17 10M20.5 7l-17 10"/><path d="M12 2L9 5M12 2l3 3M12 22l-3-3M12 22l3-3M3.5 7l4 .5M3.5 7l.5 4M20.5 17l-4-.5M20.5 17l-.5-4M20.5 7l-4 .5M20.5 7l-.5 4M3.5 17l4-.5M3.5 17l.5-4"/></g><circle cx="12" cy="12" r="2.2" fill="#eaf7ff" stroke="none"/>',
         tesla: '<rect x="7.5" y="2.5" width="9" height="19" rx="1.5" fill="#f2c14e"/><path d="M13.2 5.5L10 12h2.8L11 18l4.6-7.5h-3z" fill="#c8402a" stroke="none"/>',
         sniper: '<circle cx="12" cy="12" r="8.5" fill="none"/><circle cx="12" cy="12" r="4.5" fill="none"/><circle cx="12" cy="12" r="1.6" fill="#ff5a47" stroke="none"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" fill="none"/>',
         furnace: '<path d="M7 10h10l3 7H4z" fill="#e8c476"/><ellipse cx="12" cy="10" rx="4" ry="2.2" fill="#fff3d6"/><path d="M4 20.5h16" fill="none"/>',
@@ -1146,6 +1278,14 @@ export class Hud {
       mark.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MARK[td.kind] ?? ''}</svg>`
         + `<b>${ROLE[td.kind]?.[getLanguage() === 'zh' ? 0 : 1] ?? ''}</b>`;
       card.appendChild(mark);
+      if (td.kind === 'rivet' || td.kind === 'mortar') {
+        const wm = document.createElement('span');
+        wm.className = 'weapon-mark';
+        wm.innerHTML = td.kind === 'rivet'
+          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h20" stroke="#d9a441" stroke-width="3.2" stroke-linecap="round"/><path d="M4.5 7v4.5M19.5 7v4.5" stroke="#ffe9b0" stroke-width="2"/><path d="M12 4.5v13" stroke="#f6ecd7" stroke-width="2.2"/><path d="M8.5 13.5L12 17l3.5-3.5M12 17.5V22M9 20l3 2.5L15 20" fill="none" stroke="#ffd75d" stroke-width="2"/></svg>'
+          : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l7-7 4 4-7 7z" fill="#3a3f44" stroke="#e8c476" stroke-width="1.6"/><ellipse cx="15" cy="10" rx="3.4" ry="4.4" transform="rotate(45 15 10)" fill="#14161c" stroke="#ffd75d" stroke-width="2"/><circle cx="19.5" cy="18.5" r="3" fill="#2c2c33" stroke="#e8c476" stroke-width="1.5"/><circle cx="18.4" cy="17.4" r="1" fill="#9aa5b5"/></svg>';
+        card.appendChild(wm);
+      }
       void runs;
       const showRange = () => this.deps.showRange(col, row, td.range[0] > 0 ? td.range[0] : null);
       card.addEventListener('pointerenter', showRange);
@@ -1211,7 +1351,7 @@ export class Hud {
       wsNote.style.display = '';
     }
     const wrap = $('build-cards');
-    wrap.style.gridTemplateColumns = 'repeat(2,1fr)';
+    wrap.style.gridTemplateColumns = window.innerWidth >= 900 ? 'repeat(3,1fr)' : 'repeat(2,1fr)';
     wrap.innerHTML = '';
     const card = (kind: string, icon: string, name: string, cost: string, desc: string,
       disabled: boolean, fn: () => void, costNum = 0) => {
@@ -2133,12 +2273,19 @@ export class Hud {
   }
 
   showHint(text: string, ms = 0): void {
-    if (this.coachKind && document.getElementById('coach-card')?.classList.contains('on')) {
-      this.pendingHint = { text, ms }; return; // 教程卡优先，浮条排队
+    if ((this.coachKind && document.getElementById('coach-card')?.classList.contains('on'))
+      || $('hud').classList.contains('sheet-open')) {
+      this.pendingHint = { text, ms }; return; // 教程卡/牌面优先，浮条排队不遮塔位与面板标题
     }
     $('hud').classList.add('hint-on'); // r6 教程提示与金币横幅二选一：提示在场横幅让开
     const el = $('hint-bar');
-    el.textContent = text;
+    el.innerHTML = '';
+    el.appendChild(document.createTextNode(text));
+    const x = document.createElement('button');
+    x.id = 'hint-close'; x.textContent = '×';
+    x.setAttribute('aria-label', getLanguage() === 'zh' ? '关闭提示' : 'Dismiss');
+    x.addEventListener('click', () => this.hideHint());
+    el.appendChild(x);
     el.classList.add('on');
     if (ms > 0) window.setTimeout(() => this.hideHint(), ms);
   }
@@ -2266,8 +2413,12 @@ export class Hud {
         : img && img !== 'lock' && img !== 'check'
           ? `<div style="position:relative;width:40px;height:40px;flex:0 0 40px;background:url(assets/${img}.png) left center/auto 40px no-repeat">${badge}</div>`
           : `<div class="gf-ic gf-ic-scroll" style="position:relative;width:40px;height:40px;flex:0 0 40px;margin:0">${badge}</div>`;
+      const keepPhrases = (t: string) => esc(t)
+        .replace(/绝境反杀/g, '<span class="keep">绝境反杀</span>')
+        .replace(/赏金\s*\+30%/g, '<span class="keep">赏金+30%</span>')
+        .replace(/赏金\s*\+55%/g, '<span class="keep">赏金+55%</span>');
       div.innerHTML = `${thumb}
-        <div><div class="nm">${esc(name)}</div><div class="ds">${esc(desc)}</div></div>`;
+        <div><div class="nm">${keepPhrases(name)}</div><div class="ds">${keepPhrases(desc)}</div></div>`;
       if (locked) {
         div.style.cursor = 'pointer';
         div.addEventListener('click', (e) => {

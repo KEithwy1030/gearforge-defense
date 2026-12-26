@@ -1,4 +1,4 @@
-// 入口组装点：Phaser 场景（战场预览/战斗）+ DOM HUD + 存档/开启/埋点/告示邀友/音频。
+// 入口组装点：Phaser 场景（战场预览/战斗）+ DOM HUD + 存档/启封/埋点/告示邀友/音频。
 import Phaser from 'phaser';
 import { getLanguage, onLanguageChange, setLanguage, t, toggleLanguage, type I18nKey } from './i18n';
 import { GameScene } from './scenes/GameScene';
@@ -20,7 +20,7 @@ import {
 } from './ui/meta';
 
 const profile = loadProfile();
-// ?lang= 参数最高优先，压过存档语言；无参数时才用存档选择
+// ?lang= 参数最高优先，压过存档言语；无参数时才用存档选择
 const langParam = new URLSearchParams(location.search).get('lang');
 if (langParam === 'en' || langParam === 'zh') {
   profile.language = getLanguage();
@@ -61,11 +61,11 @@ function toast(msg: string): void {
 type Mode = 'normal' | 'hard' | 'endless' | 'overdrive' | 'daily';
 let selectedMode: Mode = 'normal';
 let selectedMap: RunConfig['mapId'] = 'sCurve';
-const selectedAffixes = new Set<string>(); // 挑战铭纹开关（开启后题字屏可选，可多选叠加）
+const selectedAffixes = new Set<string>(); // 挑战铭纹开关（启封后题字屏可选，可多选叠加）
 let currentDifficulty: RunConfig['difficulty'] = 'normal';
 let currentSeed = 0;
 let runActive = false;
-let pendingStart = false; // 首屏标题先可点：素材未完时排队，加载完自动开局
+let pendingStart = false; // 首屏标题先可点：素材未完时排队，加载完自转开局
 let settlementShownForTick = -1;
 let coresEarnedThisRun = 0;
 let doubledThisRun = false;
@@ -82,8 +82,8 @@ function arcUnlocked(): boolean {
   return profile.unlocks.includes('skill:arcStrike');
 }
 
-/** 地图降门槛（存档层实现，不等 sim 改判定）：满足任一条件即写入 unlocks，
- *  deriveRunAvailability/标题选图读同一份 unlocks，立刻可选。返回新开启的地图 id。 */
+/** 舆图降门槛（存档层实现，不等 sim 改判定）：满足任一条件即写入 unlocks，
+ *  deriveRunAvailability/标题选图读同一份 unlocks，立刻可选。返回新启封的舆图 id。 */
 function applyMapThresholds(): string[] {
   const granted: string[] = [];
   const grant = (id: string, ok: boolean) => {
@@ -94,7 +94,7 @@ function applyMapThresholds(): string[] {
   return granted;
 }
 
-/** 成就机关枢奖励：未发放的（含老存档已达成）补发一次，返回本次数额。 */
+/** 功名册机关枢奖励：未发放的（含老存档已达成）补发一次，返回本次数额。 */
 function claimAchievementCores(ids: string[]): number {
   let paid = 0;
   for (const id of ids) {
@@ -106,14 +106,14 @@ function claimAchievementCores(ids: string[]): number {
   if (paid > 0) profile.cores += paid;
   return paid;
 }
-// 老存档：地图新门槛 + 成就奖励补发（启动即到账，标题余额可见）
+// 老存档：舆图新门槛 + 功名赏补发（启动即到账，标题余额可见）
 {
   const granted = applyMapThresholds();
   const paid = claimAchievementCores(profile.achievements);
   if (granted.length || paid > 0) saveProfile(profile);
 }
 
-/** 机关枢铺子购买：扣机关枢→写 unlocks→遗物自动装备空槽/地图自动选中，下一局即用。 */
+/** 机关枢铺子购买：扣机关枢→写 unlocks→遗物自转佩带空槽/舆图自转选中，下一局即用。 */
 function buyUnlock(id: string): { ok: boolean; msg: string } {
   const item = metaItem(id);
   if (!item || item.price === null) return { ok: false, msg: t('locked') };
@@ -161,7 +161,7 @@ function refreshTexts(): void {
   const langLabel = getLanguage() === 'en' ? '中文' : 'English';
   $('settings-lang-btn').textContent = langLabel;
   // 首屏文字预算：题字屏只留游戏名+副标题+主钮+4 图标钮（无副文案）；
-  // 最佳/机关枢/收集进度进图鉴，模式/地图/铭纹进模式牌面，铺子是图鉴页签。
+  // 最佳/机关枢/收集进度进图鉴，局式/舆图/铭纹进局式牌面，铺子是图鉴页签。
   {
     const collected = collectionCount(profile.unlocks, profile.achievements);
     const affordable = META_CATALOG.some((m) => m.price !== null
@@ -179,10 +179,10 @@ function refreshTexts(): void {
     }
     $('mode-title').textContent = t('modeSelect');
     const zhLbl = getLanguage() === 'zh';
-    $('mode-label').textContent = zhLbl ? '模式' : 'Mode';
+    $('mode-label').textContent = zhLbl ? '局式' : 'Mode';
     $('codex-label').textContent = zhLbl ? '图鉴' : 'Codex';
-    $('howto-label').textContent = zhLbl ? '玩法' : 'How to';
-    $('settings-label').textContent = zhLbl ? '设置' : 'Settings';
+    $('howto-label').textContent = zhLbl ? '须知' : 'How to';
+    $('settings-label').textContent = zhLbl ? '调理' : 'Settings';
   }
   $('howto-body').textContent = v('howtoBody');
   $('settings-fx-label').textContent = v('fxQuality');
@@ -209,7 +209,7 @@ onLanguageChange((lang) => {
 });
 window.addEventListener('pointerdown', () => audio.unlock());
 
-// ---------- 模式/地图选择 ----------
+// ---------- 局式/舆图选择 ----------
 function renderModeRow(): void {
   const wrap = $('mode-row');
   wrap.innerHTML = '';
@@ -244,7 +244,7 @@ function renderModeRow(): void {
     if (locked && selectedMap === m.id) selectedMap = 'sCurve';
     const b = document.createElement('button');
     b.className = `mode-btn${selectedMap === m.id ? ' sel' : ''}`;
-    // 锁定地图也展示：免费条件（已降门槛）+ 铺子提前价，点击直达铺子
+    // 锁定舆图也展示：免费条件（已降门槛）+ 铺子提前价，点击直达铺子
     const item = m.unlockId ? metaItem(m.unlockId) : undefined;
     b.textContent = locked
       ? `🔒 ${m.label} · ${item?.price ?? ''}${getLanguage() === 'zh' ? '机关枢' : ' cores'}`
@@ -262,10 +262,10 @@ function renderModeRow(): void {
     });
     wrap.appendChild(b);
   }
-  // 挑战铭纹开关：开启后可多选叠加（移速/精锐换赏金），未开启锁定展示
+  // 挑战铭纹开关：启封后可多选叠加（移速/精锐换赏金），未启封锁定展示
   const affixes = [
-    { id: 'affixSwift', label: getLanguage() === 'zh' ? '疾风锈甲潮 +赏金30%' : 'Swift Rust +30% bounty' },
-    { id: 'affixElite', label: getLanguage() === 'zh' ? '精锐锈甲潮 +赏金35%' : 'Elite Rust +35% bounty' },
+    { id: 'affixSwift', label: getLanguage() === 'zh' ? '疾风锈甲潮 · 赏金多三成' : 'Swift Rust +30% bounty' },
+    { id: 'affixElite', label: getLanguage() === 'zh' ? '精锐锈甲潮 · 赏金多三成半' : 'Elite Rust +35% bounty' },
   ];
   for (const a of affixes) {
     const locked = !profile.unlocks.includes(`affix:${a.id}`);
@@ -285,14 +285,14 @@ function renderModeRow(): void {
   }
 }
 
-// ---------- 开局 / 结算 ----------
+// ---------- 开局 / 收局 ----------
 function dailySeed(): number {
   const d = new Date();
   return (d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()) >>> 0;
 }
 
 function startRun(): void {
-  if (!scene.isLoaded) { pendingStart = true; toast(v('loadingAssets', { n: 0 })); return; }
+  if (!scene.isLoaded) { pendingStart = true; toast(v('loadingAssets', { n: getLanguage() === 'zh' ? 0 : 0 })); return; }
   audio.unlock();
   audio.playSfx('wave');
   audio.setMusicIntensity(0.35);
@@ -326,7 +326,7 @@ function startRun(): void {
   telemetry.track('run_start', {
     seed: currentSeed, map: selectedMap, difficulty: currentDifficulty,
     mode: selectedMode, relic: relicId, relic2: relicId2, lang: getLanguage(),
-    // 首局保底由 sim 按「普通+仅起始4塔+无雷符」自动判定（适配器不透传新字段）
+    // 首局保底由 sim 按「普通+仅起始4塔+无雷符」自转判定（适配器不透传新字段）
     firstRun: profile.runs === 0,
   });
   $('title-overlay').classList.remove('on');
@@ -352,7 +352,7 @@ function quitToTitle(): void {
 }
 
 
-// 35 项开启说明统一走 ui/meta 目录（结算/铺子/图鉴同文案）
+// 35 项启封说明统一走 ui/meta 目录（收局/铺子/图鉴同文案）
 
 function unlockLabel(id: string): string {
   const m = metaItem(id);
@@ -363,11 +363,11 @@ function unlockLabel(id: string): string {
   const ach = ACHIEVEMENTS.find((a) => a.id === id);
   if (ach) return L(ach.name);
   const map: Record<string, { en: string; zh: string }> = {
-    'map:twinFoundry': { en: 'Twin Foundry map', zh: '双熔炉地图' },
-    'map:ringworks': { en: 'Ringworks map', zh: '环形工坊地图' },
-    'difficulty:hard': { en: 'Hard difficulty', zh: '困难难度' },
-    'difficulty:endless': { en: 'Endless mode', zh: '无尽模式' },
-    'difficulty:overdrive': { en: 'Overdrive difficulty', zh: '险境难度' },
+    'map:twinFoundry': { en: 'Twin Foundry map', zh: '双熔炉舆图' },
+    'map:ringworks': { en: 'Ringworks map', zh: '环形工坊舆图' },
+    'difficulty:hard': { en: 'Hard difficulty', zh: '困难险级' },
+    'difficulty:endless': { en: 'Endless mode', zh: '无尽局式' },
+    'difficulty:overdrive': { en: 'Overdrive difficulty', zh: '险境险级' },
   };
   return map[id] ? L(map[id]) : id;
 }
@@ -401,7 +401,7 @@ function handleRunEnd(won: boolean, state: SimState): void {
     },
     { won, wave, difficulty: currentDifficulty, stats: stats as never },
   );
-  // 地图降门槛在本局结算一并判定（打到 15 波等），新地图进开启展示
+  // 舆图降门槛在本局收局一并判定（打到 15 波等），新舆图进启封展示
   for (const id of applyMapThresholds()) {
     if (!outcome.newUnlocks.includes(id)) outcome.newUnlocks.push(id);
   }
@@ -469,7 +469,7 @@ function handleRunEnd(won: boolean, state: SimState): void {
       a: collectionCount(profile.unlocks, profile.achievements), b: META_CATALOG.length,
     })}</div>
     ${newUnlockHtml}${nextHtml}`;
-  // 开启即用：遗物装备（空槽优先）/地图选中后立刻再来一局
+  // 启封即用：遗物佩带（空槽优先）/舆图选中后立刻再来一局
   document.querySelectorAll<HTMLButtonElement>('[data-use-unlock]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.useUnlock!;
@@ -491,7 +491,7 @@ function handleRunEnd(won: boolean, state: SimState): void {
     });
   });
   $('double-btn').style.display = '';
-  // 通关庆祝先播，结算牌面晚 1.5 秒（DESIGN 第 9 节）
+  // 通关庆祝先播，收局牌面晚 1.5 秒（DESIGN 第 9 节）
   window.setTimeout(() => {
     $('settlement-overlay').classList.add('on');
     audio.setMusicIntensity(0.22);
@@ -703,7 +703,7 @@ hud = new Hud({
   }),
 });
 
-// ---------- 标题/设置/结算接线 ----------
+// ---------- 标题/调理/收局接线 ----------
 $('mode-btn').addEventListener('click', () => { audio.playSfx('ui'); renderModeRow(); $('mode-overlay').classList.add('on'); });
 $('mode-close-btn').addEventListener('click', () => { audio.playSfx('ui'); $('mode-overlay').classList.remove('on'); });
 $('settings-lang-btn').addEventListener('click', () => toggleLanguage());
@@ -787,8 +787,8 @@ game.scene.add('game', scene, true, {
   hooks: {
     onLoadProgress: (p: number) => {
       const btn = $('start-btn') as HTMLButtonElement;
-      btn.disabled = false; // 首屏可点：点击排队，加载完自动开局
-      btn.textContent = v('loadingAssets', { n: Math.round(p * 100) });
+      btn.disabled = false; // 首屏可点：点击排队，加载完自转开局
+      btn.textContent = v('loadingAssets', { n: getLanguage() === 'zh' ? Math.round(p * 10) : Math.round(p * 100) });
     },
     onLoaded: () => {
       const btn = $('start-btn') as HTMLButtonElement;

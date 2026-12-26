@@ -444,10 +444,10 @@ async function main() {
     if (u.coach) {
       log(`COACH: ${u.coach}`);
       if (/技能|skill/i.test(u.coach)) discover('skillCoach', u.coach);
-      if (/升级|Upgrade/i.test(u.coach)) discover('upgradeCoach', u.coach);
-      if (/专精|Speciali/i.test(u.coach)) discover('specCoach', u.coach);
-      const coachCategory = /专精|Speciali/i.test(u.coach) ? 'spec'
-        : /升级|Upgrade/i.test(u.coach) ? 'upgrade' : 'skill';
+      if (/进阶|Upgrade/i.test(u.coach)) discover('upgradeCoach', u.coach);
+      if (/绝学|Speciali/i.test(u.coach)) discover('specCoach', u.coach);
+      const coachCategory = /绝学|Speciali/i.test(u.coach) ? 'spec'
+        : /进阶|Upgrade/i.test(u.coach) ? 'upgrade' : 'skill';
       await act(coachCategory, `coach: ${u.coach}`, async () => {
         await click('#coach-go');
         const u2 = await ui();

@@ -1,4 +1,4 @@
-// DOM HUD 层：顶栏/开波/捷径门/绝技/建造菜单/塔牌面/机缘牌/续命/图鉴/结算。
+// DOM HUD 层：顶栏/开波/捷径门/绝技/营造菜单/塔牌面/机缘牌/续命/图鉴/收局。
 // 只读 sim 快照渲染，操作一律 dispatch PlayerAction（经场景层）。
 import { getLanguage, t } from '../i18n';
 import {
@@ -48,13 +48,16 @@ export interface HudDeps {
     equippedRelic2: string | null; relicSlot2Unlocked: boolean;
     onEquipRelic2(id: string | null): void;
     achievementCoresClaimed: string[];
-    /** 机关枢铺子购买（main 扣机关枢/写存档/自动装备或选图）；ok=false 时 msg 是原因。 */
+    /** 机关枢铺子购买（main 扣机关枢/写存档/自转佩带或选图）；ok=false 时 msg 是原因。 */
     onBuyUnlock(id: string): { ok: boolean; msg: string };
     onBuyRelicSlot2(): { ok: boolean; msg: string };
   };
 }
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
+const fmtRange = (n: number): string => getLanguage() === 'zh'
+  ? `约${['零','一','二','三','四','五','六'][Math.floor(n)] ?? Math.floor(n)}格${n % 1 >= 0.35 && n % 1 < 0.85 ? '半' : n % 1 >= 0.85 ? '余' : ''}`
+  : `${n}`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 export class Hud {
@@ -73,7 +76,7 @@ export class Hud {
   private sheetKey = ''; // 防金币变化时牌面重建吞点击（第四轮）
   private workshopOpen = false;
   private workshopBtn: HTMLButtonElement | null = null;
-  // r10 一指快花 + 专精可达提示（右侧常驻栏，战斗/布防都在，不挡棋盘中心）
+  // r10 一指快花 + 绝学可达提示（右侧常驻栏，战斗/布防都在，不挡棋盘中心）
   private quickBtn: HTMLButtonElement | null = null;
   private specBtn: HTMLButtonElement | null = null;
   private evolveBtn: HTMLButtonElement | null = null;
@@ -84,11 +87,11 @@ export class Hud {
   private evolveTarget: { id: number; col: number; row: number } | null = null;
   private pinnedEvolveId: number | null = null; // 升格目标牌钉住：牌面显示谁，点开就是谁，不随金币/投入重算跳变
   private gatePaid = { A: false, B: false };
-  // 压力/翻盘/结算追赶（表现层本地跟踪，sim 新字段可选链优先）
+  // 压力/翻盘/收局追赶（表现层本地跟踪，sim 新字段可选链优先）
   private waveWasDeep = new Set<number>();
   private desperateClears = 0;
   private enhancingSettlement = false; // 首次开门付费、重开免费（sim gatePaid 未进快照，事件跟踪）
-  private nextSpecFree = false; // 黑市机件：下一座专精免费（sim mods 未进快照，事件跟踪）
+  private nextSpecFree = false; // 黑市机件：下一座绝学免费（sim mods 未进快照，事件跟踪）
   private sellRateOverride: number | null = null; // 黑市机件：卖塔返还 40%
   // 可发现性修复（2026-12-24 老k真人判定：设计存在但玩家不知道）
   private dockKey = '';
@@ -97,14 +100,16 @@ export class Hud {
   private resPromptWave = -1; // 深压「现在放」提示音每波只响一次
   private resCoachTimer = 0;
   private coachKind: 'upgrade' | 'skill' | 'spec' | null = null;
-  // 战斗抽屉自动收起: 打开/触摸时刻(宽限防误关正在点的牌面)、引导本波抑制、收起提示只演一次
+  // 战斗抽屉自转收起: 打开/触摸时刻(宽限防误关正在点的牌面)、引导本波抑制、收起提示只演一次
   private sheetOpenedAt = 0;
   private sheetTouchedAt = 0;
   private sheetWasOpen = false;
   private coachShownAt = 0;
   private coachSuppressedWave = -1;
   private autoCollapseHintShown = false;
-  private coachShown = new Set<string>(); // 本局已演过（买不起时不循环刷屏，买得起再演）
+  private coachShown = new Set<string>();
+  private pendingHint: { text: string; ms: number } | null = null; // 浮条排队：教程卡在场时提示/精锐浮条后到
+  private introShownRun = new Set<string>(); // 本局已演过（买不起时不循环刷屏，买得起再演）
   private coachDone: Record<string, boolean> = (() => {
     try { return JSON.parse(localStorage.getItem('gearforge-defense:coach') || '{}'); }
     catch { return {}; }
@@ -131,10 +136,10 @@ export class Hud {
       #hud.workshop-open .ws-icon{width:34px;height:34px}
       #hud.workshop-open .build-card .ds{min-height:0;font-size:11.5px}
       /* r9：金币>=500 催发+工坊双脉冲 */
-      /* 脉冲只动光晕不动 transform：钮位置恒定，真人/自动化点击都不漂移 */
+      /* 脉冲只动光晕不动 transform：钮位置恒定，真人/自转化点击都不漂移 */
       #workshop-btn.urge,#workshop-btn.ready,#global-oc-btn.urge{animation:spendPulse 1s ease-in-out infinite;border-color:var(--brass-hi)}
       @keyframes spendPulse{50%{box-shadow:0 0 26px rgba(255,215,93,1),inset 0 0 12px rgba(255,215,93,.55)}}
-      /* r9：自动开波前 3 秒警告脉冲（开任意牌面即暂停取消） */
+      /* r9：自转开波前 3 秒警告脉冲（开任意牌面即暂停取消） */
       #next-wave-btn.warn{animation:warnPulse .55s ease-in-out infinite}
       @keyframes warnPulse{50%{box-shadow:0 4px 0 #6b4a12,0 0 32px rgba(255,90,71,1)}}
       /* r10 快花栏：绝技排正上方右侧纵排，脉冲只动光晕不漂移；牌面打开时让开 */
@@ -165,7 +170,7 @@ export class Hud {
         body:has(.spend-pill.on) #toast{max-width:34vw}
         .spend-pill .sp-main{font-size:15px}.spend-pill .sp-sub{font-size:11px}}
 
-      /* 可发现性：常驻三入口 dock（建塔/升级/绝技）+ 红点 */
+      /* 可发现性：常驻三入口 dock（建塔/进阶/绝技）+ 红点 */
       #spend-dock{position:absolute;left:12px;bottom:100px;z-index:19;display:flex;flex-direction:column;gap:8px;pointer-events:none}
       #hud.sheet-open #spend-dock{display:none}
       .dock-btn{pointer-events:auto;position:relative;text-align:left;cursor:pointer;border-radius:16px;
@@ -325,7 +330,7 @@ export class Hud {
       #core-alarm.on{display:block;animation:coreHeartbeat .88s ease-in-out infinite}
       #hud.core-critical #hud-lives{color:#ff3b30;animation:coreHeartbeat .88s ease-in-out infinite}
       @media (max-width:560px){#core-alarm{top:236px;font-size:14px;padding:5px 14px}}
-      /* 结算追赶感：绝境反杀+下一个开启差多少常驻卡 / 新开启大卡 */
+      /* 收局追赶感：绝境反杀+下一个启封差多少常驻卡 / 新启封大卡 */
       .gf-settle-card{background:linear-gradient(180deg,rgba(90,50,10,.55),rgba(40,24,8,.55));
         border:2px solid var(--brass-hi,#ffd75d);border-radius:16px;padding:7px 12px;margin:5px 0;
         text-align:left;animation:gfCardIn .45s ease-out}
@@ -373,7 +378,7 @@ export class Hud {
       body:has(#resonance-chip.urge) #core-alarm{top:106px}
       @media (max-width:560px){#resonance-chip.urge{font-size:14px;padding:6px 14px}
         body:has(#resonance-chip.urge) #core-alarm{top:236px}}
-      /* 战斗交战中抽屉收窄: 建塔/塔/工坊/引导先变窄不压棋盘, 宽限后自动收起(见 autoCollapseDrawers);
+      /* 战斗交战中抽屉收窄: 建塔/塔/工坊/引导先变窄不压棋盘, 宽限后自转收起(见 autoCollapseDrawers);
          共鸣红条/金币入口/图鉴 z-index 在抽屉之上, 收窄后照常可点 */
       /* 收窄即时生效不做 width 过渡: 交战瞬间就要让出棋盘, 过渡只会拖泥带水 */
       #hud.combat-engaged .sheet{width:min(560px,58vw);max-height:min(34dvh,300px)}
@@ -381,12 +386,12 @@ export class Hud {
       @media (max-width:560px){
         #hud.combat-engaged .sheet{width:min(62vw,calc(100vw - 12px));max-height:32dvh;
           bottom:calc(152px + env(safe-area-inset-bottom))}
-        #hud.combat-engaged.workshop-open #build-sheet{width:min(62vw,calc(100vw - 12px));max-height:32dvh}
+        #hud.combat-engaged.workshop-open #build-sheet{width:min(80vw,calc(100vw - 12px));max-height:40dvh}
         #hud.combat-engaged #coach-card{width:min(62vw,340px);max-height:28dvh}
         /* 牌面打开时 toast 抬到抽屉上方左侧槽, 与抽屉/底栏零重叠(提示同口径) */
         body:has(#hud.sheet-open) #toast{bottom:calc(150px + 38dvh + env(safe-area-inset-bottom));
           max-width:min(62vw,340px)}}
-      /* 首屏减负渐进露出：0=只建塔+召唤 1=+升级 2=第一波战斗+绝技 3=第二波起全露 */
+      /* 首屏减负渐进露出：0=只建塔+召唤 1=+进阶 2=第一波战斗+绝技 3=第二波起全露 */
       #hud[data-stage="0"] #dock-upgrade-btn,#hud[data-stage="0"] #dock-skill-btn,
       #hud[data-stage="0"] #gate-btns,#hud[data-stage="0"] #skill-btns,
       #hud[data-stage="0"] #airdrop-btn,#hud[data-stage="0"] #codex-hud-btn,
@@ -402,6 +407,43 @@ export class Hud {
       @media (max-width:560px){
         #hud[data-stage="0"] #spend-dock{right:auto;width:min(230px,64vw)}
         #hud[data-stage="1"] #spend-dock{right:auto;width:min(330px,86vw)}}
+      /* r4 分波次引入：2a=甲乙门+全塔催发 2b=+雷符+工坊 3a=+共鸣+补给+图鉴 3=全露 */
+      #hud[data-stage="2a"] #skill-arc-btn,#hud[data-stage="2a"] #workshop-btn,
+      #hud[data-stage="2a"] #resonance-btn,#hud[data-stage="2a"] #airdrop-btn,
+      #hud[data-stage="2a"] #codex-hud-btn,
+      #hud[data-stage="2b"] #resonance-btn,#hud[data-stage="2b"] #airdrop-btn,
+      #hud[data-stage="2b"] #codex-hud-btn{display:none!important}
+      /* r4 红点带文字理由；无理由的红点去掉（靠边框脉冲+副行文字） */
+      .dock-btn .dot{width:auto;height:auto;border-radius:999px;padding:1px 7px;font-size:10.5px;
+        font-weight:900;color:#fff3d6;top:-9px;right:-4px;line-height:1.4;white-space:nowrap}
+      .skill-btn.has-dot::after{display:none}
+      /* r4 图标不跨系统复用：催发=火、雷符=符、工坊=锤、全塔=鼓、共鸣=铃、机缘=卷 */
+      .gf-ic-flame-lg,.gf-ic-talisman{display:block;width:27px;height:27px;margin:4px auto 0;background:center/contain no-repeat}
+      .gf-ic-flame-lg{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2c1 4-3 5.5-3 9a3.2 3.2 0 0 0 6.4 0c0-1.2-.5-2.2-1.2-3.2 2.5 1.3 4.3 3.8 4.3 6.7A6.5 6.5 0 0 1 12 21a6.5 6.5 0 0 1-6.5-6.5C5.5 8.5 10.5 6 12 2z' fill='%23ff7a3c' stroke='%23ffd75d' stroke-width='1.2'/%3E%3C/svg%3E")}
+      .gf-ic-talisman{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='7' y='2.5' width='10' height='19' rx='1.5' fill='%23f2c14e' stroke='%238a5a10' stroke-width='1.4'/%3E%3Cpath d='M13 5 9.5 12H12l-1.5 6L15 10.5h-2.5z' fill='%23c8402a'/%3E%3C/svg%3E")}
+      .gf-ic-hammer{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14 3l7 7-3 3-7-7z' fill='%23d9a441' stroke='%236b4a12' stroke-width='1.3'/%3E%3Cpath d='M11 9l4 4-8.5 8.5a2.1 2.1 0 0 1-3-3z' fill='%238a5a2b' stroke='%235a3a14' stroke-width='1.2'/%3E%3C/svg%3E")}
+      .gf-ic-drum{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='12' cy='6' rx='8' ry='3' fill='%23f6ecd7' stroke='%238a5a10' stroke-width='1.4'/%3E%3Cpath d='M4 6v9c0 1.7 3.6 3 8 3s8-1.3 8-3V6c0 1.7-3.6 3-8 3S4 7.7 4 6z' fill='%23c8402a' stroke='%237e2415' stroke-width='1.3'/%3E%3Cpath d='M6 3l4 4M18 3l-4 4' stroke='%23ffd75d' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")}
+      .gf-ic-bell{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a6 6 0 0 1 6 6c0 4 1.5 5.5 2.5 6.5h-17C4.5 14.5 6 13 6 9a6 6 0 0 1 6-6z' fill='%23d9a441' stroke='%236b4a12' stroke-width='1.3'/%3E%3Ccircle cx='12' cy='19' r='2.4' fill='%23c8402a'/%3E%3C/svg%3E")}
+      .gf-ic-scroll{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='4' width='14' height='16' rx='2' fill='%23f6ecd7' stroke='%238a5a10' stroke-width='1.4'/%3E%3Cpath d='M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5' stroke='%23c8402a' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")}
+      .ws-btn-icon{background:none!important}
+      .res-btn-icon{background:none!important}
+      .event-card .ev-ic{background:none!important}
+      .ws-icon.gf-ic{width:40px;height:40px;margin:0 auto}
+      .event-card .ev-ic.gf-ic{width:28px;height:28px}
+      /* r4 工坊空位补齐：奇数张时末卡横跨两格 */
+      #hud.workshop-open #build-cards .build-card:last-child:nth-child(odd){grid-column:span 2}
+      /* r4 金币横幅首局后收起成小签 */
+      #gold-canbuy.collapsed{max-width:none;width:max-content;opacity:.88}
+      /* r4 续命钮不断词 */
+      #revive-btn{white-space:nowrap}
+      #revive-overlay .panel{width:min(420px,94vw)}
+      .stat-grid span{text-wrap:balance}
+      @media (max-width:560px){
+        .gf-ic-flame-lg,.gf-ic-talisman{width:20px;height:20px;margin:2px auto 0}
+        /* r4 布防底部空耗收起：dock/提示贴召唤钮，棋盘下移贴合（见 GameScene oy） */
+        #hud[data-stage="0"] #spend-dock,#hud[data-stage="1"] #spend-dock{bottom:calc(84px + env(safe-area-inset-bottom))}
+        #hud[data-stage="0"] #hint-bar,#hud[data-stage="1"] #hint-bar{bottom:calc(150px + env(safe-area-inset-bottom))}
+      }
     `;
     document.head.appendChild(style);
     // 压力红晕 + 机关枢危急牌（表现层自建 DOM，不改 index.html）
@@ -411,24 +453,26 @@ export class Hud {
       const alarm = document.createElement('div'); alarm.id = 'core-alarm';
       document.body.appendChild(alarm);
     }
-    // 结算增强：main 写入结算体后注入绝境反杀/下一个开启卡（不改 main.ts）
+    // 收局增强：main 写入收局体后注入绝境反杀/下一个启封卡（不改 main.ts）
     const settleBody = document.getElementById('settlement-body');
     if (settleBody) {
       new MutationObserver(() => this.enhanceSettlement())
         .observe(settleBody, { childList: true });
     }
-    // 加载进度：监听开始钮文案里的百分比渲染进度条；钮本身可先点（加载完自动开局）
+    // 加载进度：监听开始钮文案里的百分比渲染进度条；钮本身可先点（加载完自转开局）
     const startBtn = document.getElementById('start-btn');
     if (startBtn && !document.getElementById('load-track')) {
       const track = document.createElement('div'); track.id = 'load-track';
       const fill = document.createElement('div'); fill.id = 'load-fill';
       track.appendChild(fill);
       const note = document.createElement('div'); note.id = 'load-note';
-      note.textContent = getLanguage() === 'zh' ? '可先点开始，加载完自动开局' : 'Tap Start anytime — begins when loaded';
+      note.textContent = getLanguage() === 'zh' ? '可先点启局，备齐后自转开局' : 'Tap Start anytime — begins when loaded';
       startBtn.after(note); startBtn.after(track);
       const sync = () => {
         const m = /(\d+)%/.exec(startBtn.textContent || '');
+        const m2 = /已备(\d+)成/.exec(startBtn.textContent || '');
         if (m) fill.style.width = `${Math.max(8, Number(m[1]))}%`;
+        else if (m2) fill.style.width = `${Math.max(8, Number(m2[1]) * 10)}%`;
         else { fill.style.width = '100%'; track.style.display = 'none'; note.style.display = 'none'; }
       };
       new MutationObserver(sync).observe(startBtn, { childList: true, characterData: true, subtree: true });
@@ -436,10 +480,10 @@ export class Hud {
     }
     // 全塔催发钮 emoji 换游戏内机件图
     const ocIcon = document.querySelector('#global-oc-btn .oc-icon');
-    if (ocIcon) ocIcon.innerHTML = '<span style="display:block;width:24px;height:24px;margin:0 auto;background:url(assets/decor-gears.png) center/contain no-repeat"></span>';
+    if (ocIcon) ocIcon.innerHTML = '<span class="gf-ic gf-ic-drum" style="display:block;width:24px;height:24px;margin:0 auto"></span>';
     this.installEmojiScrubber();
     $('build-close').addEventListener('click', () => this.closeSheets());
-    // 牌面内任何点按都续宽限: 战斗自动收起绝不关掉玩家正在点的牌面
+    // 牌面内任何点按都续宽限: 战斗自转收起绝不关掉玩家正在点的牌面
     document.addEventListener('pointerdown', (ev) => {
       if ((ev.target as HTMLElement).closest?.('.sheet,#coach-card')) {
         this.sheetTouchedAt = performance.now();
@@ -490,7 +534,7 @@ export class Hud {
     const wsBtn = document.createElement('button');
     wsBtn.id = 'workshop-btn';
     wsBtn.className = 'skill-btn';
-    wsBtn.innerHTML = '<span class="ws-btn-icon"></span>'
+    wsBtn.innerHTML = '<span class="ws-btn-icon gf-ic gf-ic-hammer" style="width:26px;height:26px"></span>'
       + '<span id="workshop-name"></span><span id="workshop-sub" style="color:var(--brass-hi);font-weight:900"></span>';
     wsBtn.addEventListener('click', () => {
       this.deps.audio.unlock();
@@ -512,7 +556,7 @@ export class Hud {
     const resBtn = document.createElement('button');
     resBtn.id = 'resonance-btn';
     resBtn.className = 'skill-btn';
-    resBtn.innerHTML = '<span class="res-btn-icon"></span>'
+    resBtn.innerHTML = '<span class="res-btn-icon gf-ic gf-ic-bell" style="width:24px;height:24px"></span>'
       + '<span id="resonance-name"></span><span class="res-charges" id="resonance-charges">×0</span>'
       + '<span class="res-sub" id="resonance-sub"></span>';
     resBtn.addEventListener('click', () => {
@@ -542,7 +586,7 @@ export class Hud {
     $('skill-btns').appendChild(resBtn);
     // 深压提示条本身就是大号打牌钮（陌生人不用找小钮）
     $('resonance-chip').addEventListener('click', () => resBtn.click());
-    // r10 快花栏：专精提示在上、快速强化在下，战斗中常驻可点
+    // r10 快花栏：绝学提示在上、急炼在下，战斗中常驻可点
     const rail = document.createElement('div');
     rail.id = 'spend-rail';
     const specBtn = document.createElement('button');
@@ -551,13 +595,13 @@ export class Hud {
     specBtn.addEventListener('click', () => {
       this.deps.audio.unlock();
       const tgt = this.specTarget;
-      if (tgt) this.onCell(tgt.col, tgt.row); // 直达该塔牌面选专精（布防期牌面打开即暂停倒计时）
+      if (tgt) this.onCell(tgt.col, tgt.row); // 直达该塔牌面择绝学（布防期牌面打开即暂停倒计时）
     });
     const quickBtn = document.createElement('button');
     quickBtn.id = 'quick-spend-btn';
     quickBtn.className = 'spend-pill';
     quickBtn.addEventListener('click', () => { this.deps.audio.unlock(); this.doQuickSpend(); });
-    // 升格攒钱目标 pill（后期大额消费常驻入口：够钱直达塔牌面升格，不够显示还差多少）
+    // 升格积金所向 pill（后期大额消费常驻入口：够钱直达塔牌面升格，不够显示还差多少）
     const evolveBtn = document.createElement('button');
     evolveBtn.id = 'evolve-ready-btn';
     evolveBtn.className = 'spend-pill';
@@ -567,7 +611,7 @@ export class Hud {
       const s = this.deps.getState();
       const tower = tgt && s ? s.towers.find((tw) => tw.id === tgt.id) : undefined;
       if (tgt && tower && tower.level === 4) { this.onCell(tower.col, tower.row); return; }
-      // 目标已升格/出售：清钉并按当前候选刷新牌面，绝不打开另一座塔冒充牌面目标
+      // 目标已升格/拆卖：清钉并按当前候选刷新牌面，绝不打开另一座塔冒充牌面目标
       this.pinnedEvolveId = null;
       this.evolveTarget = null;
       this.evolveKey = '';
@@ -594,7 +638,7 @@ export class Hud {
       '\u{1F381}': 'gift', '\u{1F512}': 'lock', '\u2764': 'heart', '\u{1F4B0}': 'coin',
       '\u{1FA99}': 'coin', '\u2699': 'gear', '\u26A1': 'bolt', '\u{1F525}': 'fire',
       '\u2705': 'check', '\u{1F3C6}': 'trophy', '\u{1F5FA}': 'map', '\u{1F50A}': 'speaker',
-      '\u{1F507}': 'mute', '\u23F8': 'pause', '\u25B6': 'play', '\u2605': 'star',
+      '\u{1F507}': 'mute', '\u23F8': 'pause', '\u2605': 'star',
       '\u{1F389}': 'star', '\u{1F7E2}': 'open', '\u{1F47E}': 'target',
     };
     const RE = /[\u{1F000}-\u{1FAFF}\u2300-\u23FF\u2600-\u27BF\uFE0F]/u;
@@ -639,7 +683,16 @@ export class Hud {
   private installDiscoverability(): void {
     const hud = $('hud');
     const chip = document.createElement('div'); chip.id = 'gold-canbuy';
-    chip.addEventListener('click', () => { this.deps.audio.unlock(); this.workshopBtn?.click(); });
+    chip.addEventListener('click', () => {
+      this.deps.audio.unlock();
+      if (chip.classList.contains('collapsed')) { // 首局后收起：点开看五秒再收
+        chip.dataset.expanded = '1'; this.dockKey = '';
+        const st = this.deps.getState(); if (st) this.renderState(st);
+        window.setTimeout(() => { delete chip.dataset.expanded; this.dockKey = ''; const s2 = this.deps.getState(); if (s2) this.renderState(s2); }, 5000);
+        return;
+      }
+      this.workshopBtn?.click();
+    });
     hud.appendChild(chip);
     const codexBtn = document.createElement('button'); codexBtn.id = 'codex-hud-btn';
     codexBtn.addEventListener('click', () => { this.deps.audio.unlock(); this.openCodex(); });
@@ -647,7 +700,7 @@ export class Hud {
     const dock = document.createElement('div'); dock.id = 'spend-dock';
     const mk = (id: string, fn: () => void) => {
       const b = document.createElement('button'); b.id = id; b.className = 'dock-btn';
-      b.innerHTML = '<span class="dot"></span><span class="dk-main"></span><span class="dk-sub"></span>';
+      b.innerHTML = `<span class="dot">${getLanguage() === 'zh' ? '可办' : 'Ready'}</span><span class="dk-main"></span><span class="dk-sub"></span>`;
       b.addEventListener('click', () => { this.deps.audio.unlock(); fn(); });
       dock.appendChild(b); return b;
     };
@@ -703,6 +756,14 @@ export class Hud {
   private hideCoach(): void {
     this.coachKind = null;
     document.getElementById('coach-card')?.classList.remove('on');
+    if (this.pendingHint) { const h = this.pendingHint; this.pendingHint = null; this.showHint(h.text, h.ms); }
+  }
+  /** 系统钮逐个引入的一句说明（每样只教一次，存档记住；与教程卡排队不叠盖）。 */
+  private introHint(id: string, zhText: string, enText: string): void {
+    if (this.introShownRun.has(id) || this.coachDone[`intro-${id}`]) return;
+    this.introShownRun.add(id);
+    this.markCoachDone(`intro-${id}`);
+    this.showHint(getLanguage() === 'zh' ? zhText : enText, 5200);
   }
   private showCoach(kind: 'upgrade' | 'skill' | 'spec', title: string, body: string, go: string): void {
     if (this.coachKind === kind) return;
@@ -716,7 +777,7 @@ export class Hud {
     this.deps.audio.playSfx('upgrade');
   }
 
-  /** 本局某遗物是否生效（双槽）：优先 sim 快照 relicIds，兜底存档双槽装备。 */
+  /** 本局某遗物是否生效（双槽）：优先 sim 快照 relicIds，兜底存档双槽佩带。 */
   private hasRelic(s: SimState, id: string): boolean {
     if (s.relicIds) return s.relicIds.includes(id);
     const cd = this.deps.codexData();
@@ -724,9 +785,9 @@ export class Hud {
       && cd.unlocks.includes(`relic:${id}`);
   }
 
-  /** 升格候选：4 级专精塔且本局名额未满；买得起优先，其次投入最高（玩家的主力塔）。
+  /** 升格候选：4 级绝学塔且本局名额未满；买得起优先，其次投入最高（玩家的主力塔）。
    *  目标牌一旦显示即钉住该塔（pinnedEvolveId），金币跨过另一座的价、投入变化都不换目标，
-   *  直到该塔升格/出售/名额满——牌面与点开的牌面永远是同一座。 */
+   *  直到该塔升格/拆卖/名额满——牌面与点开的牌面永远是同一座。 */
   private evolutionCandidate(s: SimState):
     { tower: SimState['towers'][number]; cost: number } | null {
     if ((s.evolutionsUsed ?? 0) >= (s.evolutionCap ?? 2)) { this.pinnedEvolveId = null; return null; }
@@ -744,7 +805,7 @@ export class Hud {
     return cands[0];
   }
 
-  /** 最便宜的下一步成长：升级（三级以下）或专精（三级），金币够的优先。 */
+  /** 最便宜的下一步进境：进阶（三级以下）或绝学（三级），金币够的优先。 */
   private cheapestUpgrade(s: SimState):
     { tower: SimState['towers'][number]; cost: number; spec: boolean } | null {
     const cands = s.towers.filter((tw) => tw.level < 4).map((tw) => tw.level === 3
@@ -817,7 +878,7 @@ export class Hud {
           ? v('dockSpecSub', { name, c: up.cost })
           : v('dockUpgradeSub', { name, n: up.tower.level, n2: up.tower.level + 1, c: up.cost });
         setDock('dock-upgrade-btn',
-          `${zh ? '升级' : 'Upgrade'} · ${up.cost}${zh ? '金' : 'g'}`,
+          `${zh ? '进阶' : 'Upgrade'} · ${up.cost}${zh ? '金' : 'g'}`,
           s.gold >= up.cost ? sub : `${sub} · ${v('dockNeedGold', { n: Math.ceil(up.cost - s.gold) })}`,
           s.gold >= up.cost);
       }
@@ -839,10 +900,14 @@ export class Hud {
       if (s.gold >= 90) buys.push(v('goldBuyWorkshop'));
       const chip = document.getElementById('gold-canbuy');
       if (chip) {
-        // 常驻只留「能买什么+价」前三项；折机关枢说明收进工坊牌面/结算。点条直达工坊。
-        chip.textContent = buys.length
-          ? v('goldCanBuy', { list: buys.slice(0, 3).join(' · ') })
-          : (zh ? `金币能买：攒${buildCost}建塔` : `Gold buys: save ${buildCost}g`);
+        // 常驻只留「能买什么+价」前三项；折机关枢说明收进工坊牌面/收局。点条直达工坊。
+        const collapsed = this.deps.completedRuns() >= 1 && !chip.dataset.expanded;
+        chip.classList.toggle('collapsed', collapsed);
+        chip.textContent = collapsed
+          ? (zh ? '金币可购 · 点开' : 'Gold buys · tap')
+          : buys.length
+            ? v('goldCanBuy', { list: buys.slice(0, 3).join(' · ') })
+            : (zh ? `金币能买：攒${buildCost}建塔` : `Gold buys: save ${buildCost}g`);
         (chip as HTMLElement).style.display = phase ? '' : 'none';
       }
       const codexBtn = document.getElementById('codex-hud-btn');
@@ -854,7 +919,7 @@ export class Hud {
     this.maybeCoach(s, up);
   }
 
-  /** 首局引导链：绝技（第1波战斗）→ 升级（第2波布防）→ 专精（到3级），强提示可跳过。 */
+  /** 首局引导链：绝技（第1波战斗）→ 进阶（第2波布防）→ 绝学（到3级），强提示可跳过。 */
   private maybeCoach(s: SimState,
     up: { tower: SimState['towers'][number]; cost: number; spec: boolean } | null): void {
     if (this.deps.completedRuns() >= 2) { this.hideCoach(); return; }
@@ -892,7 +957,7 @@ export class Hud {
     this.aimArmed = false;
     this.quickKey = ''; this.specKey = ''; this.specTarget = null;
     this.evolveKey = ''; this.evolveTarget = null; this.pinnedEvolveId = null;
-    this.dockKey = ''; this.coachShown.clear(); this.hideCoach();
+    this.dockKey = ''; this.coachShown.clear(); this.hideCoach(); this.pendingHint = null; this.introShownRun.clear();
     this.coachSuppressedWave = -1; this.autoCollapseHintShown = false;
     $('hud').classList.remove('combat-engaged');
     this.lastResCharges = -1; this.resPromptWave = -1; this.hideResCoach();
@@ -1035,7 +1100,7 @@ export class Hud {
       const img = card.querySelector('img') as HTMLImageElement;
       img.style.display = 'none';
       const thumb = document.createElement('div');
-      thumb.style.cssText = `width:52px;height:52px;margin:0 auto;background:url(assets/${td.asset}.png) left center/auto 52px no-repeat;${td.kind === 'furnace' ? 'filter:sepia(.6) saturate(2) hue-rotate(-15deg)' : ''}`;
+      thumb.style.cssText = `width:52px;height:52px;margin:0 auto;background:url(assets/${td.asset}.png) left center/auto 52px no-repeat;`;
       card.prepend(thumb);
       void runs;
       const showRange = () => this.deps.showRange(col, row, td.range[0] > 0 ? td.range[0] : null);
@@ -1054,7 +1119,7 @@ export class Hud {
     }
   }
 
-  /** 工坊牌面（第五轮）：机关枢护甲 / 催发分支二选一 / 赏金押注，复用建塔牌面容器。 */
+  /** 工坊牌面（第五轮）：机关枢护甲 / 催发岔路二选一 / 赏金押注，复用建塔牌面容器。 */
   private renderWorkshopSheet(): void {
     const s = this.deps.getState() as (SimState & ExtState) | null;
     if (!s) return;
@@ -1071,7 +1136,7 @@ export class Hud {
       wsNote = document.createElement('div'); wsNote.id = 'build-note';
       $('build-cards').before(wsNote);
     }
-    // 后期大额攒钱目标常驻可见：下一个大买 + 还差多少 + 剩余折机关枢
+    // 后期大额积金所向常驻可见：下一个大买 + 还差多少 + 剩余折机关枢
     {
       const zh = getLanguage() === 'zh';
       const goals: { name: string; cost: number }[] = [
@@ -1081,8 +1146,8 @@ export class Hud {
         ...(plating < CORE_PLATING_CAP
           ? [{ name: zh ? '机关枢护甲' : 'Core Plating', cost: corePlatingCost(plating) }] : []),
         ...(branch === null
-          ? [{ name: zh ? '催发分支' : 'Overload Branch', cost: OVERLOAD_BRANCH_COST }] : []),
-        { name: zh ? '快速强化一指三百金' : 'Quick Boost 300g', cost: 300 },
+          ? [{ name: zh ? '催发岔路' : 'Overload Branch', cost: OVERLOAD_BRANCH_COST }] : []),
+        { name: zh ? '急炼一指三百金' : 'Quick Boost 300g', cost: 300 },
         ...(!s.heartgearOverclock
           ? [{ name: zh ? '机关枢·机关全开' : 'Heartgear Unleashed', cost: HEARTGEAR_OVERCLOCK_COST }] : []),
       ].sort((a, b) => a.cost - b.cost);
@@ -1107,8 +1172,11 @@ export class Hud {
       b.disabled = disabled;
       b.dataset.wsKind = kind;
       b.dataset.wsCost = String(costNum);
-      const sheetIcon = icon === 'core-heart' || icon === 'upgrade-halo';
-      b.innerHTML = `<div class="ws-icon" style="background-image:url(assets/${icon}.png);${sheetIcon ? 'background-size:auto 46px;background-position:left center' : ''}"></div><div class="nm">${esc(name)}</div>`
+      const sheetIcon = icon === 'core-heart' || icon === 'upgrade-halo' || icon === 'upgrade-crystals';
+      const iconHtml = icon.startsWith('svg:')
+        ? `<div class="ws-icon gf-ic gf-ic-${icon.slice(4)}"></div>`
+        : `<div class="ws-icon" style="background-image:url(assets/${icon}.png);${sheetIcon ? 'background-size:auto 46px;background-position:left center' : ''}"></div>`;
+      b.innerHTML = `${iconHtml}<div class="nm">${esc(name)}</div>`
         + `<div class="cost">${cost}</div><div class="ds">${esc(desc)}</div>`;
       b.addEventListener('click', () => {
         this.deps.audio.unlock();
@@ -1134,41 +1202,41 @@ export class Hud {
       const rule = L(evo.tower.spec === 'B'
         ? evolutionDisplay(evo.tower.kind).ruleB : evolutionDisplay(evo.tower.kind).ruleA);
       card('evolve', 'upgrade-halo',
-        `${zhE ? '专精升格' : 'Evolution'} · ${L(towerDisplay(evo.tower.kind).name)}${zhE ? ' 五级' : ' · level 5'}`,
+        `${zhE ? '绝学升格' : 'Evolution'} · ${L(towerDisplay(evo.tower.kind).name)}${zhE ? ' 五级' : ' · level 5'}`,
         `<span class="coin-ic"></span>${evo.cost}`,
         `${rule} · ${L(EVOLUTION_COMMON)} (${s.evolutionsUsed ?? 0}/${s.evolutionCap ?? 2})`,
         s.gold < evo.cost, () => this.onCell(evo.tower.col, evo.tower.row), evo.cost);
     } else if ((s.evolutionsUsed ?? 0) >= (s.evolutionCap ?? 2)) {
-      card('evolve-max', 'upgrade-halo', v('evolveTag'), 'MAX', v('evolveCapReached'), true, () => undefined);
+      card('evolve-max', 'upgrade-halo', v('evolveTag'), getLanguage() === 'zh' ? '已满' : 'MAX', v('evolveCapReached'), true, () => undefined);
     }
     const pCost = corePlatingCost(plating);
-    card('plating', 'core-heart', `${v('platingName')} · ${getLanguage() === 'zh' ? `${plating}层` : `stack ${plating}`}`, plating >= CORE_PLATING_CAP ? 'MAX' : `<span class="coin-ic"></span>${pCost}`,
+    card('plating', 'core-heart', `${v('platingName')} · ${getLanguage() === 'zh' ? `${plating}层` : `stack ${plating}`}`, plating >= CORE_PLATING_CAP ? (getLanguage() === 'zh' ? '已满' : 'MAX') : `<span class="coin-ic"></span>${pCost}`,
       v('platingDesc'), plating >= CORE_PLATING_CAP || s.gold < pCost,
       () => dispatchExt({ type: 'buyCorePlating' }), pCost);
-    card('branch-duration', 'icon-skill-overdrive', v('branchDurationName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
+    card('branch-duration', 'svg:flame-lg', v('branchDurationName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
       v('branchDurationDesc'), branch !== null || s.gold < OVERLOAD_BRANCH_COST,
       () => dispatchExt({ type: 'chooseOverloadBranch', branch: 'duration' }), OVERLOAD_BRANCH_COST);
-    card('branch-rapid', 'upgrade-halo', v('branchRapidName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
+    card('branch-rapid', 'svg:drum', v('branchRapidName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
       v('branchRapidDesc'), branch !== null || s.gold < OVERLOAD_BRANCH_COST,
       () => dispatchExt({ type: 'chooseOverloadBranch', branch: 'rapid' }), OVERLOAD_BRANCH_COST);
     card('wager', 'icon-coin', v('wagerName'), wagered ? v('wagerActive') : `<span class="coin-ic"></span>${WAGER_COST}`,
       v('wagerDesc'), wagered || s.phase !== 'prep' || s.gold < WAGER_COST,
       () => dispatchExt({ type: 'placeWager' }), WAGER_COST);
-    // 大额目标入口：全塔催发（可重复）+ 快速强化一指 300（后期闲钱去处同屏可见）
+    // 大额目标入口：全塔催发（可重复）+ 急炼一指 300（后期闲钱去处同屏可见）
     const gCost = globalOverchargeCost(s.globalOvercharge ?? 0);
     const gCapped = (s.globalOvercharge ?? 0) >= GLOBAL_OVERCHARGE_CAP;
     const zh3 = getLanguage() === 'zh';
-    card('global', 'decor-gears', zh3 ? `全塔催发 ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}层` : `All-Tower Overcharge stack ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}`,
-      gCapped ? 'MAX' : `<span class="coin-ic"></span>${gCost}`,
-      zh3 ? '全塔伤害每层涨一成，利滚利，最多八层。满层后攒钱升格。' : 'All towers +10% damage, compounding, max 8 stacks — then save for ascension.',
+    card('global', 'svg:drum', zh3 ? `全塔催发 ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}层` : `All-Tower Overcharge stack ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}`,
+      gCapped ? (zh3 ? '已满' : 'MAX') : `<span class="coin-ic"></span>${gCost}`,
+      zh3 ? '全塔杀伤每层涨一成，利滚利，最多八层。满层后积金升格。' : 'All towers +10% damage, compounding, max 8 stacks — then save for ascension.',
       gCapped || s.gold < gCost, () => { this.deps.dispatch({ type: 'overchargeAll' }); }, gCost);
-    // 工坊压箱绝活：升格/催发封顶后的 1200 金终极出口，全塔穿甲+伤害/产出×1.2
-    card('heartgear', 'core-heart', zh3 ? '机关枢·机关全开 · 压箱绝活' : 'Heartgear Unleashed · Ultimate',
-      s.heartgearOverclock ? 'MAX' : `<span class="coin-ic"></span>${HEARTGEAR_OVERCLOCK_COST}`,
-      zh3 ? '一次性：全塔伤害无视护甲，伤害与熔炉产出 ×1.2。' : 'One-time: all tower damage ignores armor; damage & furnace output ×1.2.',
+    // 工坊压箱绝活：升格/催发封顶后的 1200 金终极出口，全塔穿甲+杀伤/产出×1.2
+    card('heartgear', 'upgrade-crystals', zh3 ? '机关枢·机关全开 · 压箱绝活' : 'Heartgear Unleashed · Ultimate',
+      s.heartgearOverclock ? (zh3 ? '已满' : 'MAX') : `<span class="coin-ic"></span>${HEARTGEAR_OVERCLOCK_COST}`,
+      zh3 ? '一回定：全塔杀伤无视护甲，杀伤与熔炉产出多两成。' : 'One-time: all tower damage ignores armor; damage & furnace output ×1.2.',
       !!s.heartgearOverclock || s.gold < HEARTGEAR_OVERCLOCK_COST,
       () => dispatchExt({ type: 'buyHeartgearOverclock' }), HEARTGEAR_OVERCLOCK_COST);
-    card('quick', 'icon-skill-overdrive', zh3 ? '快速强化 · 一指三百金' : 'Quick Boost · 300g one-tap',
+    card('quick', 'svg:hammer', zh3 ? '急炼 · 一指三百金' : 'Quick Boost · 300g one-tap',
       `<span class="coin-ic"></span>300`,
       zh3 ? '掌柜代挑最划算的催发与护甲，连点花光闲钱。' : 'Auto-buys the best overcharge/plating. Tap again to drain surplus.',
       s.gold < 300 || s.towers.length === 0, () => this.doQuickSpend(), 300);
@@ -1199,7 +1267,7 @@ export class Hud {
     });
   }
 
-  /** 专精实收价唯一口径（镜像 sim specCost）：黑市免费 > 首座（遗物⑦免费，否则 firstSpecCost 四分之一价）> 原价。 */
+  /** 绝学实收价唯一口径（镜像 sim specCost）：黑市免费 > 首座（遗物⑦免费，否则 firstSpecCost 四分之一价）> 原价。 */
   private specCost(s: SimState, full: number): number {
     if (this.nextSpecFree) return 0;
     if ((s.stats.specsChosen ?? 0) > 0) return full;
@@ -1223,7 +1291,7 @@ export class Hud {
       + (tower.level >= 5 ? ` · ${v('evolveTag')}` : '');
     const range = td.range[Math.min(3, tower.level - 1)] + (tower.level >= 5 && td.range[3] > 0 ? 0.2 : 0);
     $('tower-info').textContent =
-      `${L(td.desc).replace('\n', getLanguage() === 'zh' ? '，' : ' ')}${range > 0 ? `${getLanguage() === 'zh' ? '。' : '. '}${v('range', { n: range })}` : ''}\n` +
+      `${L(td.desc).replace('\n', getLanguage() === 'zh' ? '，' : ' ')}${range > 0 ? `${getLanguage() === 'zh' ? '。' : '. '}${v('range', { n: fmtRange(range) })}` : ''}\n` +
       `${v('towerPath', { a: L(td.specA), b: L(td.specB) })}` +
       (tower.level === 3 ? ` ${v('specLockedNote')}` : '') +
       (tower.level === 3 && (s.stats.specsChosen ?? 0) === 0 ? ` ${v('specResonanceNote')}` : '');
@@ -1258,7 +1326,7 @@ export class Hud {
           }, s.gold < cost);
       }
     } else if (tower.level === 4) {
-      // 专精升格 L5 入口：价格/规则变化/名额/还差多少同屏可见
+      // 绝学升格 L5 入口：价格/规则变化/名额/还差多少同屏可见
       const cost = evolutionCost(tower.kind);
       const capped = (s.evolutionsUsed ?? 0) >= (s.evolutionCap ?? 2);
       const rule = L(tower.spec === 'B'
@@ -1296,8 +1364,8 @@ export class Hud {
     const ocCost = overchargeCost(ocStacks);
     const ocCapped = ocStacks >= OVERCHARGE_CAP;
     mkBtn(ocCapped
-      ? `${v('overchargeMax')}<small>${v('overchargeDesc', { n: Math.round((Math.pow(1.2, ocStacks) - 1) * 100) })}</small>`
-      : `${v('overchargeBtn', { n: ocCost })}<small>${v('overchargeDesc', { n: Math.round((Math.pow(1.2, ocStacks) - 1) * 100) })}</small>`,
+      ? `${v('overchargeMax')}<small>${ocStacks === 0 && getLanguage() === 'zh' ? '每层涨两成，六层封顶，尚未催发' : v('overchargeDesc', { n: getLanguage() === 'zh' ? `${Math.max(0, Math.round((Math.pow(1.2, ocStacks) - 1) * 10))}成` : Math.round((Math.pow(1.2, ocStacks) - 1) * 100) })}</small>`
+      : `${v('overchargeBtn', { n: ocCost })}<small>${ocStacks === 0 && getLanguage() === 'zh' ? '每层涨两成，六层封顶，尚未催发' : v('overchargeDesc', { n: getLanguage() === 'zh' ? `${Math.max(0, Math.round((Math.pow(1.2, ocStacks) - 1) * 10))}成` : Math.round((Math.pow(1.2, ocStacks) - 1) * 100) })}</small>`,
       'ghost', () => {
         const ev = this.deps.dispatch({ type: 'overcharge', towerId: tower.id });
         if (ev.some((e) => e.type === 'towerOvercharged')) this.renderTowerSheet();
@@ -1312,14 +1380,14 @@ export class Hud {
     });
   }
 
-  // ---------- r10 一指快花 / 专精可达 ----------
-  /** 某塔当前最便宜专精价（与 sim specCost 同口径，见 specCost）。 */
+  // ---------- r10 一指快花 / 绝学可达 ----------
+  /** 某塔当前最便宜绝学价（与 sim specCost 同口径，见 specCost）。 */
   private specMinCost(s: SimState, tower: SimState['towers'][number]): number {
     const td = towerDisplay(tower.kind);
     return this.specCost(s, Math.min(td.costs[3], td.costs[4]));
   }
 
-  /** 可专精且金币够的塔（投入高者优先，玩家最想先专的那座）。 */
+  /** 可成绝学且金币够的塔（投入高者优先，玩家最想先专的那座）。 */
   private specReadyTowers(s: SimState): { tower: SimState['towers'][number]; cost: number }[] {
     if (s.phase !== 'prep' && s.phase !== 'combat') return [];
     return s.towers.filter((tw) => tw.level === 3)
@@ -1328,7 +1396,7 @@ export class Hud {
       .sort((a, b) => b.tower.invested - a.tower.invested);
   }
 
-  /** 快花保留金：首专精没选时保留专精钱；升格目标攒过半时保留升格钱，不被一指快花冲掉。 */
+  /** 快花保留金：首绝学没选时保留绝学钱；升格目标攒过半时保留升格钱，不被一指快花冲掉。 */
   private quickReserve(s: SimState): number {
     let reserve = 0;
     if ((s.stats.specsChosen ?? 0) === 0) {
@@ -1336,7 +1404,7 @@ export class Hud {
       if (lv3.length) reserve = Math.min(...lv3.map((tw) => this.specMinCost(s, tw)));
     }
     const evo = this.evolutionCandidate(s);
-    // 12波起有升格候选就为升格攒钱：一指花钱不花穿升格价（实测55%门槛永远攒不到）；
+    // 12波起有升格候选就为升格积金：一指花钱不花穿升格价（实测55%门槛永远攒不到）；
     // 首局构筑弱，16波前不攒（傀儡实测首局攒升格通关25%->4%，目标牌面照常显示）
     const reserveWave = (s as SimState & ExtState).firstRun ? 16 : 12;
     if (evo && s.wave >= reserveWave && s.gold >= 100) reserve = Math.max(reserve, evo.cost);
@@ -1394,7 +1462,7 @@ export class Hud {
       ?? (budgetLeft >= 300 ? cands.find((c) => c.cost <= spendable) ?? null : null);
   }
 
-  /** 一指快花：每点约花 300 金自动选最优出口，连点花光（保留首专精钱）。 */
+  /** 一指快花：每点约花 300 金自转选最优出口，连点花光（保留首绝学钱）。 */
   private doQuickSpend(): void {
     const zh = getLanguage() === 'zh';
     const before = this.deps.getState();
@@ -1423,13 +1491,13 @@ export class Hud {
         counts.single ? (zh ? `单塔催发×${counts.single}` : `Tower ×${counts.single}`) : '',
         counts.plating ? (zh ? `机关枢护甲×${counts.plating}` : `Plating ×${counts.plating}`) : '',
       ].filter(Boolean).join(' · ');
-      this.deps.toast(zh ? `快速强化：花了 ${Math.round(spent)} 金（${parts}）`
+      this.deps.toast(zh ? `急炼：花了 ${Math.round(spent)} 金（${parts}）`
         : `Quick Boost: spent ${Math.round(spent)}g (${parts})`);
     } else if (this.evolutionCandidate(before) && before.gold >= this.evolutionCandidate(before)!.cost * 0.55) {
       this.deps.toast(zh ? '金币留给升格：点金色升格钮'
         : 'Gold reserved for evolution — tap the gold Evolution button');
     } else if (this.specReadyTowers(before).length) {
-      this.deps.toast(zh ? '金币留给专精：点金色钮选专精得共鸣牌'
+      this.deps.toast(zh ? '金币留给绝学：点金色钮择绝学得共鸣牌'
          : 'Gold reserved for specialization — tap the gold button');
     }
     const s = this.deps.getState();
@@ -1440,7 +1508,7 @@ export class Hud {
   private renderSpendRail(s: SimState): void {
     const zh = getLanguage() === 'zh';
     const spendPhase = s.phase === 'prep' || s.phase === 'combat';
-    // 升格攒钱目标：有候选且金币攒到四成即常驻显示（不够显示还差多少，够了脉冲直达）
+    // 升格积金所向：有候选且金币攒到四成即常驻显示（不够显示还差多少，够了脉冲直达）
     const evo = spendPhase ? this.evolutionCandidate(s) : null;
     if (this.evolveBtn) {
       const show = !!evo && s.gold >= evo.cost * 0.4;
@@ -1468,7 +1536,7 @@ export class Hud {
       }
       this.evolveBtn.classList.toggle('on', show);
     }
-    // 专精可达提示
+    // 绝学可达提示
     const ready = this.specReadyTowers(s);
     if (this.specBtn) {
       const first = ready[0];
@@ -1482,15 +1550,15 @@ export class Hud {
           const name = L(towerDisplay(first.tower.kind).name);
           this.specBtn.innerHTML =
             `<span class="sp-main"><span class="gf-ic gf-ic-star"></span>${esc(zh
-              ? `${name} 可专精 · ${first.cost}金` : `${name} spec ready · ${first.cost}g`)}</span>`
+              ? `${name} 可成绝学 · ${first.cost}金` : `${name} spec ready · ${first.cost}g`)}</span>`
             + `<span class="sp-sub">${esc(zh
-              ? (resonance ? '点我选专精 → 得共鸣牌' : '点我选专精')
+              ? (resonance ? '点我择绝学 → 得共鸣牌' : '点我择绝学')
               : (resonance ? 'Tap: spec → Resonance card' : 'Tap to specialize'))}</span>`;
         }
       }
       this.specBtn.classList.toggle('on', !!first);
     }
-    // 快速强化（金币≥300 出现，战斗/布防常驻）
+    // 急炼（金币≥300 出现，战斗/布防常驻）
     if (this.quickBtn) {
       const show = spendPhase && s.gold >= 300 && s.towers.length > 0;
       const plan = show ? this.quickPlan(s, 300) : null;
@@ -1500,11 +1568,11 @@ export class Hud {
         this.quickKey = key;
         if (show) {
           this.quickBtn.innerHTML =
-            `<span class="sp-main"><span class="gf-ic gf-ic-bolt"></span>${esc(zh
-              ? `快速强化 -${approx}金` : `Quick Boost -${approx}g`)}</span>`
+            `<span class="sp-main"><span class="gf-ic gf-ic-hammer"></span>${esc(zh
+              ? `急炼 -${approx}金` : `Quick Boost -${approx}g`)}</span>`
             + `<span class="sp-sub">${esc(plan
               ? (zh ? `先买${plan.label} · 连点花光` : `Next: ${plan.label}`)
-              : (zh ? '金币留给专精/升格' : 'Saved for spec/evolution'))}</span>`;
+              : (zh ? '金币留给绝学/升格' : 'Saved for spec/evolution'))}</span>`;
         }
       }
       this.quickBtn.classList.toggle('on', show);
@@ -1542,7 +1610,6 @@ export class Hud {
     btn.classList.toggle('ready', info.charges > 0 || active);
     btn.classList.toggle('deep', pressured && info.charges > 0 && !active);
     btn.classList.toggle('dim', info.charges <= 0 && !active);
-    btn.classList.toggle('has-dot', info.charges > 0 && !active);
     (btn as HTMLButtonElement).title = active
       ? t('resonanceActive', { n: Math.ceil(s.resonanceLeft ?? 0) })
       : info.charges > 0 ? t('resonanceReady') : t('resonanceEmpty');
@@ -1620,7 +1687,7 @@ export class Hud {
     return Math.max(this.desperateClears, fromSim ?? 0, mirror ?? 0);
   }
 
-  /** 结算追赶卡：绝境反杀次数 + 下一个开启差几局（进度条）常驻；新开启卡放大入场。 */
+  /** 收局追赶卡：绝境反杀次数 + 下一个启封差几局（进度条）常驻；新启封卡放大入场。 */
   private enhanceSettlement(): void {
     if (this.enhancingSettlement) return;
     const body = document.getElementById('settlement-body');
@@ -1651,7 +1718,7 @@ export class Hud {
       const unlockBtn = body.querySelector('[data-use-unlock]');
       const unlockCard = unlockBtn?.closest('div[style]');
       if (unlockCard) unlockCard.classList.add('gf-unlock-big');
-    } catch { /* 结算增强失败不挡原结算 */ } finally {
+    } catch { /* 收局增强失败不挡原收局 */ } finally {
       this.enhancingSettlement = false;
     }
   }
@@ -1675,8 +1742,8 @@ export class Hud {
     if (s.phase === 'won' || s.phase === 'lost') this.enhanceSettlement();
   }
 
-  /** 战斗抽屉自动收起(表现层): 交战(敌>=8 或深压/机关枢危急)时抽屉先收窄(combat-engaged 类),
-   *  牌面打开/最后触摸满 8 秒宽限且仍在交战才自动收起; 布防期不收, 玩家主动点开照常能开
+  /** 战斗抽屉自转收起(表现层): 交战(敌>=8 或深压/机关枢危急)时抽屉先收窄(combat-engaged 类),
+   *  牌面打开/最后触摸满 8 秒宽限且仍在交战才自转收起; 布防期不收, 玩家主动点开照常能开
    *  (新开一律重新计宽限)。机缘牌是决策阶段(非 combat)不关, 选完自然消失。
    *  收起后 dock/快花栏恢复, 共鸣红条/金币入口/图鉴全程在抽屉之上可点。 */
   private autoCollapseDrawers(s: SimState): void {
@@ -1708,8 +1775,17 @@ export class Hud {
   // ---------- 状态渲染 ----------
   renderState(s: SimState): void {
     const stage = s.wave <= 1 && s.phase === 'prep' ? (s.towers.length ? '1' : '0')
-      : s.wave <= 1 && s.phase === 'combat' ? '2' : '3';
-    if ($('hud').dataset.stage !== stage) $('hud').dataset.stage = stage;
+      : s.wave <= 1 && s.phase === 'combat' ? '2'
+      : s.wave === 2 && s.phase === 'prep' ? '2a'
+      : s.wave === 2 && s.phase === 'combat' ? '2b'
+      : s.wave === 3 && s.phase === 'prep' ? '3a' : '3';
+    if ($('hud').dataset.stage !== stage) {
+      $('hud').dataset.stage = stage;
+      // 第二波起系统钮分波次逐个引入，各带一句说明
+      if (stage === '2a') this.introHint('gates', '新到：甲乙门开门多赏金，全塔催发涨杀伤', 'New: gates pay more bounty; All-Tower Overcharge boosts damage');
+      else if (stage === '2b') this.introHint('workshop', '新到：雷符点哪打哪，工坊花富余金币', 'New: Lightning strikes anywhere; Workshop spends surplus gold');
+      else if (stage === '3a') this.introHint('resonance', '新到：共鸣牌被压时打，补给与图鉴也在', 'New: play Resonance when pressed; supply and codex are here');
+    }
     this.renderPressure(s);
     this.autoCollapseDrawers(s);
     if (s.gold !== this.lastGold) {
@@ -1731,8 +1807,8 @@ export class Hud {
       this.overflowHintWave = s.wave;
       const zhHint = getLanguage() === 'zh';
       this.showHint(window.innerWidth < 560
-        ? (zhHint ? '金币富余：点下方「快速强化」一指花掉' : 'Surplus gold: tap Quick Boost below')
-        : (zhHint ? '金币富余：点右侧「快速强化」一指花掉' : 'Surplus gold: tap Quick Boost on the right'), 3600);
+        ? (zhHint ? '金币富余：点下方「急炼」一指花掉' : 'Surplus gold: tap Quick Boost below')
+        : (zhHint ? '金币富余：点右侧「急炼」一指花掉' : 'Surplus gold: tap Quick Boost on the right'), 3600);
     }
     if (this.workshopBtn) {
       const nameEl = document.getElementById('workshop-name');
@@ -1742,14 +1818,13 @@ export class Hud {
       if (subEl) subEl.innerHTML = (ext.wagerWave ?? 0) === s.wave ? '<span class="gf-ic gf-ic-star"></span>' : '';
       const spendPhase = s.phase === 'prep' || s.phase === 'combat';
       this.workshopBtn.classList.toggle('ready', spendPhase && s.gold >= 90);
-      this.workshopBtn.classList.toggle('has-dot', spendPhase && s.gold >= 90);
       this.workshopBtn.classList.toggle('urge', spendPhase && s.gold >= 500);
       this.workshopBtn.title = v('workshopTitle');
     }
     $('hud-lives').textContent = `${s.coreHp}`;
     $('hud-wave').textContent = s.wave <= 20 ? t('wave', { n: s.wave }) : (getLanguage() === 'zh' ? `无尽 ${s.wave} 波` : `Endless ${s.wave}`); // K15 目标常驻：总波数可见，无尽不写 /20
     $('hud-enemies').textContent = s.phase === 'combat'
-      ? `👾${s.enemiesRemaining ?? s.enemies.length}` : ''; // 图标+数字，不占文字密度
+      ? `${getLanguage() === 'zh' ? '敌' : 'Foes'} ${s.enemiesRemaining ?? s.enemies.length}` : ''; // 图标+数字，不占文字密度
     // 开波钮
     const btn = $('next-wave-btn') as HTMLButtonElement;
     if (s.phase === 'prep') {
@@ -1761,7 +1836,7 @@ export class Hud {
       const warn = !unlimited && !held && s.prepSecondsLeft <= 3.5;
       btn.classList.toggle('warn', warn);
       const secs = unlimited ? '' : ` (${Math.ceil(s.prepSecondsLeft)}${zh ? '秒' : 's'}${held ? (zh ? ' · 已暂停' : ' · paused') : ''})`;
-      const sub = warn ? (zh ? '即将自动开波 · 开牌面可暂停' : 'Auto-start soon · open a panel to pause')
+      const sub = warn ? (zh ? '时辰到自开波 · 开牌面可暂歇' : 'Auto-start soon · open a panel to pause')
         : bonus > 0 ? v('callEarlyBonus', { n: bonus }) : '';
       btn.innerHTML = `${esc(v('callWave', { n: s.wave }))}${secs}` +
         (sub ? `<small>${esc(sub)}</small>` : '<small></small>');
@@ -1769,7 +1844,7 @@ export class Hud {
       btn.classList.add('hidden');
       btn.classList.remove('warn');
     }
-    // 捷径门（无门地图隐藏钮）
+    // 捷径门（无门舆图隐藏钮）
     $('gate-btns').style.display = MAPS[this.deps.getMapId()].gates.A ? 'flex' : 'none';
     for (const g of ['A', 'B'] as const) {
       const el = $(g === 'A' ? 'gate-a-btn' : 'gate-b-btn');
@@ -1778,7 +1853,7 @@ export class Hud {
       const cd = s.gates.cooldownLeft > 0 ? ` ${Math.ceil(s.gates.cooldownLeft)}${getLanguage() === 'zh' ? '秒' : 's'}` : '';
       const gateFee = this.gatePaid[g] ? 0 : DEFAULT_BALANCE.gateOpenCost[g];
       const gateName = getLanguage() === 'zh' ? (g === 'A' ? '甲门' : '乙门') : (g === 'A' ? 'Gate Jia' : 'Gate Yi');
-      const gateBonus = getLanguage() === 'zh' ? '赏金多给' : 'more bounty';
+      const gateBonus = getLanguage() === 'zh' ? '多赏' : 'more bounty';
       el.innerHTML = `${gateName} ${open ? '<span class="gf-ic gf-ic-open"></span>' : '<span class="gf-ic gf-ic-lock"></span>'}${cd}<small>${open ? v('gateOpen') : `${gateFee}${getLanguage() === 'zh' ? '金' : 'g'}`}·${gateBonus}</small>`;
       el.classList.toggle('urge', !open && s.wave >= 3 && s.towers.length >= 2
         && !(s.gatesDisabled?.[g]));
@@ -1807,16 +1882,12 @@ export class Hud {
     const ocCapped = ocStacks >= GLOBAL_OVERCHARGE_CAP;
     $('global-oc-name').textContent = window.innerWidth < 560 && getLanguage() === 'en'
       ? 'All +10%' : v('globalOcName');
-    $('global-oc-cost').textContent = ocCapped ? 'MAX' : `${ocCost}${getLanguage() === 'zh' ? '金' : 'g'}`;
+    $('global-oc-cost').textContent = ocCapped ? (getLanguage() === 'zh' ? '已满' : 'MAX') : `${ocCost}${getLanguage() === 'zh' ? '金' : 'g'}`;
     $('global-oc-stacks').textContent = getLanguage() === 'zh' ? `${ocStacks}/${GLOBAL_OVERCHARGE_CAP}层` : `stack ${ocStacks}/${GLOBAL_OVERCHARGE_CAP}`;
     const ocBtn = $('global-oc-btn');
     ocBtn.classList.toggle('cant', ocCapped || s.gold < ocCost);
     ocBtn.classList.toggle('urge', !ocCapped && s.gold >= ocCost
       && (s.phase === 'prep' || s.phase === 'combat'));
-    ocBtn.classList.toggle('has-dot', !ocCapped && s.gold >= ocCost
-      && (s.phase === 'prep' || s.phase === 'combat'));
-    $('skill-overload-btn').classList.toggle('has-dot',
-      s.phase === 'combat' && s.skillCooldowns.overload <= 0);
     // 共鸣指示优先级：生效中 > 牌在手。生效中且蓄势 0 时绝不提示「牌在手点我打出」
     // （resonancePending 在生效未接敌时也为 true，不能拿它判在手）。
     const chip = $('resonance-chip');
@@ -1829,12 +1900,12 @@ export class Hud {
     if ((s.resonanceLeft ?? 0) > 0) {
       chip.classList.add('on'); chip.classList.remove('urge');
       chip.textContent = zhChip
-        ? `⚡ 共鸣 ${Math.ceil(s.resonanceLeft ?? 0)}秒 · 伤害涨八成`
+        ? `共鸣 ${Math.ceil(s.resonanceLeft ?? 0)}秒 · 杀伤涨八成`
         : `⚡ Resonance ${Math.ceil(s.resonanceLeft ?? 0)}s · +80% dmg`;
     } else if (resInfo.charges > 0 && s.phase === 'combat' && (prChip.deep || prChip.critical)) {
       // 深压/绝境且有牌：大号红提示条出现，点条即打牌；每波只响一次提示音
       chip.classList.add('on', 'urge');
-      chip.textContent = `⚡ ${t('resonancePlayNow')}`;
+      chip.textContent = t('resonancePlayNow');
       if (this.resPromptWave !== s.wave) {
         this.resPromptWave = s.wave;
         this.deps.audio.playSfx('resonance');
@@ -1918,7 +1989,7 @@ export class Hud {
           break;
         }
         case 'enemySpawned':
-          if (ev.elite) this.deps.toast(v('eliteIncoming'));
+          if (ev.elite) this.showHint(v('eliteIncoming'), 2600); // 与教程卡排队，不叠盖
           break;
         case 'bossPhase':
           this.banner(ev.phase === 2 ? v('bossPhase2') : v('bossPhase3'));
@@ -2019,6 +2090,9 @@ export class Hud {
   }
 
   showHint(text: string, ms = 0): void {
+    if (this.coachKind && document.getElementById('coach-card')?.classList.contains('on')) {
+      this.pendingHint = { text, ms }; return; // 教程卡优先，浮条排队
+    }
     const el = $('hint-bar');
     el.textContent = text;
     el.classList.add('on');
@@ -2052,7 +2126,7 @@ export class Hud {
       const card = eventCard(id);
       const b = document.createElement('button');
       b.className = 'event-card';
-      b.innerHTML = `<div class="ev-ic"></div><h3>${esc(L(card.name))}</h3>
+      b.innerHTML = `<div class="ev-ic gf-ic gf-ic-scroll"></div><h3>${esc(L(card.name))}</h3>
         <div class="gain">▲ ${esc(L(card.gain))}</div>
         <div class="cost">▼ ${esc(L(card.cost))}</div>`;
       b.addEventListener('click', () => {
@@ -2075,7 +2149,7 @@ export class Hud {
   }
   hideRevive(): void { $('revive-overlay').classList.remove('on'); }
 
-  // ---------- 图鉴 / 开启 ----------
+  // ---------- 图鉴 / 启封 ----------
   openCodex(tab?: string): void {
     if (tab) this.codexTab = tab;
     $('codex-title').textContent = v('codex');
@@ -2084,13 +2158,13 @@ export class Hud {
     this.deps.onSheetChange(true); // r10 图鉴打开也暂停布防倒计时，不打断操作
   }
 
-  private renderCodex(): void {
+  private renderCodex(keepScroll = false): void {
     const data = this.deps.codexData();
     const zh = getLanguage() === 'zh';
     const owned = new Set([...data.unlocks, ...data.achievements]);
     const collected = collectionCount(data.unlocks, data.achievements);
     $('codex-cores').innerHTML =
-      `<span class="gf-ic gf-ic-gear"></span> ${esc(t('shopBalance', { n: data.cores }))}`
+      `<span class="gf-ic gf-ic-core"></span> ${esc(t('shopBalance', { n: data.cores }))}`
       + ` · ${esc(t('collection', { a: collected, b: META_CATALOG.length }))}`
       + ` · ${data.runs} ${zh ? '局' : 'runs'}`
       + (data.bestWave > 0 ? ` · ${esc(t('best'))}: ${esc(t('wave', { n: data.bestWave }))}` : '');
@@ -2104,23 +2178,49 @@ export class Hud {
       const b = document.createElement('button');
       b.className = `codex-tab${this.codexTab === id ? ' sel' : ''}`;
       b.textContent = label;
-      b.addEventListener('click', () => { this.codexTab = id; this.renderCodex(); });
+      b.addEventListener('click', () => { this.codexTab = id; this.renderCodex(); }); // 切页签回顶（renderCodex 默认滚回顶部）
       tabWrap.appendChild(b);
     }
     const body = $('codex-body');
+    const prevScroll = body.scrollTop;
     body.innerHTML = '';
+    body.scrollTop = keepScroll ? prevScroll : 0;
     const note = (text: string) => {
       const d = document.createElement('div');
       d.className = 'codex-head-note'; d.textContent = text;
       body.appendChild(d);
     };
+    const ITEM_IMG: Record<string, string> = {
+      'skill:arcStrike': 'fx-arc', 'map:twinFoundry': 'tower-furnace', 'map:ringworks': 'floor-plate',
+      'difficulty:hard': 'enemy-tank', 'difficulty:endless': 'enemy-drone', 'difficulty:overdrive': 'boss-rustking',
+      'mode:dailySeed': 'decor-lamp', 'affix:affixSwift': 'enemy-wheel', 'affix:affixElite': 'enemy-juggernaut',
+      'event:blackMarket': 'decor-crates', 'event:doubleShift': 'tower-furnace', 'event:kingsGaze': 'boss-rustking',
+      'relic:relicGold': 'icon-coin', 'relic:relicInterest': 'decor-crates', 'relic:relicGate': 'path-track',
+      'relic:relicCooldown': 'upgrade-halo', 'relic:relicSell': 'icon-coin', 'relic:relicCore': 'core-heart',
+      'relic:relicSpec': 'upgrade-banner', 'relic:relicSlow': 'fx-ice', 'relic:relicDesperate': 'fx-explosion',
+      'relic:relicEvolution': 'upgrade-crystals',
+      'achievement:flawless': 'core-heart', 'achievement:gateGreed': 'path-track',
+      'achievement:interest': 'icon-coin', 'achievement:fiveSpecs': 'upgrade-banner',
+      'achievement:bossEarlyKill': 'boss-rustking', 'achievement:endless30': 'enemy-drone',
+      'achievement:desperateComeback': 'fx-explosion', 'achievement:firstEvolution': 'upgrade-crystals',
+      'achievement:richEnd': 'decor-crates', 'achievement:lastStand': 'core-heart',
+    };
+    const itemImg = (id: string): string => {
+      if (id.startsWith('tower:')) return towerDisplay(id.slice(6) as TowerKind).asset;
+      return ITEM_IMG[id] ?? 'decor-lamp';
+    };
     const row = (img: string | null, name: string, desc: string, tag: string,
       locked = false, onTag?: () => void, tagDisabled = false, tagOwned = false) => {
       const div = document.createElement('div');
       div.className = `codex-row${locked ? ' locked-row' : ''}`;
-      div.innerHTML = `${img === 'lock' || img === 'check'
-        ? `<div style="width:46px;height:46px;flex:0 0 46px;display:flex;align-items:center;justify-content:center"><span class="gf-ic gf-ic-${img}" style="width:30px;height:30px"></span></div>`
-        : img ? `<div style="width:46px;height:46px;flex:0 0 46px;background:url(assets/${img}.png) left center/auto 46px no-repeat"></div>` : ''}
+      const badge = img === 'lock' || locked
+        ? '<span class="gf-ic gf-ic-lock" style="position:absolute;right:-4px;bottom:-4px;width:18px;height:18px"></span>'
+        : img === 'check' || tagOwned
+          ? '<span class="gf-ic gf-ic-check" style="position:absolute;right:-4px;bottom:-4px;width:18px;height:18px"></span>' : '';
+      const thumb = img && img !== 'lock' && img !== 'check'
+        ? `<div style="position:relative;width:46px;height:46px;flex:0 0 46px;background:url(assets/${img}.png) left center/auto 46px no-repeat">${badge}</div>`
+        : `<div style="position:relative;width:46px;height:46px;flex:0 0 46px;background:url(assets/decor-lamp.png) center/contain no-repeat">${badge}</div>`;
+      div.innerHTML = `${thumb}
         <div><div class="nm">${esc(name)}</div><div class="ds">${esc(desc)}</div></div>`;
       if (tag) {
         const b = document.createElement('button');
@@ -2143,7 +2243,7 @@ export class Hud {
             const r = data.onBuyUnlock(id);
             this.deps.toast(r.msg);
             if (r.ok) this.deps.audio.playSfx('upgrade');
-            this.renderCodex();
+            this.renderCodex(true);
           },
         };
       }
@@ -2152,36 +2252,36 @@ export class Hud {
 
     if (this.codexTab === 'shop') {
       note(`${t('shopHint')} ${t('shopBalance', { n: data.cores })}`);
-      // 遗物第二槽置顶（400 大目标，还差多少常驻可见）
+      // 遗物第二匣置顶（400 大目标，还差多少常驻可见）
       if (data.relicSlot2Unlocked) {
-        row('check', t('relicSlot2'), t('relicSlot2Owned'), t('shopOwned'), false, undefined, true, true);
+        row('upgrade-crystals', t('relicSlot2'), t('relicSlot2Owned'), t('shopOwned'), false, undefined, true, true);
       } else if (data.cores >= RELIC_SLOT2_PRICE) {
-        row('lock', t('relicSlot2'), t('relicSlot2Desc'), t('shopBuy', { n: RELIC_SLOT2_PRICE }),
+        row('upgrade-crystals', t('relicSlot2'), t('relicSlot2Desc'), t('shopBuy', { n: RELIC_SLOT2_PRICE }),
           false, () => {
             const r = data.onBuyRelicSlot2();
             this.deps.toast(r.msg);
             if (r.ok) { this.deps.audio.playSfx('upgrade'); this.codexTab = 'relics'; }
-            this.renderCodex();
+            this.renderCodex(true);
           });
       } else {
-        row('lock', t('relicSlot2'),
+        row('upgrade-crystals', t('relicSlot2'),
           `${t('relicSlot2Desc')} ${t('shopNeed', { n: RELIC_SLOT2_PRICE - data.cores })}`,
           t('shopBuy', { n: RELIC_SLOT2_PRICE }), true, undefined, true);
       }
       for (const m of META_CATALOG) {
-        if (m.price === null) continue; // 成就不卖
+        if (m.price === null) continue; // 功名册不卖
         const bt = buyTag(m.id, m.price);
-        row(owned.has(m.id) ? 'check' : 'lock', L(m.name),
+        row(itemImg(m.id), L(m.name),
           owned.has(m.id) ? L(m.desc) : `${L(m.desc)} ${L(m.how)}`,
           bt.tag, !owned.has(m.id), bt.onTag, bt.disabled, bt.ownedTag);
       }
     } else if (this.codexTab === 'unlocks') {
       note(t('collection', { a: collected, b: META_CATALOG.length })
-        + (zh ? ' · 买的和打出来的都算收集' : ' · bought or earned, both count'));
+        + (zh ? ' · 买的和打出来的都算收藏' : ' · bought or earned, both count'));
       for (const m of META_CATALOG) {
         const has = owned.has(m.id);
         const bt = buyTag(m.id, m.price);
-        row(has ? 'check' : 'lock', L(m.name),
+        row(itemImg(m.id), L(m.name),
           has ? L(m.desc) : `${L(m.desc)} ${L(m.how)}`,
           bt.tag, !has, bt.onTag, bt.disabled, bt.ownedTag);
       }
@@ -2192,7 +2292,7 @@ export class Hud {
         const m = metaItem(`tower:${td.kind}`);
         const bt = isU ? null : buyTag(`tower:${td.kind}`, m?.price ?? null);
         row(td.asset, L(td.name),
-          `${L(td.desc)} ${v('range', { n: td.range[0] })} · ${L(td.specA)}/${L(td.specB)}`
+          `${L(td.desc)} ${td.range[0] > 0 ? v('range', { n: fmtRange(td.range[0]) }) + ' · ' : ''}${L(td.specA)}/${L(td.specB)}`
           + (isU ? '' : ` ${m ? L(m.how) : ''}`),
           isU ? `${td.costs[0]}${getLanguage() === 'zh' ? '金' : 'g'}` : bt!.tag, !isU, bt?.onTag, bt?.disabled ?? true, bt?.ownedTag);
       }
@@ -2212,14 +2312,15 @@ export class Hud {
         const m = metaItem(`relic:${r.id}`);
         if (!has) {
           const bt = buyTag(`relic:${r.id}`, m?.price ?? null);
-          row('lock', L(r.name), `${L(r.desc)} ${m ? L(m.how) : ''}`,
+          row(itemImg(`relic:${r.id}`), L(r.name), `${L(r.desc)} ${m ? L(m.how) : ''}`,
             bt.tag, true, bt.onTag, bt.disabled, bt.ownedTag);
           continue;
         }
-        // 已拥有：槽1/槽2 分别装备（同一件不能占两槽，装一槽自动让出另一槽由 main 处理）
+        // 已入藏：匣一/匣二 分别佩带（同一件不能占两槽，装一槽自转让出另一槽由 main 处理）
         const div = document.createElement('div');
         div.className = 'codex-row';
-        div.innerHTML = `<div><div class="nm">${esc(L(r.name))}</div>`
+        div.innerHTML = `<div style="width:46px;height:46px;flex:0 0 46px;background:url(assets/${itemImg(`relic:${r.id}`)}.png) left center/auto 46px no-repeat"></div>`
+          + `<div><div class="nm">${esc(L(r.name))}</div>`
           + `<div class="ds">${esc(L(r.desc))}</div></div>`;
         const mkEquip = (slot: 1 | 2, active: boolean, enabled: boolean) => {
           const b = document.createElement('button');
@@ -2231,7 +2332,7 @@ export class Hud {
           b.addEventListener('click', () => {
             if (slot === 1) data.onEquipRelic(active ? null : r.id);
             else data.onEquipRelic2(active ? null : r.id);
-            this.renderCodex();
+            this.renderCodex(true);
           });
           div.appendChild(b);
         };
@@ -2241,13 +2342,13 @@ export class Hud {
       }
     } else {
       note(zh
-        ? `每个成就奖励 +${ACHIEVEMENT_CORE_REWARD} 机关枢，结算发放（老成就已补发）`
+        ? `每项功名赏 +${ACHIEVEMENT_CORE_REWARD} 机关枢，收局发放（旧功名已补发）`
         : `Each achievement pays +${ACHIEVEMENT_CORE_REWARD} forge cores at settlement`);
       for (const a of ACHIEVEMENTS) {
         const done = data.achievements.includes(a.id);
         const claimed = data.achievementCoresClaimed.includes(a.id);
         const m = metaItem(a.id);
-        row(done ? 'check' : 'lock', L(a.name),
+        row(itemImg(a.id), L(a.name),
           m ? L(m.desc) : L(a.desc),
           done ? (claimed ? t('achievementClaimed') : t('achievementReward', { n: ACHIEVEMENT_CORE_REWARD }))
             : t('achievementReward', { n: ACHIEVEMENT_CORE_REWARD }),

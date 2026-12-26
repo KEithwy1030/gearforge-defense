@@ -65,6 +65,7 @@
   #bottom-bar{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
     display:flex;justify-content:space-between;align-items:flex-end;gap:6px;max-width:100vw}
   #gate-btns,#skill-btns{flex:0 1 auto;min-width:0}
+  #skill-btns{justify-content:flex-end}
   #next-wave-btn{flex:0 1 auto;min-width:0}
   #gate-btns{display:flex;gap:8px;pointer-events:auto}
   .gate-btn{width:64px;height:56px;border-radius:14px;background:var(--panel);border:1px solid var(--panel-line);
@@ -173,7 +174,7 @@
     max-width:min(520px,94vw);max-height:88vh;overflow-y:auto;display:flex;flex-direction:column;gap:13px;align-items:center}
   .panel h2{margin:0;font-family:var(--display);color:var(--brass-hi);font-weight:400;font-size:28px}
   .setting-row{display:flex;justify-content:space-between;align-items:center;gap:32px;width:100%;font-weight:700}
-  /* 结算：正文内部滚动，四个动作钮固定在牌面底部首屏可达（2026-12-24 QA 超高出屏） */
+  /* 收局：正文内部滚动，四个动作钮固定在牌面底部首屏可达（2026-12-24 QA 超高出屏） */
   #settlement-overlay{padding:12px}
   .settlement-panel{width:min(560px,96vw);max-height:calc(100dvh - 24px);overflow:hidden;
     padding:18px 20px;gap:10px}
@@ -233,7 +234,7 @@
     .hud-bar{gap:9px;font-size:13.5px}
   }
   @media (max-width:560px){
-    /* 顶栏三行不叠压：行1 金币/生命/波次 + 速度/静音/暂停；行2 补给 + 图鉴（hud.ts）；
+    /* 顶栏三行不叠压：行1 金币/气血/波次 + 疾缓/静音/暂停；行2 补给 + 图鉴（hud.ts）；
        行3 金币能买什么（hud.ts）；共鸣 chip 行4。互不遮挡、文字不截断。 */
     .hud-bar{left:6px;transform:none;gap:6px;padding:6px 9px;font-size:12.5px;top:6px;
       max-width:calc(100vw - 152px)}
@@ -256,8 +257,8 @@
     .gate-btn small{font-size:9.5px;white-space:nowrap;letter-spacing:-.5px}
     #next-wave-btn{order:1;flex:1 1 auto;min-width:0;font-size:15px;padding:9px 10px}
     #next-wave-btn small{font-size:11px}
-    #skill-btns{order:2;flex:1 1 100%;gap:5px;justify-content:space-between}
-    .skill-btn{flex:1 1 0;min-width:44px;max-width:74px;width:auto;height:62px}
+    #skill-btns{order:2;flex:1 1 100%;gap:5px;justify-content:center}
+    .skill-btn{flex:0 1 74px;min-width:44px;max-width:74px;width:74px;height:62px}
     .skill-btn img{width:20px;height:20px;margin:2px auto 0}
     .skill-btn span{font-size:9px;line-height:1.1;white-space:normal;padding:0 2px}
     #global-oc-btn{width:auto;height:62px}
@@ -273,7 +274,7 @@
     .settlement-panel h2{font-size:24px}
     #settlement-body{font-size:14px}
     .settlement-actions button{font-size:15px;min-height:46px;padding:9px 8px}
-    /* 手机建造卡两行全可见（2026-12-24：原横滑 4/7 屏外） */
+    /* 手机营造卡两行全可见（2026-12-24：原横滑 4/7 屏外） */
     #hud:not(.workshop-open) #build-cards{grid-template-columns:repeat(12,1fr);gap:6px}
     #hud:not(.workshop-open) #build-cards .build-card{grid-column:span 3}
     #hud:not(.workshop-open) #build-cards .build-card:nth-child(5),
@@ -286,6 +287,40 @@
     .build-card .ds{font-size:10.5px;min-height:0;display:block;overflow:visible;overflow-wrap:break-word;line-height:1.35}
     #event-overlay{padding:0 6px calc(142px + env(safe-area-inset-bottom))}
     #event-cards{width:min(73vw,calc(100vw - 12px));max-height:36dvh}
+  }
+
+  /* r4: 纸纹/木纹/铜边材质层 + 断行控制（词组不拆、孤字不成行） */
+  .panel,.sheet,#coach-card,.event-card{
+    background:
+      repeating-linear-gradient(0deg,rgba(246,236,215,.028) 0 2px,transparent 2px 5px),
+      repeating-linear-gradient(93deg,rgba(90,58,28,.16) 0 7px,rgba(58,36,16,.16) 7px 14px),
+      linear-gradient(180deg,#2e2113,#211708)!important;
+    border:2px solid #b98a3e!important;
+    box-shadow:inset 0 0 0 1px rgba(255,233,176,.28),inset 0 1px 0 rgba(255,233,176,.35),0 18px 44px rgba(0,0,0,.6)}
+  .sheet-head{background:linear-gradient(180deg,#3a2812,#2a1c0c)!important;border-bottom:2px solid rgba(217,164,65,.55)!important;
+    box-shadow:0 8px 14px rgba(0,0,0,.55)}
+  #howto-body,.codex-row .ds,#tower-info,.event-card .gain,.event-card .cost,#settlement-body,#coach-body,.build-card .ds{
+    text-wrap:balance;line-break:strict;overflow-wrap:break-word}
+  #howto-body{font-size:15px;line-height:1.62}
+  .codex-row>div:nth-child(2){flex:1;min-width:0}
+  /* 局式/调理/暂歇面板按内容收高 */
+  #mode-overlay .panel,#settings-overlay .panel,#pause-overlay .panel{width:min(460px,94vw);padding:18px 20px;gap:10px}
+  #mode-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+  .mode-btn{white-space:normal;line-height:1.3;text-wrap:balance}
+  #settings-overlay .panel{width:min(380px,94vw)}
+  #pause-overlay .panel{width:min(360px,94vw)}
+  .setting-row{gap:18px}
+  /* 红点给文字理由 */
+  .icon-btn .dot{width:auto;height:auto;border-radius:999px;padding:1px 6px;font-size:10px;font-weight:900;
+    color:#fff3d6;top:-7px;right:-9px;line-height:1.35;white-space:nowrap}
+  /* 疾缓钮汉字 */
+  #speed-btn{width:auto;min-width:58px;border-radius:999px;padding:0 10px;font-size:13px;white-space:nowrap}
+  @media (max-width:560px){
+    #speed-btn{right:106px;min-width:54px;font-size:12px;padding:0 7px}
+    .gate-btn{width:62px}
+    .gate-btn small{font-size:10px;letter-spacing:0}
+    #next-wave-btn{font-size:16px}
+    #mode-row{grid-template-columns:1fr 1fr}
   }
 </style>
 </head>
@@ -301,7 +336,7 @@
     <span class="hud-stat" id="hud-enemies"></span>
   </div>
   <button id="airdrop-btn" class="hud-btn" title="Twice per run: invite a friend for +150 gold">🎁 +150 ×2</button>
-  <button id="speed-btn" class="hud-btn">1×</button>
+  <button id="speed-btn" class="hud-btn" aria-label="Speed">一倍速</button>
   <button id="mute-btn" class="hud-btn" aria-label="Mute">🔊</button>
   <button id="pause-btn" class="hud-btn" aria-label="Pause">⏸</button>
 
@@ -319,7 +354,7 @@
     <button id="next-wave-btn">Call Wave 1<small></small></button>
     <div id="skill-btns">
       <button id="skill-overload-btn" class="skill-btn">
-        <img src="assets/icon-skill-overdrive.png" alt="" /><span id="skill-overload-name">Overload</span>
+        <span class="gf-ic gf-ic-flame-lg" aria-hidden="true"></span><span id="skill-overload-name">Overload</span>
         <span class="cd"></span>
       </button>
       <button id="global-oc-btn" class="skill-btn" title="All-Tower Overcharge: +10% damage to every tower, max 8 stacks">
@@ -328,7 +363,7 @@
         <span id="global-oc-cost" class="oc-cost">45</span>
       </button>
       <button id="skill-arc-btn" class="skill-btn">
-        <img src="assets/icon-skill-meteor.png" alt="" /><span id="skill-arc-name">Call Lightning</span>
+        <span class="gf-ic gf-ic-talisman" aria-hidden="true"></span><span id="skill-arc-name">Call Lightning</span>
         <span class="cd"></span>
       </button>
     </div>
@@ -353,10 +388,10 @@
   <div class="title-spacer"></div>
   <button id="start-btn" class="big-btn" data-i18n="start">Start</button>
   <div class="title-row">
-    <button id="mode-btn" class="icon-btn" aria-label="Mode &amp; Map"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span class="icon-label" id="mode-label">模式</span></button>
-    <button id="codex-btn" class="icon-btn" aria-label="Codex &amp; Unlocks"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span class="icon-label" id="codex-label">图鉴</span><span class="dot"></span></button>
-    <button id="howto-btn" class="icon-btn" aria-label="How to Play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3A2.6 2.6 0 1 1 12 12.6V14"/><circle cx="12" cy="17.2" r=".6" fill="var(--brass-hi)"/></svg><span class="icon-label" id="howto-label">玩法</span></button>
-    <button id="settings-btn" class="icon-btn" aria-label="Settings"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M7.5 4v16M12 4v16M16.5 4v16"/><circle cx="7.5" cy="7" r="1.5" fill="var(--brass-hi)"/><circle cx="12" cy="14.5" r="1.5" fill="var(--brass-hi)"/><circle cx="16.5" cy="7" r="1.5" fill="var(--brass-hi)"/></svg><span class="icon-label" id="settings-label">设置</span></button>
+    <button id="mode-btn" class="icon-btn" aria-label="Mode &amp; Map"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span class="icon-label" id="mode-label">局式</span></button>
+    <button id="codex-btn" class="icon-btn" aria-label="Codex &amp; Unlocks"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span class="icon-label" id="codex-label">图鉴</span><span class="dot">可购</span></button>
+    <button id="howto-btn" class="icon-btn" aria-label="How to Play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3A2.6 2.6 0 1 1 12 12.6V14"/><circle cx="12" cy="17.2" r=".6" fill="var(--brass-hi)"/></svg><span class="icon-label" id="howto-label">须知</span></button>
+    <button id="settings-btn" class="icon-btn" aria-label="Settings"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M7.5 4v16M12 4v16M16.5 4v16"/><circle cx="7.5" cy="7" r="1.5" fill="var(--brass-hi)"/><circle cx="12" cy="14.5" r="1.5" fill="var(--brass-hi)"/><circle cx="16.5" cy="7" r="1.5" fill="var(--brass-hi)"/></svg><span class="icon-label" id="settings-label">调理</span></button>
   </div>
 </div>
 
@@ -450,6 +485,6 @@
 <div id="toast"></div>
 <script type="module" src="/src/main.ts"></script>
 <!-- kaimo-portal-backlink: self-hosted only, hidden on platform builds -->
-<script>(function(){var h=location.hostname;if(!(h.endsWith(".pages.dev")||h.endsWith("kaimomedia.com")||h==="localhost"||h==="127.0.0.1"))return;var q=new URLSearchParams(location.search).get("lang");var zh=q?q.indexOf("zh")===0:(navigator.language||"").indexOf("zh")===0;var a=document.createElement("a");a.id="kaimo-more-games";a.href=zh?"https://games.kaimomedia.com/zh/":"https://games.kaimomedia.com/";a.textContent=zh?"\u66f4\u591a\u6e38\u620f":"More games";a.target="_blank";a.rel="noopener";a.style.cssText="position:fixed;right:8px;bottom:8px;z-index:2147483647;font:12px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.35);padding:3px 8px;border-radius:999px;text-decoration:none;opacity:.75";function place(){var hud=document.getElementById("hud");var inGame=hud&&hud.classList.contains("on");var modal=document.querySelector(".overlay.on:not(#title-overlay)")||(hud&&hud.classList.contains("sheet-open"));if(modal){a.style.display="none";return;}a.style.display="";if(inGame){a.style.bottom="auto";a.style.top="46%";a.style.left="8px";a.style.right="auto";}else{a.style.top="auto";a.style.bottom="8px";a.style.left="auto";a.style.right="8px";}}document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(a);place();setInterval(place,600);});})();</script>
+<script>(function(){var h=location.hostname;if(!(h.endsWith(".pages.dev")||h.endsWith("kaimomedia.com")||h==="localhost"||h==="127.0.0.1"))return;var q=new URLSearchParams(location.search).get("lang");var zh=q?q.indexOf("zh")===0:(navigator.language||"").indexOf("zh")===0;var a=document.createElement("a");a.id="kaimo-more-games";a.href=zh?"https://games.kaimomedia.com/zh/":"https://games.kaimomedia.com/";a.textContent=zh?"\u53e6\u5bfb\u597d\u5c40":"More games";a.target="_blank";a.rel="noopener";a.style.cssText="position:fixed;right:8px;bottom:8px;z-index:2147483647;font:12px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.35);padding:3px 8px;border-radius:999px;text-decoration:none;opacity:.75";function place(){var hud=document.getElementById("hud");var inGame=hud&&hud.classList.contains("on");var modal=document.querySelector(".overlay.on:not(#title-overlay)");if(inGame){var panel=document.querySelector("#pause-overlay .panel");if(panel&&a.parentNode!==panel){panel.appendChild(a);}a.style.cssText="position:static;font:14px/1.4 system-ui,sans-serif;color:#ffe9b0;background:rgba(0,0,0,.35);padding:8px 18px;border-radius:999px;text-decoration:none;opacity:.95";a.style.display=document.getElementById("pause-overlay").classList.contains("on")?"":"none";return;}if(modal){a.style.display="none";return;}if(a.parentNode!==document.body)document.body.appendChild(a);a.style.cssText="position:fixed;right:8px;bottom:8px;z-index:2147483647;font:12px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.35);padding:3px 8px;border-radius:999px;text-decoration:none;opacity:.75";a.style.display="";}document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(a);place();setInterval(place,600);});})();</script>
 </body>
 </html>

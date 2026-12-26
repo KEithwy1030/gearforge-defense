@@ -461,7 +461,7 @@ async function main() {
         .filter((b) => b.offsetParent !== null)
         .map((b) => b.id || b.className));
     check('title clickable enumeration ==5 (start+4 icons)', titleButtons.length === 5, titleButtons.join(','));
-    check('zh codex progress 0/35', /收集 0\/35/.test(await page.evaluate(() =>
+    check('zh codex progress 0/35', /收藏 0\/35/.test(await page.evaluate(() =>
       document.getElementById('codex-btn')?.getAttribute('aria-label') || '')));
     await click(page, '#mode-btn', 'title:mode-panel');
     const lockedModes = await page.evaluate(() =>
@@ -476,7 +476,7 @@ async function main() {
       [...document.querySelectorAll('#codex-tabs .codex-tab')]
         .map((b) => b.textContent.trim()));
     eq('codex 6 tabs in order', tabLabels.join(','),
-      '核心商店,收集图鉴,塔,敌人,遗物,成就');
+      '机关枢铺子,收藏图鉴,塔,敌人,遗物,功名册');
     const tabCount = tabLabels.length;
     for (let i = 0; i < tabCount; i++) {
       await page.click(`#codex-tabs .codex-tab:nth-child(${i + 1})`);
@@ -527,22 +527,22 @@ async function main() {
     eq('fresh run core 25 (20+5 first-run)', s.coreHp, 25);
     check('dock 3 entrances with prices',
       /建塔/.test(await text(page, '#dock-build-btn'))
-      && /升级/.test(await text(page, '#dock-upgrade-btn'))
-      && /技能/.test(await text(page, '#dock-skill-btn')),
+      && /进阶/.test(await text(page, '#dock-upgrade-btn'))
+      && /绝技/.test(await text(page, '#dock-skill-btn')),
       `${await text(page, '#dock-build-btn')} | ${await text(page, '#dock-upgrade-btn')} | ${await text(page, '#dock-skill-btn')}`);
     check('gold chip says what gold buys', /金币能买/.test(await text(page, '#gold-canbuy')),
       await text(page, '#gold-canbuy'));
-    check('codex hud progress 0/35', /收集 0\/35/.test(await text(page, '#codex-hud-btn')),
+    check('codex hud progress 0/35', /收藏 0\/35/.test(await text(page, '#codex-hud-btn')),
       await text(page, '#codex-hud-btn'));
     await shot(page, 'prep');
     // 速度 1->2->3（战斗加速，后面再验回 1）
     await click(page, '#speed-btn', 'hud:speed');
-    check('speed 2x label', /2/.test(await text(page, '#speed-btn')), await text(page, '#speed-btn'));
+    check('speed 2x label', /二倍速|2/.test(await text(page, '#speed-btn')), await text(page, '#speed-btn'));
     await click(page, '#speed-btn');
-    check('speed 3x label', /3/.test(await text(page, '#speed-btn')), await text(page, '#speed-btn'));
+    check('speed 3x label', /三倍速|3/.test(await text(page, '#speed-btn')), await text(page, '#speed-btn'));
     // 建塔：dock -> 推荐迫击炮卡
     await click(page, '#dock-build-btn', 'dock:build');
-    check('build sheet gold note', /金币还能升级/.test(await text(page, '#build-note')),
+    check('build sheet gold note', /金币还能进阶/.test(await text(page, '#build-note')),
       await text(page, '#build-note'));
     const cardKinds = await page.evaluate(() =>
       [...document.querySelectorAll('#build-cards .build-card')].map((c) => c.dataset.kind));
@@ -574,7 +574,7 @@ async function main() {
     await click(page, '#build-close', 'build:close');
     // 升级 dock：最便宜是铆钉 27
     await click(page, '#dock-upgrade-btn', 'dock:upgrade');
-    check('tower sheet shows spec path', /专精|双弩|穿甲/.test(await text(page, '#tower-info')),
+    check('tower sheet shows spec path', /绝学|双弩|破甲/.test(await text(page, '#tower-info')),
       await text(page, '#tower-info'));
     const g1 = (await st(page)).gold;
     await click(page, '#tower-actions .act-btn.coach-pulse', 'tower:upgrade');
@@ -1021,7 +1021,7 @@ async function main() {
       [...document.querySelectorAll('#build-cards .build-card .nm')]
         .map((e) => e.textContent.trim()));
     check('workshop 8 cards with evolution card on top',
-      wsNames.length === 8 && /专精升格/.test(wsNames[0]), wsNames.join(' | '));
+      wsNames.length === 8 && /绝学升格/.test(wsNames[0]), wsNames.join(' | '));
     mark('workshop:evolve-card');
     let before = await st(page);
     const platingFee = await workshopCardFee(page, '核心护甲');
@@ -1036,8 +1036,8 @@ async function main() {
     mark('workshop:plating');
     before = s;
     // 分支价在调参期（120->90->…）：断言实扣 = 卡面标价，不写死数字
-    const branchFee = await workshopCardFee(page, '过载分支：长燃');
-    const branchLabel = await clickByText(page, '#build-cards .build-card', '过载分支：长燃');
+    const branchFee = await workshopCardFee(page, '催发岔路：长燃');
+    const branchLabel = await clickByText(page, '#build-cards .build-card', '催发岔路：长燃');
     s = await st(page);
     check(`overload branch duration chosen, charged displayed fee ${branchFee}`,
       s.overloadBranch === 'duration' && branchFee > 0
@@ -1046,7 +1046,7 @@ async function main() {
     mark('workshop:branch-duration');
     const rapidDisabled = await page.evaluate(() =>
       [...document.querySelectorAll('#build-cards .build-card')]
-        .find((c) => /过载分支：速转/.test(c.textContent))?.disabled);
+        .find((c) => /催发岔路：速转/.test(c.textContent))?.disabled);
     eq('other branch disabled after choice', rapidDisabled, true);
     before = s;
     const wagerFee = await workshopCardFee(page, '赏金下注');
@@ -1072,7 +1072,7 @@ async function main() {
       `stacks ${before.globalOvercharge}->${s.globalOvercharge} gold ${before.gold}->${s.gold}`);
     // 工坊内快速强化一键 300 卡
     before = s;
-    await clickByText(page, '#build-cards .build-card', '快速强化', 'workshop:quick-card');
+    await clickByText(page, '#build-cards .build-card', '急炼', 'workshop:quick-card');
     s = await st(page);
     check('workshop quick-boost card spends 0<spent<=320',
       s.gold < before.gold && before.gold - s.gold <= 320,
@@ -1202,8 +1202,8 @@ async function main() {
     await setState(page, { gold: 500 });
     await click(page, '#workshop-btn');
     const gRapid = (await st(page)).gold;
-    const rapidFee = await workshopCardFee(page, '过载分支：速转');
-    await clickByText(page, '#build-cards .build-card', '过载分支：速转');
+    const rapidFee = await workshopCardFee(page, '催发岔路：速转');
+    await clickByText(page, '#build-cards .build-card', '催发岔路：速转');
     s = await st(page);
     check(`overload branch rapid chosen, charged displayed fee ${rapidFee}`,
       s.overloadBranch === 'rapid' && rapidFee > 0

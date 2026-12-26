@@ -1,5 +1,5 @@
-// 画面层场景：渲染 sim 快照 + 消费事件播表现（粒子/飘字/震屏/音效），输入翻译成 PlayerAction。
-// 场景层不改状态、不算伤害（DESIGN 第 9 节）。题字屏即战场预览（preview 模式演示塔+怪潮）。
+// 画面层场景：渲染 sim 快照 + 消费事件播表现（粒子/飘字/震屏/响动），输入翻译成 PlayerAction。
+// 场景层不改状态、不算杀伤（DESIGN 第 9 节）。题字屏即战场预览（preview 局式演示塔+怪潮）。
 import Phaser from 'phaser';
 import {
   COLS, ROWS, CORE_CELL, GATE_CELLS, OBSTACLES, PATH_CELLS, RECOMMENDED_SPOTS,
@@ -30,11 +30,11 @@ const SINGLE_ASSETS = [
   'particle-dot', 'particle-star', 'particle-gear', 'icon-coin',
   'floor-plate', 'path-track', 'fx-glow', 'fx-muzzle',
 ];
-// 非首屏资产懒加载：Boss 第 10 波、无人机第 7 波、维修蛛第 11 波、专精叠加件 4 级才用。
+// 非首屏资产懒加载：Boss 第 10 波、无人机第 7 波、维修蛛第 11 波、绝学叠加件 4 级才用。
 const DEFERRED_SHEETS: [string, number][] = [
   ['enemy-juggernaut', 256], ['boss-rustking', 256], ['enemy-drone', 128], ['enemy-repair', 128], ['enemy-summoner', 128],
   ['enemy-splitter', 128], ['enemy-shield', 128], ['enemy-bomber', 128],
-  ['tower-sniper', 128], ['tower-aura', 128], ['tower-frost', 128], ['tower-arc', 128],
+  ['tower-sniper', 128], ['tower-aura', 128], ['tower-furnace', 128], ['tower-frost', 128], ['tower-arc', 128],
   ['enemy-tank', 128],
 ];
 const DEFERRED_IMAGES = [
@@ -75,7 +75,7 @@ interface TowerView {
   muzzle: Phaser.GameObjects.Image;
   overlay: Phaser.GameObjects.Image | null;
   pips: Phaser.GameObjects.Graphics;
-  specBeam: Phaser.GameObjects.Graphics | null; // r10 可专精光柱
+  specBeam: Phaser.GameObjects.Graphics | null; // r10 可成绝学光柱
   specTag: Phaser.GameObjects.Text | null;
   aura: Phaser.GameObjects.Image | null;
   kind: TowerKind;
@@ -128,7 +128,7 @@ export class GameScene extends Phaser.Scene {
   private ox = 0;
   private oy = 0;
   private portrait = false; // 竖屏转置棋盘：14 列变竖向，格子 27px -> 43px（390 宽）
-  private sheetHold = false; // 建造/塔牌面打开时暂停布防倒计时
+  private sheetHold = false; // 营造/塔牌面打开时暂停布防倒计时
   private prepGraceWave = -1; // r10 最后5秒操作宽限已用波次（每波一次，防无限拖）
   private boardC!: Phaser.GameObjects.Container;
   private staticC!: Phaser.GameObjects.Container;
@@ -154,7 +154,7 @@ export class GameScene extends Phaser.Scene {
   private floaters: { text: Phaser.GameObjects.Text; until: number; vy: number; pop: number; popUntil: number; prio: boolean }[] = [];
   private aimMode = false;
   private fxScale = 1;
-  // ---- 特效分级/粒子池（r5）：总活粒子硬上限 + 优先级预留 + fps 自动降级 ----
+  // ---- 光影分级/粒子池（r5）：总活粒子硬上限 + 优先级预留 + fps 自转降级 ----
   private fxQuality: 'auto' | 'high' | 'low' = 'auto';
   private peakAlive = 0;
   private clampedBursts = 0;
@@ -192,7 +192,7 @@ export class GameScene extends Phaser.Scene {
   private prevDeep = false;
   private lastAlarmAt = 0;
   private lastHeartbeatAt = 0;
-  private comebackUntil = 0; // 伤害数字爆发档窗口
+  private comebackUntil = 0; // 杀伤数字爆发档窗口
   private lastComebackFxAt = 0;
   private coreFracNow = 1;
   private rangePreview: { col: number; row: number; range: number } | null = null;
@@ -250,7 +250,7 @@ export class GameScene extends Phaser.Scene {
     const mkEmitter = (name: string, texture: string, tint: number, blend: string, maxParticles: number) => {
       const em = this.add.particles(0, 0, texture, {
         speed: { min: 40, max: 220 }, lifespan: { min: 280, max: 750 },
-        scale: { start: 0.55, end: 0 }, rotate: { min: 0, max: 360 },
+        scale: { start: 0.26, end: 0 }, rotate: { min: 0, max: 360 }, // r4 机关火花小粒，不再金球盖塔
         gravityY: 260, emitting: false, tint, maxParticles,
         blendMode: blend === 'ADD' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL,
       });
@@ -334,13 +334,13 @@ export class GameScene extends Phaser.Scene {
     this.cell = Math.max(24, this.cell);
     this.ox = Math.round((w - this.cell * colsAcross) / 2);
     const vSpace = h - topReserve - bottomReserve - this.cell * rowsDown;
-    this.oy = Math.round(topReserve + vSpace * (this.portrait ? 0.3 : 0.5));
+    this.oy = Math.round(topReserve + vSpace * (this.portrait ? 0.52 : 0.5)); // r4 手机棋盘下移贴 dock，底部空耗收起
     this.boardC.setPosition(this.ox, this.oy);
     this.gateStateKey = '';
     this.drawStatic(true);
     this.drawRangePreview();
     this.drawSelection();
-    // 实体位置下帧 sync 自动跟随新 cell；预览塔/怪立即重排
+    // 实体位置下帧 sync 自转跟随新 cell；预览塔/怪立即重排
     this.positionPreview();
   }
 
@@ -406,7 +406,7 @@ export class GameScene extends Phaser.Scene {
         .setTint(0xffb36b).setAlpha(0.17).setBlendMode(Phaser.BlendModes.ADD);
       this.staticC.add([glow, lamp]); this.lampGlows.push(glow);
     }
-    // 棋盘静态层烘焙：钢板地面棋盘格 + 轨道路径（按走向旋转）+ 黄铜角标建造位 + 装饰密度
+    // 棋盘静态层烘焙：钢板地面棋盘格 + 轨道路径（按走向旋转）+ 黄铜角标营造位 + 装饰密度
     const bake = this.add.container(0, 0);
     const boardBg = this.add.rectangle(bw / 2, bh / 2, bw + 14, bh + 14, 0x22312e, 1)
       .setStrokeStyle(3, 0xd9a441, 0.85);
@@ -460,11 +460,16 @@ export class GameScene extends Phaser.Scene {
       }
       const c0 = corr[0].x, r0 = corr[0].y, c1 = corr[corr.length - 1].x, r1 = corr[corr.length - 1].y;
       bake.add(this.add.image(this.px((c0 + c1) / 2, (r0 + r1) / 2), this.py((c0 + c1) / 2, (r0 + r1) / 2), 'decor-gears')
-        .setDisplaySize(this.cell * 1.2, this.cell * 1.2)
+        .setDisplaySize(this.cell * 0.92, this.cell * 0.92)
         .setAlpha(open ? 0.3 : 1).setTint(open ? 0xffd75d : 0xffffff));
-      if (!open) { // 锁图标：黄铜锁体+锁梁（不用 emoji）
-        const lx = this.px((c0 + c1) / 2, (r0 + r1) / 2) + this.cell * 0.34;
-        const ly = this.py((c0 + c1) / 2, (r0 + r1) / 2) - this.cell * 0.66;
+      const gateCx = this.px((c0 + c1) / 2, (r0 + r1) / 2);
+      const gateCy = this.py((c0 + c1) / 2, (r0 + r1) / 2);
+      // r4 门牌移出齿轮遮挡：竖屏牌在齿轮左侧，横屏牌在齿轮上方，均带实底
+      const labelX = this.portrait ? gateCx - this.cell * 1.02 : gateCx;
+      const labelY = this.portrait ? gateCy : gateCy - this.cell * 0.92;
+      if (!open) { // 锁图标：黄铜锁体+锁梁（不用 emoji），贴门牌右侧
+        const lx = labelX + this.cell * 0.52;
+        const ly = labelY;
         const lg = this.add.graphics();
         lg.lineStyle(Math.max(2, this.cell * 0.055), 0xffd75d, 1)
           .strokeRoundedRect(lx - this.cell * 0.09, ly - this.cell * 0.2, this.cell * 0.18, this.cell * 0.2, 5);
@@ -472,7 +477,7 @@ export class GameScene extends Phaser.Scene {
         lg.fillStyle(0x2a1a08, 1).fillCircle(lx, ly + this.cell * 0.06, Math.max(2, this.cell * 0.045));
         bake.add(lg);
       }
-      bake.add(this.add.text(this.px((c0 + c1) / 2, (r0 + r1) / 2) - (open ? 0 : this.cell * 0.14), this.py((c0 + c1) / 2, (r0 + r1) / 2) - this.cell * 0.66,
+      bake.add(this.add.text(labelX - (open ? 0 : this.cell * 0.1), labelY,
         getLanguage() === 'zh' ? (open ? `${g === 'A' ? '甲' : '乙'}门开` : `${g === 'A' ? '甲' : '乙'}门`)
           : (open ? `Gate ${g === 'A' ? 'Jia' : 'Yi'} open` : `Gate ${g === 'A' ? 'Jia' : 'Yi'}`), {
           fontFamily: '"Noto Sans SC",sans-serif', fontSize: `${Math.max(11, this.cell * 0.27)}px`,
@@ -484,7 +489,7 @@ export class GameScene extends Phaser.Scene {
       ? this.sim.state.obstacles.map((o) => [o.col, o.row] as [number, number])
       : OBSTACLES;
     const obstacleSet = new Set(obstacleCells.map(([c, r]) => `${c},${r}`));
-    // 建造位：只留黄铜四角标 + 微光底，不再是橙色大方块
+    // 营造位：只留黄铜四角标 + 微光底，不再是橙色大方块
     const padG = this.add.graphics();
     for (let c = 0; c < COLS; c++) {
       for (let r = 0; r < ROWS; r++) {
@@ -492,7 +497,7 @@ export class GameScene extends Phaser.Scene {
         const dc = this.portrait ? r : c, dr = this.portrait ? c : r;
         const x0 = dc * this.cell, y0 = dr * this.cell, m = this.cell * 0.09, L = this.cell * 0.2;
         padG.fillStyle(0xffd75d, 0.13).fillRoundedRect(x0 + m, y0 + m, this.cell - m * 2, this.cell - m * 2, 7);
-        // 建造位古风标记：回纹方印 + 四角铜钉（不用瞄准环/十字）
+        // 营造位古风标记：回纹方印 + 四角铜钉（不用瞄准环/十字）
         const scx = x0 + this.cell / 2, scy = y0 + this.cell / 2;
         padG.fillStyle(0x241708, 0.34).fillEllipse(scx, scy + this.cell * 0.16, this.cell * 0.8, this.cell * 0.42);
         const hw = this.cell * 0.27;
@@ -534,7 +539,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     bake.add(arrowG);
-    // 下半棋盘环境密度：空建造格 faint 齿轮水印 + 铆钉点（不抢塔、不像塔）
+    // 下半棋盘环境密度：空营造格 faint 齿轮水印 + 铆钉点（不抢塔、不像塔）
     const wmG = this.add.graphics();
     for (let c = 0; c < COLS; c++) {
       for (let r = 0; r < ROWS; r++) {
@@ -570,7 +575,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     bake.add(wmG);
-    // 散布小齿轮地贴（空建造格，低透明不冒充塔）
+    // 散布小齿轮地贴（空营造格，低透明不冒充塔）
     for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
       if (!isBuildable(c, r) || obstacleSet.has(`${c},${r}`) || paths.has(`${c},${r}`)) continue;
       if ((c * 13 + r * 7) % 3 !== 0) continue;
@@ -653,7 +658,7 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5, 1).setDisplaySize(this.cell * 2.05, this.cell * 2.05);
     this.coreSprite.play('core-pulse');
     this.staticC.add(this.coreSprite);
-    // 推荐建造位幽灵圈（r7）：金色塔影+双圈+弹跳箭头，一眼可见；位置分散上下半棋盘
+    // 推荐营造位幽灵圈（r7）：金色塔影+双圈+弹跳箭头，一眼可见；位置分散上下半棋盘
     this.ghostRings = [];
     void RECOMMENDED_SPOTS;
     if (!this.preview && this.sim && this.sim.state.towers.length < 3 && this.sim.state.wave <= 3) {
@@ -787,12 +792,12 @@ export class GameScene extends Phaser.Scene {
   setSheetHold(on: boolean): void {
     const was = this.sheetHold;
     this.sheetHold = on;
-    // r10 牌面在最后5秒关掉：倒计时补回5秒再走，不瞬间自动开波打断操作；
+    // r10 牌面在最后5秒关掉：倒计时补回5秒再走，不瞬间自转开波打断操作；
     // 已暂停（paused）则保持暂停，本函数绝不解除暂停。
     if (was && !on) this.prepGraceTopUp();
   }
 
-  /** r10 布防最后5秒宽限：玩家正在操作（关牌面/花钱/建造）时把倒计时补回5秒，每波一次。 */
+  /** r10 布防最后5秒宽限：玩家正在操作（关牌面/花钱/营造）时把倒计时补回5秒，每波一次。 */
   private prepGraceTopUp(): void {
     const s = this.sim?.state;
     if (!s || s.phase !== 'prep' || this.paused) return;
@@ -856,7 +861,7 @@ export class GameScene extends Phaser.Scene {
   dispatch(action: PlayerAction): SimEvent[] {
     if (!this.sim) return [];
     const events = this.sim.dispatch(action);
-    // r10 最后5秒还在花钱/建造/升级（含一指快花）：补5秒宽限，别自动开波打断
+    // r10 最后5秒还在花钱/营造/进阶（含一指快花）：补5秒宽限，别自转开波打断
     const spendy = ['build', 'upgrade', 'chooseSpec', 'evolve', 'overcharge', 'overchargeAll',
       'buyCorePlating', 'chooseOverloadBranch', 'placeWager', 'buyHeartgearOverclock'].includes(action.type);
     if (spendy && !events.some((e) => e.type === 'actionRejected')) this.prepGraceTopUp();
@@ -876,7 +881,7 @@ export class GameScene extends Phaser.Scene {
 
   // ---------- 主循环 ----------
   update(time: number, deltaMs: number): void {
-    // fps 自动降级（auto 档）：持续掉帧逐级压粒子量，回稳再逐级恢复
+    // fps 自转降级（auto 档）：持续掉帧逐级压粒子量，回稳再逐级恢复
     if (deltaMs > 0 && deltaMs < 250) {
       this.fpsEma += (1000 / deltaMs - this.fpsEma) * 0.04;
       if (this.fxQuality === 'auto' && ++this.fpsFrames >= 90) {
@@ -895,7 +900,7 @@ export class GameScene extends Phaser.Scene {
     const prepHeld = this.sheetHold && this.sim.state.phase === 'prep';
     if (!this.paused && !prepHeld) {
       const slowmo = time < this.slowmoUntil ? 0.3 : 1;
-      // r9：布防倒计时按真实秒走，3x 只加速战斗、不加速自动开波（牌面打开另有 sheetHold 全暂停）
+      // r9：布防倒计时按真实秒走，3x 只加速战斗、不加速自转开波（牌面打开另有 sheetHold 全暂停）
       const effSpeed = this.sim.state.phase === 'prep' ? 1 : this.speed;
       this.acc += Math.min(0.1, deltaMs / 1000) * effSpeed * slowmo;
       let steps = 0;
@@ -989,7 +994,7 @@ export class GameScene extends Phaser.Scene {
     if (!em) return;
     let alive = 0;
     for (const e of this.emitters.values()) alive += e.getAliveParticleCount();
-    // 普通特效只能用 cap-80，预留 80 给会心/精锐/Boss/大演出，满池时小火花先被裁
+    // 普通光影只能用 cap-80，预留 80 给会心/精锐/Boss/大演出，满池时小火花先被裁
     const budget = (priority ? this.particleCap() : this.particleCap() - 80) - alive;
     let want = Math.max(1, Math.round(n * this.fxScale));
     if (want > budget) { this.clampedBursts++; want = budget; }
@@ -1016,7 +1021,7 @@ export class GameScene extends Phaser.Scene {
 
   private shakeFx(dur: number, intensity: number, force = false): void {
     const now = performance.now();
-    if (!force && now - this.lastShakeAt < 280) return; // 震屏节流，防连续击杀抖个不停
+    if (!force && now - this.lastShakeAt < 280) return; // 震屏节流，防连续斩获抖个不停
     this.lastShakeAt = now;
     this.cameras.main.shake(dur, intensity);
   }
@@ -1032,7 +1037,7 @@ export class GameScene extends Phaser.Scene {
   private floater(x: number, y: number, text: string, color: string, size: number,
     opts: { life?: number; pop?: number; prio?: boolean } = {}): void {
     const now = performance.now();
-    // 普通伤害字同屏封顶 9 个，超了直接丢弃（会心/赏金/横幅 prio 不受限），防叠压糊团
+    // 普通杀伤字同屏封顶 9 个，超了直接丢弃（会心/赏金/横幅 prio 不受限），防叠压糊团
     if (!opts.prio && this.floaters.filter((o) => o.until > now && !o.prio).length >= 9) return;
     // 优先空位；满池时普通字偷最旧的普通字，绝不顶掉会心/赏金/连杀字
     let f = this.floaters.find((o) => o.until <= now);
@@ -1126,7 +1131,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** 狙击磁轨束：瞬时命中必须有同帧可见弹道，否则伤害数字凭空出现。束+落点火花，240ms 余辉。 */
+  /** 狙击磁轨束：瞬时命中必须有同帧可见弹道，否则杀伤数字凭空出现。束+落点火花，240ms 余辉。 */
   private beamFx(x0: number, y0: number, x1: number, y1: number, pierce: boolean): void {
     const dx = x1 - x0, dy = y1 - y0;
     const len = Math.hypot(dx, dy) || 1;
@@ -1145,7 +1150,7 @@ export class GameScene extends Phaser.Scene {
   private coinFly(x: number, y: number): void {
     if (this.coinCount >= 10) return; // 连杀时金币雨封顶，赏金飘字照常
     this.coinCount++;
-    const coin = this.add.image(this.ox + x, this.oy + y, 'icon-coin')
+    const coin = this.add.image(this.ox + x, this.oy + y, 'icon-coin').setDisplaySize(22, 22)
       .setDisplaySize(26, 26).setDepth(65);
     this.screenC.add(coin);
     const target = this.hooks.getGoldScreenPos();
@@ -1195,7 +1200,7 @@ export class GameScene extends Phaser.Scene {
   private centerBanner(text: string, color = '#ffd75d', size = 44, life = 1500, yFrac = 0.18): void {
     const bw = (this.portrait ? ROWS : COLS) * this.cell;
     const bh = (this.portrait ? COLS : ROWS) * this.cell;
-    // 横幅固定棋盘上部 18%（特效糊团在中下部），prio 飘字 depth 最高不被盖
+    // 横幅固定棋盘上部 18%（光影糊团在中下部），prio 飘字 depth 最高不被盖
     this.floater(bw / 2, bh * yFrac, text, color, size, { life, pop: 0.8, prio: true });
   }
 
@@ -1230,7 +1235,7 @@ export class GameScene extends Phaser.Scene {
     } else if (v.kind === 'sniper') {
       this.burst('amber', mx, my, 7);
       this.shakeFx(80, 0.0014);
-      // 瞬时命中同帧出磁轨束，束端=伤害数字出现处；专精A穿透束延长
+      // 瞬时命中同帧出磁轨束，束端=杀伤数字出现处；绝学A穿透束延长
       this.beamFx(mx, my, this.px(targetX, targetY), this.py(targetX, targetY) - this.cell * 0.3,
         v.level >= 4 && v.spec === 'A');
     } else if (v.kind === 'rivet') {
@@ -1401,7 +1406,7 @@ export class GameScene extends Phaser.Scene {
       .strokeCircle(cx, cy, this.cell * (0.92 + Math.sin(time / 140) * 0.1));
   }
 
-  /** 翻盘全屏演出：慢动作+冲击波+全塔光柱+粒子雨+大字；开伤害数字爆发档 4.2 秒。 */
+  /** 翻盘全屏演出：慢动作+冲击波+全塔光柱+粒子雨+大字；开杀伤数字爆发档 4.2 秒。 */
   private comebackFx(kind: 'resonance' | 'overload' | 'ultimate', desperate: boolean): void {
     const now = performance.now();
     if (now - this.lastComebackFxAt < 350) return; // 同批双事件（skillUsed+绝境）只演一次
@@ -1435,7 +1440,7 @@ export class GameScene extends Phaser.Scene {
     if (desperate) this.audio.playSfx('comeback');
   }
 
-  /** 清掉深压波：绝境反杀大字+粒子雨+慢动作，次数镜像给结算（HUD 读 window/stats）。 */
+  /** 清掉深压波：绝境反杀大字+粒子雨+慢动作，次数镜像给收局（HUD 读 window/stats）。 */
   private desperateClearFx(wave: number): void {
     this.desperateClears++;
     (window as unknown as { __gfDesperateClears?: number }).__gfDesperateClears = this.desperateClears;
@@ -1457,7 +1462,7 @@ export class GameScene extends Phaser.Scene {
     const state = this.sim.state;
     const firedTowers = new Set<number>();
     const damagedIds = new Set<number>();
-    // 单批事件上限：3 倍速一帧可积十几步模拟，小火花/飘字超量自动降级，会心与击杀不受限
+    // 单批事件上限：3 倍速一帧可积十几步模拟，小火花/飘字超量自转降级，会心与斩获不受限
     let hitFxBatch = 0;
     let floaterBatch = 0;
     const tierOf = (kind: EnemyKind, elite?: boolean): number =>
@@ -1499,10 +1504,10 @@ export class GameScene extends Phaser.Scene {
             const critSize = Math.min(64, 36 + ev.amount / 14) * (state.wave >= 8 ? 1.18 : state.wave >= 5 ? 1.08 : 1)
               * (burstTier ? 1.4 : 1);
             this.floater(hx + (Math.random() - 0.5) * 18, hy - this.cell * 0.26,
-              `${ev.amount}!`, '#ffd75d', critSize, { life: 1150, pop: 0.7, prio: true });
+              `${Math.round(ev.amount)}!`, '#ffd75d', critSize, { life: 1150, pop: 0.7, prio: true });
           } else if (hitFxBatch < 16) {
             hitFxBatch++;
-            // 命中火花按伤害×敌人等级分级：小怪轻火花，精锐/Boss 受击明显更重
+            // 命中火花按杀伤×敌人等级分级：小怪轻火花，精锐/Boss 受击明显更重
             if (ev.amount >= 110 || (tier >= 2 && ev.amount >= 55)) {
               this.burst('amber', hx, hy, 10 + tier * 3);
               this.burst('star', hx, hy, 5);
@@ -1527,7 +1532,7 @@ export class GameScene extends Phaser.Scene {
               const big = ev.amount >= 150 || (burstTier2 && ev.amount >= 60);
               this.floater(hx + ((floaterBatch % 3) - 1) * this.cell * 0.3 + (Math.random() - 0.5) * 12,
                 hy - this.cell * (0.12 + (floaterBatch % 3) * 0.18),
-                `${ev.amount}`, burstTier2 ? '#ffb36b' : big ? '#ffd75d' : ev.amount >= 60 ? '#ffdf8a' : '#ffe9b0',
+                `${Math.round(ev.amount)}`, burstTier2 ? '#ffb36b' : big ? '#ffd75d' : ev.amount >= 60 ? '#ffdf8a' : '#ffe9b0',
                 size, { life: big ? 1150 : 720, pop: burstTier2 ? 0.8 : big ? 0.55 : ev.amount >= 60 ? 0.3 : 0, prio: big });
             }
           }
@@ -1576,7 +1581,7 @@ export class GameScene extends Phaser.Scene {
               this.time.delayedCall(i * 90, () => this.coinFly(x + (Math.random() - 0.5) * this.cell, y - this.cell * 0.3));
             }
           } else if (this.runKills === 10 || this.runKills === 25 || this.runKills === 50 || this.runKills === 100) {
-            this.centerBanner(getLanguage() === 'zh' ? `${this.runKills} 击杀!` : `${this.runKills} KILLS!`, '#ffe9b0', 38);
+            this.centerBanner(getLanguage() === 'zh' ? `${this.runKills} 斩获!` : `${this.runKills} KILLS!`, '#ffe9b0', 38);
             this.particleRain(36);
             this.audio.playSfx('streak', 1.2);
           }
@@ -1608,7 +1613,7 @@ export class GameScene extends Phaser.Scene {
               });
             });
           } else if (tier === 2) {
-            // 精锐击杀：大爆裂 + 金环 + 顿帧，和普通怪拉开一档
+            // 精锐斩获：大爆裂 + 金环 + 顿帧，和普通怪拉开一档
             this.burst('star', x, y, 30, true); this.burst('gear', x, y, 18, true);
             this.burst('amber', x, y, 12, true);
             this.explosionFx(x, y, 1.5);
@@ -1617,7 +1622,7 @@ export class GameScene extends Phaser.Scene {
             this.hitstop(90, 400);
             this.audio.playSfx('eliteKill');
           } else {
-            // 普通击杀按体型分级：小怪碎屑，大体型（重甲/分裂/护盾/召唤）带爆图+光环+烟
+            // 普通斩获按体型分级：小怪碎屑，大体型（重甲/分裂/护盾/召唤）带爆图+光环+烟
             const big = tier === 1;
             this.burst('gear', x, y, Math.round(6 * sizeK) + (big ? 5 : 0));
             this.burst('amber', x, y, big ? 9 : 5);
@@ -1653,7 +1658,7 @@ export class GameScene extends Phaser.Scene {
             this.floater(x, y - this.cell * 0.55, `+${Math.round(ev.bounty)}`, '#ffd75d',
               tier === 3 ? 32 : tier === 2 ? 23 : 16, { prio: tier >= 2, pop: tier >= 2 ? 0.4 : 0 });
             if (ev.gateBonus > 0) {
-              this.floater(x, y - this.cell * 0.95, `+${Math.round(ev.gateBonus)}g`, '#ffd75d', 14);
+              this.floater(x, y - this.cell * 0.95, `+${Math.round(ev.gateBonus)}${getLanguage() === 'zh' ? '金' : 'g'}`, '#ffd75d', 14);
             }
             this.coinFly(x, y - this.cell * 0.3);
             if (tier >= 2 || state.wave <= 1) {
@@ -1668,7 +1673,7 @@ export class GameScene extends Phaser.Scene {
         case 'enemyLeaked': {
           this.audio.playSfx('leak');
           this.cameras.main.shake(220, 0.005);
-          // 漏怪只边缘红晕（HUD vignette），不整屏红幕遮挡
+          // 漏敌只边缘红晕（HUD vignette），不整屏红幕遮挡
           if (this.coreSprite) {
             this.tweens.add({ targets: this.coreSprite, x: this.coreSprite.x + 6, duration: 45, yoyo: true, repeat: 5 });
           }
@@ -1727,7 +1732,7 @@ export class GameScene extends Phaser.Scene {
         }
         case 'towerSold': this.audio.playSfx('coin'); break;
         case 'towerEvolved': {
-          // 升格大场面：金柱+冲击波+星爆，比专精再大一档（外观变大变亮在 syncTowers）
+          // 升格大场面：金柱+冲击波+星爆，比绝学再大一档（外观变大变亮在 syncTowers）
           this.audio.playSfx('upgrade'); this.audio.playSfx('victory');
           const t = state.towers.find((x) => x.id === ev.towerId);
           if (t) {
@@ -1903,7 +1908,7 @@ export class GameScene extends Phaser.Scene {
         if (v) v.flashUntil = performance.now() + 80;
         const amt = Math.round(prev - e.hp);
         if (hitFxBatch < 16) { hitFxBatch++; this.burst('amber', this.px(e.x, e.y), this.py(e.x, e.y) - this.cell * 0.28, amt >= 40 ? 6 : 3); }
-        if (amt >= 12 && floaterBatch < 5) { floaterBatch++; this.floater(this.px(e.x, e.y) + (Math.random() - 0.5) * 26, this.py(e.x, e.y) - this.cell * (0.34 + (floaterBatch % 3) * 0.15), `${amt}`, '#ffe9b0', amt < 50 ? 15 : 19, { life: 680 }); }
+        if (amt >= 12 && floaterBatch < 5) { floaterBatch++; this.floater(this.px(e.x, e.y) + (Math.random() - 0.5) * 26, this.py(e.x, e.y) - this.cell * (0.34 + (floaterBatch % 3) * 0.15), `${Math.round(amt)}`, '#ffe9b0', amt < 50 ? 15 : 19, { life: 680 }); }
       }
       this.prevHp.set(e.id, e.hp);
     }
@@ -2017,7 +2022,7 @@ export class GameScene extends Phaser.Scene {
         if (t.level >= 5) v.sprite.setTint(0xffe9a8); // 升格更亮的金
         else if (t.level === 4) v.sprite.setTint(0xffd76e);
       }
-      // 专精/升格可达光柱：3级够专精价（首座四分之一价、遗物⑦免费，与 sim/HUD 同口径）
+      // 绝学/升格可达光柱：3级够绝学价（首座四分之一价、遗物⑦免费，与 sim/HUD 同口径）
       // 或 4级够升格价且名额未满时，塔身金色光柱+标签。纯视觉，不改 sim。
       {
         const tdSpec = towerDisplay(t.kind);
@@ -2039,7 +2044,7 @@ export class GameScene extends Phaser.Scene {
             v.specTag = this.add.text(0, 0, evoReady
               ? (zh ? '可升格五级!' : 'ASCEND TO LEVEL 5!')
               : zh
-                ? (resonance ? '可专精 · 共鸣牌!' : '可专精!')
+                ? (resonance ? '可成绝学 · 共鸣牌!' : '可成绝学!')
                 : (resonance ? 'SPEC · RESONANCE CARD!' : 'SPEC READY!'), {
               fontFamily: 'sans-serif', fontSize: '15px', fontStyle: 'bold', color: '#241a08',
               backgroundColor: 'rgba(255,215,93,0.95)', padding: { x: 8, y: 3 },
@@ -2063,7 +2068,7 @@ export class GameScene extends Phaser.Scene {
             const want = evoReady
               ? (zh2 ? '可升格五级!' : 'ASCEND TO LEVEL 5!')
               : zh2
-                ? ((state.stats.specsChosen ?? 0) === 0 ? '可专精 · 共鸣牌!' : '可专精!')
+                ? ((state.stats.specsChosen ?? 0) === 0 ? '可成绝学 · 共鸣牌!' : '可成绝学!')
                 : ((state.stats.specsChosen ?? 0) === 0 ? 'SPEC · RESONANCE CARD!' : 'SPEC READY!');
             if (v.specTag.text !== want) v.specTag.setText(want);
           }
@@ -2362,7 +2367,7 @@ export class GameScene extends Phaser.Scene {
         v.ring.lineStyle(2, 0x7ac7ff, 0.8)
           .strokeCircle(0, this.cell * 0.34 - baseSize * 0.48, baseSize * 0.55);
       }
-      // 血条：白条残影追赶（伤害可读）+ 受击弹跳
+      // 血条：白条残影追赶（杀伤可读）+ 受击弹跳
       v.ghostFrac += (frac - v.ghostFrac) * Math.min(1, deltaMs / 260);
       if (v.ghostFrac < frac) v.ghostFrac = frac;
       v.bar.clear();

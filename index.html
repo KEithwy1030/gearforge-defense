@@ -18,7 +18,7 @@
   @font-face{font-family:"Noto Sans SC";src:url("fonts/noto-sans-sc-bold.woff2") format("woff2");font-weight:700 900;font-display:swap}
   @font-face{font-family:"HuangYou";src:url("fonts/huangyou.woff2") format("woff2");font-weight:400;font-display:swap}
   :root{--bg:#16211e;--brass:#d9a441;--brass-hi:#e8c476;--ink:#f6ecd7;--ink-dim:#b9c4b2;
-    --panel:rgba(34,49,46,.97);--panel-line:rgba(217,164,65,.45);--danger:#e0553a;--good:#7dffb2;
+    --panel:rgba(34,49,46,.97);--panel-line:rgba(217,164,65,.45);--danger:#e0553a;--good:#e8c476;
     --display:"HuangYou","Noto Sans SC",sans-serif;--body:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;background:var(--bg);height:100%;overflow:hidden;font-family:var(--body);
@@ -59,11 +59,13 @@
     background:rgba(26,20,14,.88);border:1px solid var(--panel-line);border-radius:14px;padding:6px 16px;
     font-weight:700;font-size:13px;display:none;white-space:normal;text-align:center;max-width:min(460px,52vw);
     max-height:44px;overflow:hidden;pointer-events:none;z-index:17;line-height:1.35}
-  /* 面板打开时提示让到右侧技能排上方，不压抽屉、不压核心 */
+  /* 牌面打开时提示让到右侧绝技排上方，不压抽屉、不压核心 */
   #hud.sheet-open #hint-bar{left:auto;right:12px;transform:none;max-width:min(300px,34vw)}
   #hint-bar.on{display:block}
   #bottom-bar{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
-    display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+    display:flex;justify-content:space-between;align-items:flex-end;gap:6px;max-width:100vw}
+  #gate-btns,#skill-btns{flex:0 1 auto;min-width:0}
+  #next-wave-btn{flex:0 1 auto;min-width:0}
   #gate-btns{display:flex;gap:8px;pointer-events:auto}
   .gate-btn{width:64px;height:56px;border-radius:14px;background:var(--panel);border:1px solid var(--panel-line);
     font-weight:900;font-size:13px;line-height:1.25}
@@ -71,7 +73,7 @@
   .gate-btn small{display:block;font-size:11px;color:var(--ink-dim);font-weight:700}
   .gate-btn.open small{color:var(--good)}
   .gate-btn.urge{animation:gatePulse 1.1s ease-in-out infinite;border-color:var(--good)}
-  @keyframes gatePulse{50%{box-shadow:0 0 16px rgba(125,255,178,.85);transform:scale(1.07)}}
+  @keyframes gatePulse{50%{box-shadow:0 0 16px rgba(255,215,93,.9);transform:scale(1.07)}}
   #next-wave-btn{pointer-events:auto;position:relative;z-index:16;font-size:19px;font-weight:900;color:#241a08;padding:14px 30px;border:none;
     border-radius:999px;text-align:center;line-height:1.15;background:linear-gradient(180deg,var(--brass-hi),var(--brass));
     box-shadow:0 4px 0 #6b4a12,0 10px 24px rgba(0,0,0,.5)}
@@ -84,8 +86,10 @@
     border:2px solid var(--panel-line);font-weight:900;font-size:11px;line-height:1.2;padding:0}
   .skill-btn img{width:27px;height:27px;display:block;margin:4px auto 0;pointer-events:none}
   .skill-btn span{display:block;font-size:10px;line-height:1.15;padding:0 3px;white-space:nowrap}
-  .skill-btn .cd{position:absolute;inset:0;background:rgba(10,8,5,.72);display:none;align-items:center;
-    justify-content:center;font-size:19px;color:#fff}
+  .skill-btn .cd{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,8,5,.18),rgba(10,8,5,.8));
+    display:none;align-items:flex-end;justify-content:center;padding-bottom:5px;font-size:17px;color:#ffe9b0}
+  .skill-btn.active .cd{background:rgba(200,64,42,.3);align-items:center;padding-bottom:0}
+  .skill-btn.active img{filter:brightness(1.35) saturate(1.2)}
   .skill-btn.cooling .cd{display:flex}
   .skill-btn.ready{border-color:var(--brass-hi);box-shadow:0 0 14px rgba(255,215,93,.55)}
   .skill-btn.aiming{border-color:var(--danger);box-shadow:0 0 16px rgba(255,90,71,.8)}
@@ -105,14 +109,17 @@
   #global-oc-btn.urge{animation:ocPulse 1s ease-in-out infinite;border-color:var(--brass-hi)}
   @keyframes ocPulse{50%{box-shadow:0 0 22px rgba(255,215,93,.95);transform:scale(1.09)}}
   .build-card.recommended{border-color:var(--brass-hi);box-shadow:0 0 14px rgba(255,215,93,.6)}
-  .build-card .rec-tag{color:var(--brass-hi);font-weight:900;font-size:11px;white-space:normal;overflow:visible;line-height:1.25}
+  .build-card{position:relative}
+  .build-card .rec-tag{position:absolute;top:4px;right:4px;z-index:2;background:#c8402a;color:#fff3d6;
+    border:1px solid var(--brass-hi);border-radius:999px;padding:1px 7px;font-weight:900;font-size:10.5px;line-height:1.35;white-space:nowrap}
   .sheet{position:absolute;left:12px;transform:translateY(130%);bottom:calc(100px + env(safe-area-inset-bottom));
     width:min(680px,86vw);max-height:min(56dvh,520px);overflow-y:auto;overscroll-behavior:contain;
     background:rgba(26,20,14,.9);backdrop-filter:blur(5px);border:1px solid var(--panel-line);
-    border-radius:18px;padding:10px 12px 12px;z-index:15;box-shadow:0 18px 44px rgba(0,0,0,.55);
+    border-radius:18px;padding:0 12px 18px;z-index:15;box-shadow:0 18px 44px rgba(0,0,0,.55);scroll-padding-bottom:18px;
     pointer-events:none;visibility:hidden;transition:transform .22s,visibility 0s .22s}
   .sheet.on{transform:none;pointer-events:auto;visibility:visible;transition:transform .22s}
-  .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
+  .sheet-head{position:sticky;top:0;z-index:6;display:flex;justify-content:space-between;align-items:center;
+    margin:0 -12px 7px;padding:10px 12px 7px;background:rgba(30,21,12,.97);border-bottom:1px solid rgba(217,164,65,.28)}
   .sheet-title{font-family:var(--display);color:var(--brass-hi);font-size:19px}
   .sheet-close{position:relative;background:rgba(0,0,0,.25);border:1px solid var(--panel-line);border-radius:50%;width:44px;height:44px;flex:0 0 44px;font-size:0;color:transparent}
   .sheet-close::before,.sheet-close::after{content:'';position:absolute;left:50%;top:50%;width:18px;height:2.5px;border-radius:2px;background:var(--ink)}
@@ -125,7 +132,7 @@
   .build-card>div:first-child{width:40px!important;height:40px!important;background-size:auto 40px!important}
   .build-card .nm{font-weight:900;font-size:13px;line-height:1.2}
   .build-card .cost{color:var(--brass-hi);font-weight:900;font-size:14px}
-  .build-card .ds{color:var(--ink-dim);font-size:11px;line-height:1.35;min-height:0;display:block;overflow:visible;overflow-wrap:break-word}
+  .build-card .ds{color:var(--ink-dim);font-size:11px;line-height:1.35;min-height:0;display:block;overflow:visible;overflow-wrap:break-word;white-space:pre-line}
   .build-card.cant,.build-card.locked-card{opacity:.5}
   #tower-actions{display:flex;gap:9px;flex-wrap:wrap}
   .act-btn{flex:1 1 140px;border-radius:14px;padding:11px 10px;font-weight:900;font-size:15px;
@@ -133,7 +140,8 @@
   .act-btn small{display:block;font-size:11px;font-weight:800}
   .act-btn.ghost{background:rgba(255,215,93,.07);color:var(--ink);border:1px solid var(--panel-line)}
   .act-btn.danger{background:rgba(255,90,71,.14);color:#ffb0a5;border:1px solid rgba(255,90,71,.5)}
-  #tower-info{color:var(--ink-dim);font-size:13px;margin-bottom:10px;line-height:1.45}
+  #tower-info{color:var(--ink-dim);font-size:13px;margin-bottom:10px;line-height:1.45;white-space:pre-line}
+  .act-btn small{overflow-wrap:break-word}
   .overlay{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;
     flex-direction:column;gap:14px;background:rgba(8,12,10,.78);padding:20px;text-align:center}
   .overlay.on{display:flex}
@@ -152,7 +160,7 @@
   .icon-btn{position:relative;width:62px;height:62px;border-radius:50%;font-size:24px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 0 2px;
     background:var(--panel);border:1px solid var(--panel-line)}
   .icon-btn .dot{position:absolute;top:6px;right:6px;width:11px;height:11px;border-radius:50%;
-    background:var(--good);box-shadow:0 0 8px rgba(125,255,178,.9);display:none}
+    background:#c8402a;box-shadow:0 0 8px rgba(255,215,93,.9);display:none}
   .icon-btn .dot.on{display:block}
   .icon-btn svg{width:26px;height:26px;vertical-align:middle;fill:none;stroke:var(--brass-hi);
     stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -165,14 +173,14 @@
     max-width:min(520px,94vw);max-height:88vh;overflow-y:auto;display:flex;flex-direction:column;gap:13px;align-items:center}
   .panel h2{margin:0;font-family:var(--display);color:var(--brass-hi);font-weight:400;font-size:28px}
   .setting-row{display:flex;justify-content:space-between;align-items:center;gap:32px;width:100%;font-weight:700}
-  /* 结算：正文内部滚动，四个动作按钮固定在面板底部首屏可达（2026-12-24 QA 超高出屏） */
+  /* 结算：正文内部滚动，四个动作钮固定在牌面底部首屏可达（2026-12-24 QA 超高出屏） */
   #settlement-overlay{padding:12px}
   .settlement-panel{width:min(560px,96vw);max-height:calc(100dvh - 24px);overflow:hidden;
     padding:18px 20px;gap:10px}
   #settlement-body{width:100%;font-weight:700;line-height:1.5;font-size:14.5px;
     overflow-y:auto;min-height:0;padding-right:4px;scrollbar-width:thin}
   .settlement-actions{flex:0 0 auto;width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .settlement-actions button{min-height:48px;padding:10px 12px;font-size:16px;white-space:normal;line-height:1.25}
+  .settlement-actions button{min-height:48px;padding:10px 8px;font-size:16px;white-space:nowrap;line-height:1.25}
   .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 22px;text-align:left;margin:6px 0}
   .stat-grid b{color:var(--brass-hi);float:right}
   #toast{position:fixed;right:12px;bottom:calc(154px + env(safe-area-inset-bottom));z-index:30;
@@ -194,12 +202,14 @@
   .event-card h3{margin:0 0 10px;font-family:var(--display);color:var(--brass-hi);font-weight:400;font-size:21px}
   .event-card .gain{color:var(--good);font-weight:800;line-height:1.45}
   .event-card .cost{color:#ffb0a5;font-weight:800;line-height:1.45;margin-top:6px}
-  .codex-tabs{display:flex;gap:7px;flex-wrap:wrap;justify-content:center}
-  .codex-tab{font-size:14px;font-weight:800;padding:10px 16px;border-radius:999px;
+  .codex-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;width:100%}
+  .codex-tab{width:100%;font-size:14px;font-weight:800;padding:10px 4px;border-radius:999px;white-space:nowrap;
     background:rgba(255,215,93,.06);border:1px solid var(--panel-line)}
   .codex-tab.sel{border-color:var(--brass-hi);color:var(--brass-hi)}
   #codex-body{width:100%;text-align:left;max-height:52vh;overflow-y:auto}
   .codex-row{display:flex;gap:12px;align-items:center;padding:8px 4px;border-bottom:1px solid rgba(217,164,65,.16)}
+  .codex-row>div:nth-child(2){flex:1 1 auto;min-width:0}
+  .codex-row .ds{white-space:pre-line;overflow-wrap:break-word}
   .codex-row img{width:46px;height:46px;object-fit:contain;flex:0 0 46px}
   .codex-row .nm{font-weight:900}
   .codex-row .ds{color:var(--ink-dim);font-size:12.5px;line-height:1.4}
@@ -232,14 +242,14 @@
     #airdrop-btn{left:6px;top:56px;font-size:11px;padding:0 10px;max-width:48vw;white-space:nowrap}
     #resonance-chip{top:148px;font-size:12.5px;padding:5px 12px}
     #boss-bar{top:228px;bottom:auto;right:6px;width:min(300px,72vw)}
-    /* 提示/吐司固定在 dock 上方的左侧槽位：限高、点穿，永不压 dock 与底栏按钮 */
+    /* 提示/吐司固定在 dock 上方的左侧槽位：限高、点穿，永不压 dock 与底栏钮 */
     #toast{left:6px;right:auto;bottom:calc(250px + env(safe-area-inset-bottom));
       max-width:min(68vw,340px);max-height:64px;text-align:left;font-size:13px;padding:7px 12px}
     #hint-bar{left:6px;right:auto;transform:none;bottom:calc(200px + env(safe-area-inset-bottom));
       width:max-content;max-width:min(68vw,340px);max-height:42px;text-align:left;
       font-size:12px;padding:5px 10px}
     #hud.sheet-open #hint-bar{display:none}
-    /* 底栏两行：行1 捷径门 + 开波（弹性宽，文字不竖排）；行2 五个技能钮均分整宽，共鸣不出屏 */
+    /* 底栏两行：行1 捷径门 + 开波（弹性宽，文字不竖排）；行2 五个绝技钮均分整宽，共鸣不出屏 */
     #bottom-bar{flex-wrap:wrap;align-items:stretch;padding:8px 6px calc(8px + env(safe-area-inset-bottom));gap:6px}
     #gate-btns{order:1;gap:5px}
     .gate-btn{width:60px;height:50px;font-size:12px;padding:2px}
@@ -256,14 +266,19 @@
     #global-oc-btn .oc-stacks{font-size:12px}
     #global-oc-btn .oc-cost{font-size:10px}
     .sheet{left:6px;bottom:calc(142px + env(safe-area-inset-bottom));width:calc(100vw - 12px);
-      max-height:52dvh;padding:8px 9px 12px}
+      max-height:52dvh;padding:0 9px 18px}
+    .sheet-head{margin:0 -9px 7px;padding:8px 9px 7px}
     .sheet-title{font-size:17px}
     .settlement-panel{padding:14px 14px;gap:8px}
     .settlement-panel h2{font-size:24px}
     #settlement-body{font-size:14px}
     .settlement-actions button{font-size:15px;min-height:46px;padding:9px 8px}
     /* 手机建造卡两行全可见（2026-12-24：原横滑 4/7 屏外） */
-    #build-cards{grid-template-columns:repeat(4,1fr);gap:6px}
+    #hud:not(.workshop-open) #build-cards{grid-template-columns:repeat(12,1fr);gap:6px}
+    #hud:not(.workshop-open) #build-cards .build-card{grid-column:span 3}
+    #hud:not(.workshop-open) #build-cards .build-card:nth-child(5),
+    #hud:not(.workshop-open) #build-cards .build-card:nth-child(6),
+    #hud:not(.workshop-open) #build-cards .build-card:nth-child(7){grid-column:span 4}
     .build-card{padding:5px 2px}
     .build-card>div:first-child{width:30px!important;height:30px!important;background-size:auto 30px!important}
     .build-card .nm{font-size:11.5px}
@@ -273,7 +288,7 @@
     #event-cards{width:min(73vw,calc(100vw - 12px));max-height:36dvh}
   }
 </style>
-  <script type="module" crossorigin src="./assets/index-DaXrTyd0.js"></script>
+  <script type="module" crossorigin src="./assets/index-BtT3idjr.js"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -286,7 +301,7 @@
     <span class="hud-stat" id="hud-wave">Wave 1</span>
     <span class="hud-stat" id="hud-enemies"></span>
   </div>
-  <button id="airdrop-btn" class="hud-btn" title="Once per run: watch an ad or share to get +150 gold">🎁 +150g · ad/share</button>
+  <button id="airdrop-btn" class="hud-btn" title="Twice per run: invite a friend for +150 gold">🎁 +150 ×2</button>
   <button id="speed-btn" class="hud-btn">1×</button>
   <button id="mute-btn" class="hud-btn" aria-label="Mute">🔊</button>
   <button id="pause-btn" class="hud-btn" aria-label="Pause">⏸</button>
@@ -299,8 +314,8 @@
 
   <div id="bottom-bar">
     <div id="gate-btns">
-      <button id="gate-a-btn" class="gate-btn">A 🔒<small>+8%</small></button>
-      <button id="gate-b-btn" class="gate-btn">B 🔒<small>+4%</small></button>
+      <button id="gate-a-btn" class="gate-btn">甲门 🔒<small>190金·赏金多给</small></button>
+      <button id="gate-b-btn" class="gate-btn">乙门 🔒<small>280金·赏金多给</small></button>
     </div>
     <button id="next-wave-btn">Call Wave 1<small></small></button>
     <div id="skill-btns">
@@ -342,7 +357,7 @@
     <button id="mode-btn" class="icon-btn" aria-label="Mode &amp; Map"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span class="icon-label" id="mode-label">模式</span></button>
     <button id="codex-btn" class="icon-btn" aria-label="Codex &amp; Unlocks"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span class="icon-label" id="codex-label">图鉴</span><span class="dot"></span></button>
     <button id="howto-btn" class="icon-btn" aria-label="How to Play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3A2.6 2.6 0 1 1 12 12.6V14"/><circle cx="12" cy="17.2" r=".6" fill="var(--brass-hi)"/></svg><span class="icon-label" id="howto-label">玩法</span></button>
-    <button id="settings-btn" class="icon-btn" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg><span class="icon-label" id="settings-label">设置</span></button>
+    <button id="settings-btn" class="icon-btn" aria-label="Settings"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M7.5 4v16M12 4v16M16.5 4v16"/><circle cx="7.5" cy="7" r="1.5" fill="var(--brass-hi)"/><circle cx="12" cy="14.5" r="1.5" fill="var(--brass-hi)"/><circle cx="16.5" cy="7" r="1.5" fill="var(--brass-hi)"/></svg><span class="icon-label" id="settings-label">设置</span></button>
   </div>
 </div>
 
@@ -435,6 +450,6 @@
 </div>
 <div id="toast"></div>
 <!-- kaimo-portal-backlink: self-hosted only, hidden on platform builds -->
-<script>(function(){var h=location.hostname;if(!(h.endsWith(".pages.dev")||h.endsWith("kaimomedia.com")||h==="localhost"||h==="127.0.0.1"))return;var q=new URLSearchParams(location.search).get("lang");var zh=q?q.indexOf("zh")===0:(navigator.language||"").indexOf("zh")===0;var a=document.createElement("a");a.id="kaimo-more-games";a.href=zh?"https://games.kaimomedia.com/zh/":"https://games.kaimomedia.com/";a.textContent=zh?"\u66f4\u591a\u6e38\u620f":"More games";a.target="_blank";a.rel="noopener";a.style.cssText="position:fixed;right:8px;bottom:8px;z-index:2147483647;font:12px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.35);padding:3px 8px;border-radius:999px;text-decoration:none;opacity:.75";function place(){var hud=document.getElementById("hud");var inGame=hud&&hud.classList.contains("on");if(inGame){a.style.bottom="auto";a.style.top="152px";}else{a.style.top="auto";a.style.bottom="8px";}}document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(a);place();setInterval(place,600);});})();</script>
+<script>(function(){var h=location.hostname;if(!(h.endsWith(".pages.dev")||h.endsWith("kaimomedia.com")||h==="localhost"||h==="127.0.0.1"))return;var q=new URLSearchParams(location.search).get("lang");var zh=q?q.indexOf("zh")===0:(navigator.language||"").indexOf("zh")===0;var a=document.createElement("a");a.id="kaimo-more-games";a.href=zh?"https://games.kaimomedia.com/zh/":"https://games.kaimomedia.com/";a.textContent=zh?"\u66f4\u591a\u6e38\u620f":"More games";a.target="_blank";a.rel="noopener";a.style.cssText="position:fixed;right:8px;bottom:8px;z-index:2147483647;font:12px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.35);padding:3px 8px;border-radius:999px;text-decoration:none;opacity:.75";function place(){var hud=document.getElementById("hud");var inGame=hud&&hud.classList.contains("on");var modal=document.querySelector(".overlay.on:not(#title-overlay)")||(hud&&hud.classList.contains("sheet-open"));if(modal){a.style.display="none";return;}a.style.display="";if(inGame){a.style.bottom="auto";a.style.top="46%";a.style.left="8px";a.style.right="auto";}else{a.style.top="auto";a.style.bottom="8px";a.style.left="auto";a.style.right="8px";}}document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(a);place();setInterval(place,600);});})();</script>
 </body>
 </html>

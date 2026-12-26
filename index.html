@@ -501,8 +501,48 @@
     .howto-row{font-size:13.5px}
     .howto-ic{flex-basis:34px;width:34px;height:34px}
   }
-</style>
-  <script type="module" crossorigin src="./assets/index-DVrhWN-M.js"></script>
+
+  /* r9 盲判改单 */
+  .keep{white-space:nowrap;word-break:keep-all}
+  #start-btn:disabled{opacity:.55;filter:grayscale(.45);cursor:wait;animation:none}
+  #title-overlay .icon-btn:disabled{opacity:.45;cursor:wait}
+  /* 暂歇关闭钮 ×（CSS 画叉，不空白圆） */
+  #pause-overlay .panel{position:relative}
+  #pause-close-btn{position:absolute;right:10px;top:10px;width:40px;height:40px;min-height:40px;
+    border-radius:50%;border:1px solid var(--panel-line);background:rgba(0,0,0,.35);
+    font-size:0;color:transparent;padding:0}
+  #pause-close-btn::before,#pause-close-btn::after{content:'';position:absolute;left:50%;top:50%;
+    width:16px;height:2.6px;border-radius:2px;background:var(--ink)}
+  #pause-close-btn::before{transform:translate(-50%,-50%) rotate(45deg)}
+  #pause-close-btn::after{transform:translate(-50%,-50%) rotate(-45deg)}
+  /* 滚动粘性标题：实底+阴影，滚动时不切半行 */
+  .sheet{scroll-padding-top:64px}
+  .sheet-head{z-index:8;box-shadow:0 10px 16px rgba(0,0,0,.65)}
+  #codex-overlay .panel h2,#howto-overlay .panel h2,#mode-overlay .panel h2{
+    position:sticky;top:0;z-index:5;background:linear-gradient(180deg,#3d2a12,#2b1d0b);
+    padding:6px 14px;border-radius:12px;box-shadow:0 8px 14px rgba(0,0,0,.55)}
+  #codex-body,#howto-body,#settlement-body{scroll-padding-bottom:44px;scroll-padding-top:8px}
+  /* 跳行清零：全局合理断行 */
+  body{line-break:strict}
+  .panel,.sheet,#coach-card,.event-card,.dock-btn,.spend-pill,#toast,#hint-bar{
+    word-break:keep-all;overflow-wrap:break-word}
+  /* 首屏布防减负：桌面操作区收拢棋盘列宽，底栏层数上限 */
+  @media (min-width:900px){
+    .hud-bar{left:50%}
+    #bottom-bar{width:min(var(--board-w,1040px),97vw)}
+    #spend-dock{left:calc(50% - var(--board-w,1040px)/2 + 12px)}
+    #spend-rail{right:calc(50% - var(--board-w,1040px)/2 + 12px)!important}
+  }
+  @media (max-width:560px){
+    /* 布防底部层数上限：dock 一行+召唤一行，提示条不叠第三层 */
+    #hud[data-stage="0"] #hint-bar,#hud[data-stage="1"] #hint-bar{
+      bottom:calc(150px + env(safe-area-inset-bottom));max-height:46px}
+  }
+    /* r9 金币条收起后只剩小签，不压棋盘 */
+    #gold-canbuy.collapsed { padding: 5px 10px !important; font-size: 12px !important; opacity: .92; }
+    #gold-canbuy.collapsed .gb-go { display: none !important; }
+  </style>
+  <script type="module" crossorigin src="./assets/index-DNmM1YRv.js"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -515,7 +555,7 @@
     <span class="hud-stat" id="hud-wave">第 1/20 波</span>
     <span class="hud-stat" id="hud-enemies"></span>
   </div>
-  <button id="airdrop-btn" class="hud-btn" title="每局2次：补给150金">🎁 补给150金 ×2</button>
+  <button id="airdrop-btn" class="hud-btn" title="每局2次：看完广告或分享得补给150金，取消不发">🎁 补给150金 ×2</button>
   <button id="speed-btn" class="hud-btn" aria-label="疾缓">1倍速</button>
   <button id="mute-btn" class="hud-btn" aria-label="静音">🔊</button>
   <button id="pause-btn" class="hud-btn" aria-label="暂歇">⏸</button>
@@ -566,7 +606,7 @@
   <h1 class="game-title" data-i18n="title">发条工坊防线</h1>
   <p class="game-subtitle" data-i18n="subtitle">建塔挡怪 · 守住 20 波</p>
   <div class="title-spacer"></div>
-  <button id="start-btn" class="big-btn" data-i18n="start">启局守枢</button>
+  <button id="start-btn" class="big-btn" data-i18n="start" disabled>备战中…</button>
   <div class="title-row">
     <button id="mode-btn" class="icon-btn" aria-label="Mode &amp; Map"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span class="icon-label" id="mode-label">局式</span></button>
     <button id="codex-btn" class="icon-btn" aria-label="Codex &amp; Unlocks"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span class="icon-label" id="codex-label">图鉴</span><span class="dot">可购</span></button>
@@ -630,6 +670,7 @@
 
 <div id="pause-overlay" class="overlay">
   <div class="panel">
+    <button id="pause-close-btn" aria-label="关闭暂歇">×</button>
     <h2 id="pause-title">暂歇中</h2>
     <button id="resume-btn" class="big-btn" data-i18n="resume">Resume</button>
     <div class="title-row">

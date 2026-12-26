@@ -125,7 +125,7 @@ function emptyStats(): RunStats {
   };
 }
 
-/** 结算分数（纯函数，表现层/mock 可复算）：剩余金币 1:1 转分，词缀倍率乘总分。 */
+/** 结算分数（纯函数，表现层/mock 可复算）：剩余金币 1:1 转分，铭纹倍率乘总分。 */
 export function settlementScoreOf(args: {
   wavesCleared: number; kills: number; coreHp: number; won: boolean;
   desperateComebacks: number; endGold: number; affixScoreMult?: number;
@@ -216,7 +216,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       .filter((x): x is string => !!x && validRelics.has(x)),
   )].slice(0, 2);
   const hasRelic = (id: string): boolean => relicIds.includes(id);
-  // 挑战词缀（绝境轮）：去重/过滤非法后效果乘法叠加；能不能选由 meta 层管。
+  // 挑战铭纹（绝境轮）：去重/过滤非法后效果乘法叠加；能不能选由 meta 层管。
   const affixDefs = CHALLENGE_AFFIXES.filter((a) => (config.challengeAffixes ?? []).includes(a.id));
   const affixSpeedMult = affixDefs.reduce((m, a) => m * a.speedMult, 1);
   const affixHpMult = affixDefs.reduce((m, a) => m * a.hpMult, 1);
@@ -253,7 +253,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
   const obstacleSet = new Set(obstacles.map((o) => `${o.col},${o.row}`));
 
   // 首局判定（第五轮）：显式 config.firstRun 优先；省略时「普通难度+仅起始4塔+无电弧打击」
-  // 即新存档第 1 局（解锁链保证第 2 局起必有狙击，画面层适配器不透传新字段也成立）。
+  // 即新存档第 1 局（开启链保证第 2 局起必有狙击，画面层适配器不透传新字段也成立）。
   const firstRun = config.firstRun ?? (config.difficulty === 'normal'
     && config.unlockedTowers.every((k) => STARTER_TOWERS.includes(k))
     && !unlockedSkills.includes('arcStrike'));
@@ -266,7 +266,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     gold: balance.startGold + (hasRelic('relicGold') ? 80 : 0) + (firstRun ? FIRST_RUN_GOLD_BONUS : 0),
     coreHp: coreHpMax,
     coreHpMax,
-    prepSecondsLeft: FIRST_WAVE_PREP_SECONDS, // 第六轮：第1波布防有限倒计时，自动开波（面板打开时画面层暂停计时）
+    prepSecondsLeft: FIRST_WAVE_PREP_SECONDS, // 第六轮：第1波布防有限倒计时，自动开波（牌面打开时画面层暂停计时）
     prepUnlimited: false,
     gates: { A: false, B: false, cooldownLeft: 0 },
     gatesDisabled: { A: false, B: false },
@@ -324,7 +324,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
   let reviveUsed = false;
   let airdropsUsed = 0;
   const gatePaid = { A: false, B: false }; // 首次开门费已付
-  let waveRestart = false; // 复活后重开同一波：不重复发利息/提前奖/事件
+  let waveRestart = false; // 续命后重开同一波：不重复发利钱/提前奖/事件
   const offeredEventWaves = new Set<number>();
   const usedEventCards = new Set<string>();
   // 事件/遗物造成的本局修正
@@ -404,7 +404,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     && state.coreHp <= state.coreHpMax * DESPERATE_CORE_FRACTION;
 
   let desperateDeepTimer = 0; // 深压持续计时（瞬时深压是常态，持续压住才算绝境）
-  let desperateCooldownLeft = 0; // 深压触发再入冷却（核心触发不受限）
+  let desperateCooldownLeft = 0; // 深压触发再入回气（核心触发不受限）
   let desperateCoreEpisode = false; // 本段是否核心触发（封顶更高）
   function enterDesperate(events: SimEvent[]): void {
     state.desperate = true;
@@ -447,7 +447,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         type: 'desperateComeback', wave: state.wave, kills, bonusGold,
         coreHp: state.coreHp, cause,
       });
-      // 2026-12-26 玩法轮：每局第一次绝境反杀发一张共鸣牌（被压活下来=挣到翻盘按钮，
+      // 2026-12-26 玩法轮：每局第一次绝境反杀发一张共鸣牌（被压活下来=挣到翻盘钮，
       // 不再只有遗物⑨才有）；遗物⑨仍每次反杀都发。牌上限2照旧，顺风局不触发不白给。
       if (hasRelic('relicDesperate') || (state.stats.desperateComebacks ?? 0) === 1) {
         grantResonance(events, 'desperate');
@@ -512,7 +512,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
 
   function interestTerms(): { rate: number; cap: number } {
     const compound = towers.some((t) => t.kind === 'furnace' && t.level >= 4 && t.spec === 'A');
-    // 进化复利熔炉（L5 A）：利息 6%、上限 30（进化规则变化之一）
+    // 进化利滚利熔炉（L5 A）：利钱 6%、上限 30（进化规则变化之一）
     const evolvedCompound = towers.some((t) => t.kind === 'furnace' && t.level >= 5 && t.spec === 'A');
     return {
       rate: evolvedCompound ? 0.06 : compound ? 0.04 : balance.interestRate,
@@ -601,12 +601,12 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     const hpScale = (opts.hpScale ?? 1) * (elite ? balance.eliteHpMult : 1);
     const hpMax = eb.hp * hpMult(wave) * hpScale * (opts.at ? 1 : mods.curWaveHpMult)
       * state.dynamicHpMult // 有界动态难度（下一波修正，[0.82,1.12]）
-      * affixHpMult // 挑战词缀
+      * affixHpMult // 挑战铭纹
       * (firstRun ? firstRunHpFactor(wave, kind) : 1);
     const shieldMax = (eb.shield ?? 0) * hpMult(wave) * (elite ? balance.eliteHpMult : 1)
       * state.dynamicHpMult;
     const bounty = eb.bounty * bountyMult(wave) * mods.bountyMult * mods.curWaveBountyMult
-      * state.dynamicBountyMult * affixBountyMult // 挑战词缀赏金
+      * state.dynamicBountyMult * affixBountyMult // 挑战铭纹赏金
       * (elite ? balance.eliteBountyMult : 1) * (opts.bountyScale ?? 1)
       * (firstRun && wave <= 3 ? FIRST_RUN_EARLY_BOUNTY_MULT : 1);
 
@@ -648,7 +648,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       }
     }
     const baseSpeed = (opts.speedOverride ?? eb.speed) * speedMult(wave) * affixSpeedMult
-      * (affix === 'swift' ? 1.3 : 1); // 挑战词缀移速（疾风锈潮+15%）
+      * (affix === 'swift' ? 1.3 : 1); // 挑战铭纹移速（疾风锈潮+15%）
 
     const e: IEnemy = {
       id: nextId++, kind, x, y,
@@ -680,7 +680,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     pierceArmor?: boolean;
     execute?: boolean; // 狙击专精B 处决
     executeThreshold?: number; // 处决线（默认 30%，进化后 40%）
-    executeBonus?: number; // 对 Boss/精英额外伤害（默认 450，进化后 700）
+    executeBonus?: number; // 对 Boss/精锐额外伤害（默认 450，进化后 700）
     ignoreShield?: boolean; // 内讧自伤
     ignoreArmor?: boolean;
     crit?: boolean;
@@ -710,7 +710,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     } else if (opts.execute && (isBoss(e.kind) || e.elite)) {
       dmg += opts.executeBonus ?? 450;
     }
-    // 心脏齿轮超频：全塔伤害无视护甲（技能/内讧不算塔伤）
+    // 心脏齿轮超频：全塔伤害无视护甲（绝技/内讧不算塔伤）
     const heartgearPierce = !!state.heartgearOverclock && !!opts.source && opts.source !== 'skill';
     if (!opts.pierceArmor && !heartgearPierce && !opts.ignoreArmor && e.armor > 0) {
       dmg = Math.max(1, dmg - e.armor);
@@ -755,8 +755,8 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     }
   }
 
-  /** 小Boss阶段（压迫轮）：66%护盾+召唤A门疾行/黄蜂分压；33%护盾+召唤B门废铁/A门疾行+提速。
-   * 集火Boss的mono构筑被两翼护卫偷家，深压逼共鸣/过载清屏。 */
+  /** 小Boss阶段（压迫轮）：66%护盾+召唤甲门疾行/黄蜂分压；33%护盾+召唤乙门废铁/甲门疾行+提速。
+   * 集火Boss的mono构筑被两翼护卫偷家，深压逼共鸣/过载荡平。 */
   function checkJuggernautPhase(e: IEnemy): void {
     const frac = e.hp / e.hpMax;
     if (e.bossPhase === 1 && frac <= 0.66) {
@@ -808,7 +808,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
   const pendingEvents: SimEvent[] = [];
 
   function applyStun(e: IEnemy, seconds: number, events: SimEvent[]): void {
-    if (e.kind === 'juggernaut') return; // 免疫眩晕
+    if (e.kind === 'juggernaut') return; // 免疫昏厥
     const eff = e.kind === 'rustKing' ? Math.min(seconds, 0.3) : seconds;
     if (eff > e.stunLeft) {
       e.stunLeft = eff;
@@ -830,7 +830,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     }
   }
 
-  /** 结算所有已死亡敌人：赏金/分裂/自爆/技能冷却。循环到无新死亡（爆炸不伤敌，无连锁）。 */
+  /** 结算所有已死亡敌人：赏金/分裂/自爆/绝技回气。循环到无新死亡（爆炸不伤敌，无连锁）。 */
   function processDeaths(events: SimEvent[]): void {
     flushBossSummons(events);
     if (!enemies.some((e) => e.dead)) return;
@@ -843,7 +843,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         state.stats.kills++;
         if (state.phase === 'combat') ensureWaveMetric(state.wave).kills++;
         if (state.resonanceLeft > 0) state.stats.killsDuringResonance++;
-        // 绝境反杀轮：绝境期击杀赏金 +50%（遗物⑨ +100%），被压打钱是主动下注。
+        // 绝境反杀轮：绝境期击杀赏金 +50%（遗物⑨ +100%），被压打钱是主动押注。
         // 只在当下真被压（深压≥5 或核心≤35%）时给加成/加速充能，压力解除后的
         // 收尾击杀不吃加成——绝境段是反杀窗口，不是整波经济引擎（实测雪崩教训）。
         const pressureNow = state.desperate
@@ -937,7 +937,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     if (wave <= 20) {
       const wb = (firstRun && FIRST_RUN_EARLY_WAVES[wave]) || balance.waves[wave - 1];
       // 护卫分压路线（压迫轮）：8波预演、9-10波四线分压、11-12波半数护卫走捷径。
-      // 主路大部队 + A门疾行 + B门装甲/废铁 + 黄蜂空线，单簇火力守不住全线。
+      // 主路大部队 + 甲门疾行 + 乙门装甲/废铁 + 黄蜂空线，单簇火力守不住全线。
       const laneFor = (kind: EnemyKind, i: number): 'A' | 'B' | undefined => {
         if (wave === 8) return kind === 'runner' ? 'A' : undefined;
         if (wave === 9) return kind === 'runner' ? 'A' : kind === 'plated' || kind === 'aegis' ? 'B' : undefined;
@@ -958,9 +958,9 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         return group;
       });
       const entries: SpawnEntry[] = groups.flat();
-      // 精英提前（超载难度 / 锈王的注视）：每波把至多 2 只非 Boss 升为精英，优先高威胁兵种
+      // 精锐提前（超载难度 / 锈王的注视）：每波把至多 2 只非 Boss 升为精锐，优先高威胁兵种
       const eliteEarly = (diff.eliteFromWave !== null && wave >= diff.eliteFromWave)
-        || (affixEliteFromWave !== null && wave >= affixEliteFromWave) // 精英锈潮词缀
+        || (affixEliteFromWave !== null && wave >= affixEliteFromWave) // 精锐锈潮铭纹
         || mods.elitesFromNextWave;
       if (eliteEarly && wave < 20) {
         const priority: EnemyKind[] = ['summoner', 'mender', 'aegis', 'plated', 'splitter', 'bomber'];
@@ -978,7 +978,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       }
       return { entries: interleaveEntries(groups), interval: wb.interval };
     }
-    // 无尽模式：20 波后公式续跑，复用 14–19 波构成轮换 + 精英递增
+    // 无尽模式：20 波后公式续跑，复用 14–19 波构成轮换 + 精锐递增
     const base = waveComposition(14 + ((wave - 21) % 6));
     const extraElites = Math.min(6, Math.floor((wave - 20) / 2));
     let n = 0;
@@ -1017,7 +1017,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     spawnDone = 0;
     state.leakDamageThisWave = 0;
     state.leakCapThisWave = leakCapForWave(state.coreHpMax);
-    { // 逐波指标开账（复活重开同波覆盖重记）
+    { // 逐波指标开账（续命重开同波覆盖重记）
       delete state.stats.waveMetrics[state.wave];
       const m = ensureWaveMetric(state.wave);
       m.plannedSpawns = spawnTotal;
@@ -1146,7 +1146,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       const m = ensureWaveMetric(state.wave);
       if (m.coreHpEnd === null) { m.coreHpEnd = 0; m.goldEnd = Math.round(state.gold); }
       state.coreHp = 0;
-      state.desperate = false; // 核心归零本段绝境作废（复活后重新判定）
+      state.desperate = false; // 核心归零本段绝境作废（续命后重新判定）
       state.desperateEpisodeKills = 0;
       state.desperateEpisodeBonusGold = 0;
       if (!reviveUsed) {
@@ -1159,7 +1159,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     }
   }
 
-  // ---------- 事件卡效果（DESIGN 8.2） ----------
+  // ---------- 机缘牌效果（DESIGN 8.2） ----------
   function applyEventCard(eventId: string, events: SimEvent[]): void {
     usedEventCards.add(eventId);
     state.stats.eventsChosen.push(eventId);
@@ -1382,7 +1382,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         if (state.phase !== 'combat') return reject(action, 'combat only');
         if (!unlockedSkills.includes('overload')) return reject(action, 'skill locked');
         if (state.skillCooldowns.overload > 0) return reject(action, 'on cooldown');
-        // 绝境判定：核心 ≤35% 或深压 ≥5 -> 14 秒射速 ×3（常态 10 秒 ×2.5）
+        // 绝境判定：核心 ≤35% 或深压 ≥5 -> 14 秒出手快慢 ×3（常态 10 秒 ×2.5）
         const deep = updateDeepPressure();
         const desperate = state.coreHp <= state.coreHpMax * OVERLOAD_DESPERATE_CORE_FRACTION
           || deep >= DEEP_PRESSURE_THRESHOLD;
@@ -1552,7 +1552,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         return events;
       }
       case 'buyHeartgearOverclock': {
-        // 工坊终极项目：1200 金一次性，进化+过载封顶后仍有大额出口；全塔穿甲+伤害/产出×1.2
+        // 工坊压箱绝活：1200 金一次性，进化+过载封顶后仍有大额出口；全塔穿甲+伤害/产出×1.2
         if (!inBuildPhase) return reject(action, 'not in build phase');
         if (state.heartgearOverclock) return reject(action, 'already overclocked');
         if (state.gold < HEARTGEAR_OVERCLOCK_COST) return reject(action, 'not enough gold');
@@ -1581,7 +1581,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
   }
 
   // ---------- 塔开火 ----------
-  /** 单遍取前 k 个目标（索敌平局按 enemyId 小者优先），避免每 tick 排序。 */
+  /** 单遍取前 k 个目标（盯防平局按 enemyId 小者优先），避免每 tick 排序。 */
   function rankTargets(t: ITower, range: number, groundOnly: boolean, k = 2): IEnemy[] {
     const key = (e: IEnemy) => (t.targetMode === 'first' ? -e.pathProgress
       : t.targetMode === 'strong' ? -(e.hp + e.shield) : e.hp + e.shield);
@@ -1647,7 +1647,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     const targets = rankTargets(t, range, groundOnly,
       t.kind === 'rivet' && t.spec === 'A' && evolved ? 3 : 2);
     if (targets.length === 0) {
-      t.cooldownLeft = Math.max(t.cooldownLeft, 0.1); // 索敌节流，敌人进射程最多晚 0.1 秒开火
+      t.cooldownLeft = Math.max(t.cooldownLeft, 0.1); // 盯防节流，敌人进射程最多晚 0.1 秒开火
       return;
     }
     const period = 1 / (s.fireRate * (1 + aura.fireRatePct)
@@ -1661,7 +1661,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       case 'rivet': {
         const specA = t.level >= 4 && t.spec === 'A';
         const specB = t.level >= 4 && t.spec === 'B';
-        // 进化 B：暴击每第 5 发 -> 每第 4 发；进化 A：双管 -> 三管（单目标时仍双发，不白送三倍）
+        // 进化 B：会心每第 5 发 -> 每第 4 发；进化 A：双管 -> 三管（单目标时仍双发，不白送三倍）
         const crit = specB && t.shotCount % (evolved ? 4 : 5) === 0;
         const shots = specA
           ? (evolved
@@ -1695,7 +1695,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         break;
       }
       case 'mortar': {
-        // 炮弹飞行 1.0 秒打当前落点：疾行兵会走出溅射圈（DESIGN 2.2「打疾行兵会打空」），
+        // 炮弹飞禽 1.0 秒打当前落点：疾行兵会走出溅射圈（DESIGN 2.2「打疾行兵会打空」），
         // 减速后才打得中——这是配减速塔的决策来源，不做完美预判。
         const lx = target.x;
         const ly = target.y;
@@ -1712,7 +1712,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
             damage: s.damage * dmgMult,
             targetX: lx + ox, targetY: ly + oy,
             splashRadius: s.splashRadius ?? 0, flightLeft: 1.0, flightTotal: 1.0,
-            stunSeconds: t.level >= 4 && t.spec === 'B' ? (evolved ? 1.35 : 1.0) : 0, // 进化 B 眩晕 1.0->1.35 秒
+            stunSeconds: t.level >= 4 && t.spec === 'B' ? (evolved ? 1.35 : 1.0) : 0, // 进化 B 昏厥 1.0->1.35 秒
             groundOnly: true, spec: t.spec,
           });
         }
@@ -1760,7 +1760,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       }
       case 'sniper': {
         const sniperCrit = t.shotCount % (evolved ? 3 : 4) === 0;
-        const sniperDmg = s.damage * dmgMult * (sniperCrit ? 2.2 : 1); // v2暴击回调
+        const sniperDmg = s.damage * dmgMult * (sniperCrit ? 2.2 : 1); // v2会心回调
         if (t.level >= 4 && t.spec === 'A') {
           // 穿透轨：贯穿直线全部敌人，每穿一个伤害 ×0.8
           const dx = target.x - t.col;
@@ -1971,7 +1971,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         e.bossSummonTimer -= DT;
         if (e.bossSummonTimer <= 0) {
           e.bossSummonTimer += 5; // v17定时召唤加密保深压
-          // 定时护卫从A门分压突入（不再只在Boss脚下出生被集火顺手清掉）
+          // 定时护卫从甲门分压突入（不再只在Boss脚下出生被集火顺手清掉）
           spawnEnemy('runner', { lane: 'A', bountyScale: 0.5 }, events);
           spawnEnemy('wasp', { at: { x: e.x, y: e.y }, routeFrom: e, bountyScale: 0.5 }, events); // 空援降在Boss身边保深压
         }
@@ -2073,7 +2073,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       if (state.phase !== 'combat') return events;
     }
 
-    // 信标脉冲（专精B；进化 B：7 秒 -> 5 秒、眩晕 0.9 -> 1.2 秒、技能冷却 -2 -> -3 秒）
+    // 信标脉冲（专精B；进化 B：7 秒 -> 5 秒、昏厥 0.9 -> 1.2 秒、绝技回气 -2 -> -3 秒）
     for (const t of towers) {
       if (t.kind !== 'beacon' || t.level < 4 || t.spec !== 'B' || t.disabledLeft > 0) continue;
       const evolved = t.level >= 5;

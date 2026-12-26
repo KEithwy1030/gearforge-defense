@@ -1,4 +1,4 @@
-// 入口组装点：Phaser 场景（战场预览/战斗）+ DOM HUD + 存档/解锁/埋点/广告分享/音频。
+// 入口组装点：Phaser 场景（战场预览/战斗）+ DOM HUD + 存档/开启/埋点/告示邀友/音频。
 import Phaser from 'phaser';
 import { getLanguage, onLanguageChange, setLanguage, t, toggleLanguage, type I18nKey } from './i18n';
 import { GameScene } from './scenes/GameScene';
@@ -61,7 +61,7 @@ function toast(msg: string): void {
 type Mode = 'normal' | 'hard' | 'endless' | 'overdrive' | 'daily';
 let selectedMode: Mode = 'normal';
 let selectedMap: RunConfig['mapId'] = 'sCurve';
-const selectedAffixes = new Set<string>(); // 挑战词缀开关（解锁后标题屏可选，可多选叠加）
+const selectedAffixes = new Set<string>(); // 挑战铭纹开关（开启后题字屏可选，可多选叠加）
 let currentDifficulty: RunConfig['difficulty'] = 'normal';
 let currentSeed = 0;
 let runActive = false;
@@ -83,7 +83,7 @@ function arcUnlocked(): boolean {
 }
 
 /** 地图降门槛（存档层实现，不等 sim 改判定）：满足任一条件即写入 unlocks，
- *  deriveRunAvailability/标题选图读同一份 unlocks，立刻可选。返回新解锁的地图 id。 */
+ *  deriveRunAvailability/标题选图读同一份 unlocks，立刻可选。返回新开启的地图 id。 */
 function applyMapThresholds(): string[] {
   const granted: string[] = [];
   const grant = (id: string, ok: boolean) => {
@@ -113,7 +113,7 @@ function claimAchievementCores(ids: string[]): number {
   if (granted.length || paid > 0) saveProfile(profile);
 }
 
-/** 机关枢商店购买：扣机关枢→写 unlocks→遗物自动装备空槽/地图自动选中，下一局即用。 */
+/** 机关枢铺子购买：扣机关枢→写 unlocks→遗物自动装备空槽/地图自动选中，下一局即用。 */
 function buyUnlock(id: string): { ok: boolean; msg: string } {
   const item = metaItem(id);
   if (!item || item.price === null) return { ok: false, msg: t('locked') };
@@ -160,8 +160,8 @@ function refreshTexts(): void {
   document.title = t('title');
   const langLabel = getLanguage() === 'en' ? '中文' : 'English';
   $('settings-lang-btn').textContent = langLabel;
-  // 首屏文字预算：标题屏只留游戏名+副标题+主按钮+4 图标钮（无副文案）；
-  // 最佳/机关枢/收集进度进图鉴，模式/地图/词缀进模式面板，商店是图鉴页签。
+  // 首屏文字预算：题字屏只留游戏名+副标题+主钮+4 图标钮（无副文案）；
+  // 最佳/机关枢/收集进度进图鉴，模式/地图/铭纹进模式牌面，铺子是图鉴页签。
   {
     const collected = collectionCount(profile.unlocks, profile.achievements);
     const affordable = META_CATALOG.some((m) => m.price !== null
@@ -235,7 +235,7 @@ function renderModeRow(): void {
     wrap.appendChild(b);
   }
   const maps: { id: RunConfig['mapId']; label: string; unlockId: string | null }[] = [
-    { id: 'sCurve', label: getLanguage() === 'zh' ? 'S形工坊' : 'S-Curve', unlockId: null },
+    { id: 'sCurve', label: getLanguage() === 'zh' ? '曲水工坊' : 'S-Curve', unlockId: null },
     { id: 'twinFoundry', label: getLanguage() === 'zh' ? '双熔炉' : 'Twin Foundry', unlockId: 'map:twinFoundry' },
     { id: 'ringworks', label: getLanguage() === 'zh' ? '环形工坊' : 'Ringworks', unlockId: 'map:ringworks' },
   ];
@@ -244,7 +244,7 @@ function renderModeRow(): void {
     if (locked && selectedMap === m.id) selectedMap = 'sCurve';
     const b = document.createElement('button');
     b.className = `mode-btn${selectedMap === m.id ? ' sel' : ''}`;
-    // 锁定地图也展示：免费条件（已降门槛）+ 商店提前价，点击直达商店
+    // 锁定地图也展示：免费条件（已降门槛）+ 铺子提前价，点击直达铺子
     const item = m.unlockId ? metaItem(m.unlockId) : undefined;
     b.textContent = locked
       ? `🔒 ${m.label} · ${item?.price ?? ''}${getLanguage() === 'zh' ? '机关枢' : ' cores'}`
@@ -262,10 +262,10 @@ function renderModeRow(): void {
     });
     wrap.appendChild(b);
   }
-  // 挑战词缀开关：解锁后可多选叠加（移速/精英换赏金），未解锁锁定展示
+  // 挑战铭纹开关：开启后可多选叠加（移速/精锐换赏金），未开启锁定展示
   const affixes = [
     { id: 'affixSwift', label: getLanguage() === 'zh' ? '疾风锈甲潮 +赏金30%' : 'Swift Rust +30% bounty' },
-    { id: 'affixElite', label: getLanguage() === 'zh' ? '精英锈甲潮 +赏金35%' : 'Elite Rust +35% bounty' },
+    { id: 'affixElite', label: getLanguage() === 'zh' ? '精锐锈甲潮 +赏金35%' : 'Elite Rust +35% bounty' },
   ];
   for (const a of affixes) {
     const locked = !profile.unlocks.includes(`affix:${a.id}`);
@@ -352,7 +352,7 @@ function quitToTitle(): void {
 }
 
 
-// 35 项解锁说明统一走 ui/meta 目录（结算/商店/图鉴同文案）
+// 35 项开启说明统一走 ui/meta 目录（结算/铺子/图鉴同文案）
 
 function unlockLabel(id: string): string {
   const m = metaItem(id);
@@ -401,7 +401,7 @@ function handleRunEnd(won: boolean, state: SimState): void {
     },
     { won, wave, difficulty: currentDifficulty, stats: stats as never },
   );
-  // 地图降门槛在本局结算一并判定（打到 15 波等），新地图进解锁展示
+  // 地图降门槛在本局结算一并判定（打到 15 波等），新地图进开启展示
   for (const id of applyMapThresholds()) {
     if (!outcome.newUnlocks.includes(id)) outcome.newUnlocks.push(id);
   }
@@ -428,8 +428,8 @@ function handleRunEnd(won: boolean, state: SimState): void {
   const secs = Math.floor((stats.durationTicks / 30) % 60);
   const leaked = hud.leakedSummary(state);
   const newUnlockHtml = outcome.newUnlocks.length
-    ? `<div style="background:rgba(55,214,122,.14);border:2px solid var(--good);border-radius:14px;padding:9px 12px;margin:7px 0">`
-      + `<div style="font-family:var(--display);font-size:20px;color:var(--good)">${v('unlockShowcase')}</div>`
+    ? `<div style="background:linear-gradient(180deg,rgba(200,64,42,.22),rgba(90,42,18,.28));border:2px solid var(--brass-hi);border-radius:14px;padding:9px 12px;margin:7px 0;box-shadow:0 0 24px rgba(255,180,80,.35)">`
+      + `<div style="font-family:var(--display);font-size:20px;color:var(--brass-hi)">${v('unlockShowcase')}</div>`
       + outcome.newUnlocks.map((id) => {
           const m = metaItem(id);
           const isRelic = id.startsWith('relic:');
@@ -469,7 +469,7 @@ function handleRunEnd(won: boolean, state: SimState): void {
       a: collectionCount(profile.unlocks, profile.achievements), b: META_CATALOG.length,
     })}</div>
     ${newUnlockHtml}${nextHtml}`;
-  // 解锁即用：遗物装备（空槽优先）/地图选中后立刻再来一局
+  // 开启即用：遗物装备（空槽优先）/地图选中后立刻再来一局
   document.querySelectorAll<HTMLButtonElement>('[data-use-unlock]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.useUnlock!;
@@ -491,7 +491,7 @@ function handleRunEnd(won: boolean, state: SimState): void {
     });
   });
   $('double-btn').style.display = '';
-  // 通关庆祝先播，结算面板晚 1.5 秒（DESIGN 第 9 节）
+  // 通关庆祝先播，结算牌面晚 1.5 秒（DESIGN 第 9 节）
   window.setTimeout(() => {
     $('settlement-overlay').classList.add('on');
     audio.setMusicIntensity(0.22);
@@ -552,10 +552,10 @@ function trackEvents(events: SimEvent[], state: SimState): void {
   }
 }
 
-// ---------- 广告/分享发奖（真闭环，成功才发） ----------
+// ---------- 告示/邀友发奖（真闭环，成功才发） ----------
 async function rewardFlow(kind: 'revive' | 'double', shareText: string): Promise<boolean> {
   telemetry.track('ad_offer', { kind });
-  // 真门槛（第四轮）：有广告看完才发；无 SDK 走分享弹窗——原生分享完成才发，
+  // 真门槛（第四轮）：有告示看完才发；无 SDK 走邀友弹窗——原生邀友完成才发，
   // 复制链接后须等 3 秒再点领取；取消/直接关弹窗一律不发（治剪贴板秒发免费金）。
   let rewarded = false;
   let via = 'cancelled';

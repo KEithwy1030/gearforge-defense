@@ -1,11 +1,11 @@
-// 广告/分享适配层：CrazyGames SDK 留桩 + 无 SDK 时真分享闭环。
+// 告示/邀友适配层：CrazyGames SDK 留桩 + 无 SDK 时真邀友闭环。
 // 发奖铁律：只有 navigator.share 成功 resolve、或剪贴板复制成功才发奖；
 // 用户取消（AbortError）不发奖、可重试；剪贴板也失败返回 manual，
 // 由调用方展示链接让玩家手动复制——手动路径不发奖（无法验证真复制了）。
 // 下载战绩图之类动作永不作为发奖条件。
 // TODO(接入 CrazyGames): index.html 引入 SDK 脚本并 init 后，
 //   window.CrazyGames.SDK.ad.requestAd('rewarded', callbacks) 才可用；
-//   当前检测到 SDK 全局则走真实调用，否则 adsAvailable()=false 走分享兜底。
+//   当前检测到 SDK 全局则走真实调用，否则 adsAvailable()=false 走邀友兜底。
 
 export type AdKind = 'revive' | 'double';
 export type AdEnv = 'crazygames' | 'poki' | 'none';
@@ -65,7 +65,7 @@ export function gameplayStop(): void {
   }
 }
 
-/** 播放激励视频，resolve(true) = 看完发奖。无广告环境 resolve(false)，调用方走分享兜底。 */
+/** 播放激励视频，resolve(true) = 看完发奖。无告示环境 resolve(false)，调用方走邀友兜底。 */
 export function showRewardedAd(_kind: AdKind): Promise<boolean> {
   const env = adEnvironment();
   const w = globals();
@@ -102,12 +102,12 @@ export interface ShareResult {
   outcome: ShareOutcome;
   /** 只有 shared / copied 为 true。cancelled / manual 一律不发奖。 */
   rewarded: boolean;
-  /** 实际分享/复制的文案；manual 时调用方拿它展示手动复制框。 */
+  /** 实际邀友/复制的文案；manual 时调用方拿它展示手动复制框。 */
   text: string;
 }
 
 /**
- * 真分享闭环：优先 Web Share，成功 resolve 才算分享；
+ * 真邀友闭环：优先 Web Share，成功 resolve 才算邀友；
  * 取消返回 cancelled 不发奖；不支持 Web Share 时复制文案+链接，
  * 复制成功才算；都失败返回 manual 不发奖。
  */
@@ -126,7 +126,7 @@ export async function shareForReward(opts: {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return { outcome: 'cancelled', rewarded: false, text };
       }
-      // 其他分享错误（如平台不支持该载荷）落到剪贴板兜底
+      // 其他邀友错误（如平台不支持该载荷）落到剪贴板兜底
     }
   }
   if (navigator.clipboard?.writeText) {
@@ -141,10 +141,10 @@ export async function shareForReward(opts: {
 }
 
 /**
- * 统一发奖入口：有广告看广告，无广告走分享。resolve(true) 才发奖。
+ * 统一发奖入口：有告示看告示，无告示走邀友。resolve(true) 才发奖。
  * 调用方负责埋点 ad_offer/ad_complete/share_result。
  */
-/** 原生分享：resolve(true)=分享完成，取消/不支持=false（不发奖）。 */
+/** 原生邀友：resolve(true)=邀友完成，取消/不支持=false（不发奖）。 */
 export async function nativeShare(opts: { title: string; text: string; url?: string }): Promise<boolean> {
   if (typeof navigator.share !== 'function') return false;
   const url = opts.url ?? GAME_URL;

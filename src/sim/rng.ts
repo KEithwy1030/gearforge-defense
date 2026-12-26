@@ -1,5 +1,5 @@
 // mulberry32 确定性 RNG（DESIGN 9 节）：同种子 + 同动作序列 = 同结果。
-// 状态是一个 uint32，可序列化；sim 内部只在精英词缀/事件抽卡/随机禁用时消耗。
+// 状态是一个 uint32，可序列化；sim 内部只在精锐铭纹/事件抽卡/随机禁用时消耗。
 export class Rng {
   state: number;
   constructor(seed: number) {

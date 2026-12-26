@@ -1,4 +1,4 @@
-// 契约 mock sim：sim 未就绪时画面层先行用。数值全部来自 DESIGN.md 第 2/4/6 节，
+// 契约 mock sim：sim 未备好时画面层先行用。数值全部来自 DESIGN.md 第 2/4/6 节，
 // 接口严格按第 9 节契约（createSim/dispatch/step，固定步长 1/30，mulberry32 确定性）。
 // 真 sim 落地后 adapter.ts 一行切换到真实现，本文件保留作离线兜底。
 // 扩展表现事件（towerFired/damage/chain/splash）契约未含，真 sim 不发时场景层差分推断。
@@ -11,7 +11,7 @@ import {
 
 const DT = 1 / 30;
 
-// 塔数值：[伤害, 射速, 射程] × [1,2,3,专A,专B]（DESIGN 第 2 节）
+// 塔数值：[伤害, 出手快慢, 射程] × [1,2,3,专A,专B]（DESIGN 第 2 节）
 const TOWER_STATS: Record<TowerKind, [number, number, number][]> = {
   rivet: [[6, 2.0, 2.6], [9, 2.2, 2.7], [14, 2.4, 2.8], [12, 4.8, 2.8], [26, 2.0, 2.8]],
   mortar: [[26, 0.5, 3.4], [42, 0.55, 3.5], [70, 0.6, 3.6], [32, 0.55, 3.6], [90, 0.5, 3.6]],
@@ -217,7 +217,7 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
       nextWaveExtraRunners = 0;
     }
     if (boss) queue.splice(Math.min(4, queue.length), 0, { kind: boss, elite: false });
-    // 精英：16 波写死 2 只（维修蛛+重甲），之后随机 6%；锈王的注视/超载提前
+    // 精锐：16 波写死 2 只（维修蛛+重甲），之后随机 6%；锈王的注视/超载提前
     if (w === 16) {
       let marked = 0;
       for (const q of queue) if ((q.kind === 'mender' || q.kind === 'plated') && marked < 2) { q.elite = true; marked++; }
@@ -440,7 +440,7 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
       pierceArmor: false, crit: false, flightLeft: flight,
     });
     if (t.kind === 'mortar') {
-      // 1 秒飞行落点预判
+      // 1 秒飞禽落点预判
       const lead = 1.0;
       const wp = target.wps[Math.min(target.wp, target.wps.length - 1)];
       const d = dist(target.x, target.y, wp[0], wp[1]) || 1;
@@ -888,19 +888,19 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
       case 'buyCorePlating': {
         const stacks = state.corePlating ?? 0;
         if (stacks >= 8) return reject(action, 'plating cap');
-        const cost = Math.round(50 * Math.pow(1.4, stacks));
+        const cost = Math.round(190 * Math.pow(1.45, stacks));
         if (state.gold < cost) return reject(action, 'not enough gold');
         state.gold -= cost;
         state.corePlating = stacks + 1;
         state.coreHpMax += 4;
-        state.coreHp = Math.min(state.coreHpMax, state.coreHp + 2); // 上限+4、回复+2
+        state.coreHp = Math.min(state.coreHpMax, state.coreHp + 3); // 上限+4、回复+3
         events.push({ type: 'corePlatingBought', stacks: state.corePlating, coreHp: state.coreHp, coreHpMax: state.coreHpMax });
         return events;
       }
       case 'chooseOverloadBranch': {
         if (state.overloadBranch) return reject(action, 'branch already chosen');
-        if (state.gold < 120) return reject(action, 'not enough gold');
-        state.gold -= 120;
+        if (state.gold < 160) return reject(action, 'not enough gold');
+        state.gold -= 160;
         state.overloadBranch = action.branch;
         events.push({ type: 'overloadBranchChosen', branch: action.branch });
         return events;
@@ -908,12 +908,12 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
       case 'placeWager': {
         if (state.phase !== 'prep') return reject(action, 'prep only');
         if (state.wagerWave === state.wave) return reject(action, 'already wagered this wave');
-        if (state.gold < 50) return reject(action, 'not enough gold');
-        state.gold -= 50;
+        if (state.gold < 90) return reject(action, 'not enough gold');
+        state.gold -= 90;
         state.wagerWave = state.wave;
         nextWaveHpMult *= 1.22;
-        nextWaveBountyMult *= 1.5;
-        events.push({ type: 'wagerPlaced', wave: state.wave, cost: 50 });
+        nextWaveBountyMult *= 1.55;
+        events.push({ type: 'wagerPlaced', wave: state.wave, cost: 90 });
         return events;
       }
       case 'overchargeAll': {

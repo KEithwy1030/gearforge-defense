@@ -19,24 +19,24 @@ export interface RunConfig {
   mapId: MapId;
   difficulty: Difficulty;
   unlockedTowers: TowerKind[];
-  /** 已解锁技能；省略 = 两个都可用（场景层按存档传，电弧打击是局外解锁）。 */
+  /** 已开启绝技；省略 = 两个都可用（场景层按存档传，电弧打击是局外开启）。 */
   unlockedSkills?: SkillId[];
-  /** 兼容画面层口径：电弧打击是否已解锁（unlockedSkills 未传时生效）。 */
+  /** 兼容画面层口径：电弧打击是否已开启（unlockedSkills 未传时生效）。 */
   arcStrikeUnlocked?: boolean;
   /** 跳过表现类事件（damage/towerFired/chain/splash），机器人批量验平衡用。 */
   quietEvents?: boolean;
   relicId: string | null;
-  /** 第二遗物槽（局外商店解锁）：与 relicId 同时生效，重复/无效 id 忽略。 */
+  /** 第二遗物槽（局外铺子开启）：与 relicId 同时生效，重复/无效 id 忽略。 */
   relicId2?: string | null;
   /** 双槽合并口径：sim 取 relicIds ∪ {relicId, relicId2} 去重后至多 2 件生效。 */
   relicIds?: string[];
-  /** 挑战词缀（局外解锁、开局可选）：affixSwift 疾风锈潮（移速+15%/赏金+30%）/
-   * affixElite 精英锈潮（6 波起精英提前/赏金+35%）。可多选叠加，非法 id 忽略；
-   * 能不能选（是否已解锁）由场景/meta 层管，sim 只生效。 */
+  /** 挑战铭纹（局外开启、开局可选）：affixSwift 疾风锈潮（移速+15%/赏金+30%）/
+   * affixElite 精锐锈潮（6 波起精锐提前/赏金+35%）。可多选叠加，非法 id 忽略；
+   * 能不能选（是否已开启）由场景/meta 层管，sim 只生效。 */
   challengeAffixes?: string[];
   /** 首局（新存档第 1 局）：难度曲线/核心保底/专属补给。省略时按「普通难度+仅起始4塔+无电弧」自动判定。 */
   firstRun?: boolean;
-  eventPool: string[]; // 本局可用事件卡 id
+  eventPool: string[]; // 本局可用机缘牌 id
   balance: BalanceTable; // 全部数值表，数据不是代码
 }
 
@@ -55,9 +55,9 @@ export interface SimState {
   /** 被事件「捷径塌方」永久关闭的门（本局）。 */
   gatesDisabled: { A: boolean; B: boolean };
   skillCooldowns: { overload: number; arcStrike: number };
-  /** 蒸汽过载剩余秒数（>0 时全场射速 ×overloadFireRateMult）。 */
+  /** 蒸汽过载剩余秒数（>0 时全场出手快慢 ×overloadFireRateMult）。 */
   overloadLeft: number;
-  /** 当前过载射速倍率（未激活 1 / 常态 2.5 / 绝境 3）。 */
+  /** 当前过载出手快慢倍率（未激活 1 / 常态 2.5 / 绝境 3）。 */
   overloadFireRateMult: number;
   /** 当前过载是否为绝境过载（核心≤35% 或深压≥5 时激活：14秒×3）。 */
   overloadDesperate: boolean;
@@ -86,15 +86,15 @@ export interface SimState {
   /** 已进化塔数（专精进化 L5，每局上限 evolutionCap，卖掉不退名额）。 */
   evolutionsUsed: number;
   evolutionCap: number;
-  /** 核心护甲层数（金币出口①：每层核心上限+4、即时回复+2，上限 8 层）。 */
+  /** 核心护甲层数（金币出口①：每层核心上限+4、即时回复+3，上限 8 层）。 */
   corePlating: number;
-  /** 蒸汽过载强化分支（金币出口②，一次性二选一）：duration=持续+6秒 / rapid=冷却减半。 */
+  /** 蒸汽过载强化分支（金币出口②，一次性二选一）：duration=持续+6秒 / rapid=回气减半。 */
   overloadBranch: 'duration' | 'rapid' | null;
-  /** 赏金下注（金币出口③）已押的波次（0=未押）：该波敌人 HP+18%、赏金×1.9。 */
+  /** 赏金押注（金币出口③）已押的波次（0=未押）：该波敌人 HP+18%、赏金×1.9。 */
   wagerWave: number;
-  /** 全塔过载层数（HUD 一键金币 sink，每层全塔 +10% 复利，封顶 6 层）。 */
+  /** 全塔过载层数（HUD 一指金币 sink，每层全塔 +10% 利滚利，封顶 6 层）。 */
   globalOvercharge: number;
-  /** 补给空投剩余次数（每局 2 次，广告/分享完成才发）。 */
+  /** 补给空投剩余次数（每局 2 次，告示/邀友完成才发）。 */
   airdropsLeft: number;
   // ---- 绝境反杀轮（可选字段：mock 构造字面量可不填，真 sim 永远填满） ----
   /** 是否处于绝境（深压≥5 或核心≤35%，战斗中）：击杀赏金+50%、充能加速。 */
@@ -105,9 +105,9 @@ export interface SimState {
   desperateEpisodeKills?: number;
   /** 本段绝境已多赚的赏金（演出/结算展示）。 */
   desperateEpisodeBonusGold?: number;
-  /** 工坊终极项目「心脏齿轮超频」是否已买（1200 金：全塔穿甲+伤害/产出×1.2）。 */
+  /** 工坊压箱绝活「心脏齿轮超频」是否已买（1200 金：全塔穿甲+伤害/产出×1.2）。 */
   heartgearOverclock?: boolean;
-  /** 本局生效的挑战词缀 id 列表（去重/过滤非法后）。 */
+  /** 本局生效的挑战铭纹 id 列表（去重/过滤非法后）。 */
   challengeAffixes?: string[];
   towers: TowerState[];
   enemies: EnemyState[];
@@ -132,7 +132,7 @@ export interface TowerState {
   cooldownLeft: number;
   disabledLeft: number;
   invested: number; // 总投入（卖塔返还按此算）
-  overcharge: number; // 过载层数（金币 sink，每层 +20% 复利，封顶 6 层）
+  overcharge: number; // 过载层数（金币 sink，每层 +20% 利滚利，封顶 6 层）
   evolved?: boolean; // 是否已进化 L5（level===5 时为 true）
 }
 
@@ -145,14 +145,14 @@ export interface EnemyState {
   hpMax: number;
   shield: number;
   shieldMax: number;
-  speed: number; // 当前有效速度（格/秒，含减速/词缀/阶段）
+  speed: number; // 当前有效速度（格/秒，含减速/铭纹/阶段）
   flying: boolean;
   elite: boolean;
   affix: Affix | null;
   slowPct: number; // 0..1 当前减速比例
   slowLeft: number;
   stunLeft: number;
-  pathProgress: number; // 沿路径进度 0..1（索敌 first 用）
+  pathProgress: number; // 沿路径进度 0..1（盯防 first 用）
   bounty: number; // 击杀基础赏金（不含捷径加成）
   gateBonus: number; // 击杀时额外捷径赏金（出生时门状态快照）
   leakDamage: number;
@@ -207,7 +207,7 @@ export interface RunStats {
   /** 每波造成的总伤害 / 战斗秒数（翻盘倍率验证与结算用）。 */
   damageByWave: Record<number, number>;
   combatSecondsByWave: Record<number, number>;
-  /** 逐波指标（翻盘结构轮）：每波生成/击杀/漏怪/封顶救回/深压峰值/动态难度/翻盘按钮使用。 */
+  /** 逐波指标（翻盘结构轮）：每波生成/击杀/漏怪/封顶救回/深压峰值/动态难度/翻盘钮使用。 */
   waveMetrics: Record<number, WaveMetric>;
   /** 翻盘事件流水：共鸣激活/绝境过载/封顶救命/动态难度 relief 的发生波次与当时局面。 */
   comebackEvents: ComebackEvent[];
@@ -266,7 +266,7 @@ export interface RunStats {
   endGold?: number; // 当前金币取整（结算时即剩余金币，1:1 转分数）
   coreHpEnd?: number;
   coreHpMaxEnd?: number;
-  settlementScore?: number; // 见 balance SCORE_* 公式（含词缀倍率）
+  settlementScore?: number; // 见 balance SCORE_* 公式（含铭纹倍率）
   titleId?: string; // 结算称号 id（runTitle 判定，文案在表现层 i18n）
 }
 
@@ -323,19 +323,19 @@ export type PlayerAction =
   | { type: 'chooseEvent'; eventId: string }
   | { type: 'acceptRevive' }
   | { type: 'declineRevive' }
-  /** 补给空投发奖（DESIGN 10.2：每局 1 次 +150 金币，广告/分享成功后场景层派发）。 */
+  /** 补给空投发奖（DESIGN 10.2：每局 1 次 +150 金币，告示/邀友成功后场景层派发）。 */
   | { type: 'grantAirdrop' }
-  /** 塔过载：可重复购买的金币出口，每层 +20% 复利，封顶 6 层。 */
+  /** 塔过载：可重复购买的金币出口，每层 +20% 利滚利，封顶 6 层。 */
   | { type: 'overcharge'; towerId: number }
-  /** 全塔过载：HUD 常驻一键 sink，每层全塔 +10% 复利，造价递增，封顶 8 层。 */
+  /** 全塔过载：HUD 常驻一指 sink，每层全塔 +10% 利滚利，造价递增，封顶 8 层。 */
   | { type: 'overchargeAll' }
-  /** 核心护甲：每层核心上限+4、即时回复+2，造价 50×1.4^层，上限 8 层（真决策：保命 vs 火力）。 */
+  /** 核心护甲：每层核心上限+4、即时回复+3，造价 190×1.45^层，上限 8 层（真决策：保命 vs 火力）。 */
   | { type: 'buyCorePlating' }
-  /** 蒸汽过载强化分支：一次性二选一（持续 vs 冷却），选定不可改。 */
+  /** 蒸汽过载强化分支：一次性二选一（持续 vs 回气），选定不可改。 */
   | { type: 'chooseOverloadBranch'; branch: 'duration' | 'rapid' }
-  /** 赏金下注：布防期押注下一波，敌人 HP+18%、赏金×1.9，每波至多一次。 */
+  /** 赏金押注：布防期押注下一波，敌人 HP+18%、赏金×1.9，每波至多一次。 */
   | { type: 'placeWager' }
-  /** 工坊终极项目「心脏齿轮超频」：1200 金一次性，全塔穿甲+伤害/熔炉产出×1.2。 */
+  /** 工坊压箱绝活「心脏齿轮超频」：1200 金一次性，全塔穿甲+伤害/熔炉产出×1.2。 */
   | { type: 'buyHeartgearOverclock' };
 
 // ---------- 事件（sim -> 场景层，表现与埋点共用一份） ----------
@@ -425,7 +425,7 @@ export interface EnemyBalance {
 export interface WaveGroup {
   kind: EnemyKind;
   count: number;
-  /** 本组中精英数量（从组内第一个起算；DESIGN 波次表写死的精英，如第 16 波）。 */
+  /** 本组中精锐数量（从组内第一个起算；DESIGN 波次表写死的精锐，如第 16 波）。 */
   eliteCount?: number;
 }
 

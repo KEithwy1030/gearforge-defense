@@ -1,6 +1,6 @@
 // WebAudio 全合成音频引擎。无外部音频文件。
 // 爽感分级（可辨识层级，弱→强）：命中/开火（tier0 刷屏音）< 普通击杀（连杀音高阶梯）
-//   < 连杀档位（和弦随档变厚）< 精英击杀（大爆+金币琶音+音乐闪避）
+//   < 连杀档位（和弦随档变厚）< 精锐击杀（大爆+金币琶音+音乐闪避）
 //   < 共鸣/进化（钟声/锻锤+闪避）< Boss 死亡（次低音坠落+连环爆+胜利琶音）。
 //   负面音独立声纹：漏怪=核心钝击+双音下行（连漏升调升压），核心危急=心跳（低血加不协和音）。
 //   兼容旧调用：explosion power≥1.55 自动升格 Boss 死亡音、紧随其后的 boss 改死亡呻吟
@@ -17,7 +17,7 @@ export type SfxName =
   | 'shoot' | 'explosion' | 'coin' | 'upgrade' | 'ui'
   | 'place' | 'leak' | 'wave' | 'victory' | 'defeat'
   | 'boss' | 'skill' | 'gate' | 'error' | 'overload' | 'resonance'
-  // 分级打击音：命中/暴击/击杀/精英击杀/连杀（power 参数缩放力度与音高）
+  // 分级打击音：命中/会心/击杀/精锐击杀/连杀（power 参数缩放力度与音高）
   | 'hit' | 'crit' | 'kill' | 'eliteKill' | 'streak'
   // 每种塔独立开火音 + 首杀/清波演出音
   | 'fire-rivet' | 'fire-mortar' | 'fire-cryo' | 'fire-tesla' | 'fire-sniper'
@@ -692,7 +692,7 @@ export class AudioEngine {
         this.tone({ type: 'square', from: rand(620, 760) * pw, to: 300, dur: 0.05, gain: 0.028 * pw, filterFreq: 2800, partials: 0.15 });
         break;
       case 'crit':
-        // 暴击金属高 ping + 上行泛音，140ms 节流
+        // 会心金属高 ping + 上行泛音，140ms 节流
         if (!this.gate(name, 140, tier)) return;
         this.tone({ type: 'triangle', from: 1560, to: 2340, dur: 0.16, gain: 0.11, humanize: 0.01, partials: 0.5, send: 0.4, echo: 0.25 });
         this.noise({ dur: 0.08, gain: 0.07, filterFreq: 6400, filterTo: 2400, send: 0.3 });
@@ -717,7 +717,7 @@ export class AudioEngine {
         break;
       }
       case 'eliteKill':
-        // 精英击杀：大爆 + 五度堆叠和弦 + 金币五连琶音 + 闪避（明确高普通击杀一档）
+        // 精锐击杀：大爆 + 五度堆叠和弦 + 金币五连琶音 + 闪避（明确高普通击杀一档）
         if (!this.gate(name, 250, tier)) return;
         this.duckMusic(0.32, 0.4);
         this.noise({ dur: 0.55, gain: 0.4, filterFreq: 1300, filterTo: 80, send: 0.55 });

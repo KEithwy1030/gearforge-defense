@@ -1,4 +1,4 @@
-// 存档 schema v1：解锁/成就/最佳/语言/设置/设备ID。
+// 存档 schema v1：开启/成就/最佳/语言/设置/设备ID。
 // 带迁移骨架：新版本往 MIGRATIONS 里加一步（v→v+1），loadProfile 逐级跑；
 // 读到损坏/未知版本不崩，回退新档但尽量保留可识别字段。
 // 模拟层永不碰 localStorage，只有 UI 层读写。
@@ -32,7 +32,7 @@ export interface Profile {
   cores: number;
   /** 下一局装备的遗物 id（槽 1） */
   equippedRelic: string | null;
-  /** 遗物第二槽（核心商店 400 买断，买前 equippedRelic2 不生效） */
+  /** 遗物第二槽（核心铺子 400 买断，买前 equippedRelic2 不生效） */
   relicSlot2Unlocked: boolean;
   /** 下一局装备的遗物 id（槽 2，需 relicSlot2Unlocked） */
   equippedRelic2: string | null;

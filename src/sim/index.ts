@@ -40,7 +40,7 @@ export {
 export type { ProfileSummary, RunResult, UnlockOutcome } from './unlocks';
 export { Rng } from './rng';
 
-/** 默认一局配置（起始 4 塔含电弧 + 基础事件池 + 默认数值表），场景层按存档覆盖。 */
+/** 默认一局配置（起始 4 塔含电弧 + 基础机缘牌堆 + 默认数值表），场景层按存档覆盖。 */
 export function defaultRunConfig(overrides: Partial<RunConfig> = {}): RunConfig {
   return {
     mapId: 'sCurve',

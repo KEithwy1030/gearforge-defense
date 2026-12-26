@@ -136,10 +136,10 @@ export class Hud {
       #hud.workshop-open .ws-icon{width:34px;height:34px}
       #hud.workshop-open .build-card .ds{min-height:0;font-size:11.5px}
       /* r9：金币>=500 催发+工坊双脉冲 */
-      /* 脉冲只动光晕不动 transform：钮位置恒定，真人/自转化点击都不漂移 */
+      /* 脉冲只动光晕不动 transform：钮位置恒定，真人/自动点击都不漂移 */
       #workshop-btn.urge,#workshop-btn.ready,#global-oc-btn.urge{animation:spendPulse 1s ease-in-out infinite;border-color:var(--brass-hi)}
       @keyframes spendPulse{50%{box-shadow:0 0 26px rgba(255,215,93,1),inset 0 0 12px rgba(255,215,93,.55)}}
-      /* r9：自转开波前 3 秒警告脉冲（开任意牌面即暂停取消） */
+      /* r9：自动召唤前 3 秒警告脉冲（开任意牌面即暂停取消） */
       #next-wave-btn.warn{animation:warnPulse .55s ease-in-out infinite}
       @keyframes warnPulse{50%{box-shadow:0 4px 0 #6b4a12,0 0 32px rgba(255,90,71,1)}}
       /* r10 快花栏：绝技排正上方右侧纵排，脉冲只动光晕不漂移；牌面打开时让开 */
@@ -182,7 +182,7 @@ export class Hud {
       .dock-btn.ready{border-color:var(--brass-hi);animation:spendPulse 1.1s ease-in-out infinite}
       .dock-btn.ready .dk-sub{color:var(--brass-hi)}
       .dock-btn .dot{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:50%;
-        background:#ff3b30;border:2px solid #fff;display:none;box-shadow:0 2px 8px rgba(0,0,0,.6)}
+        background:linear-gradient(180deg,#ecd28a,#c99a3f);border:1px solid #ffe9b0;display:none;box-shadow:0 2px 8px rgba(0,0,0,.5)}
       .dock-btn.ready .dot{display:block}
       .skill-btn.has-dot::after{content:'';position:absolute;top:2px;right:2px;width:14px;height:14px;
         border-radius:50%;background:#ff3b30;border:2px solid #fff;z-index:3}
@@ -332,10 +332,10 @@ export class Hud {
       @media (max-width:560px){#core-alarm{top:236px;font-size:14px;padding:5px 14px}}
       /* 收局追赶感：绝境反杀+下一个启封差多少常驻卡 / 新启封大卡 */
       .gf-settle-card{background:linear-gradient(180deg,rgba(90,50,10,.55),rgba(40,24,8,.55));
-        border:2px solid var(--brass-hi,#ffd75d);border-radius:16px;padding:7px 12px;margin:5px 0;
+        border:2px solid var(--brass-hi,#ffd75d);border-radius:16px;padding:9px 13px 11px;margin:5px 0;
         text-align:left;animation:gfCardIn .45s ease-out}
       .gf-settle-card .gf-desperate{font-family:var(--display);font-size:21px;color:#ffb36b;line-height:1.2}
-      .gf-settle-card .gf-next{font-size:17px;font-weight:900;color:#ffe9b0;margin-top:4px}
+      .gf-settle-card .gf-next{font-size:16px;font-weight:900;color:#ffe9b0;margin-top:5px;line-height:1.55;padding:1px 0}
       .gf-settle-card .gf-track{height:10px;border-radius:999px;background:rgba(255,215,93,.18);
         border:1px solid rgba(255,215,93,.55);margin-top:7px;overflow:hidden}
       .gf-settle-card .gf-fill{height:100%;background:linear-gradient(90deg,#c8402a,#ffd75d);
@@ -378,7 +378,7 @@ export class Hud {
       body:has(#resonance-chip.urge) #core-alarm{top:106px}
       @media (max-width:560px){#resonance-chip.urge{font-size:14px;padding:6px 14px}
         body:has(#resonance-chip.urge) #core-alarm{top:236px}}
-      /* 战斗交战中抽屉收窄: 建塔/塔/工坊/引导先变窄不压棋盘, 宽限后自转收起(见 autoCollapseDrawers);
+      /* 战斗交战中抽屉收窄: 建塔/塔/工坊/引导先变窄不压棋盘, 宽限后自动收起(见 autoCollapseDrawers);
          共鸣红条/金币入口/图鉴 z-index 在抽屉之上, 收窄后照常可点 */
       /* 收窄即时生效不做 width 过渡: 交战瞬间就要让出棋盘, 过渡只会拖泥带水 */
       #hud.combat-engaged .sheet{width:min(560px,58vw);max-height:min(34dvh,300px)}
@@ -414,8 +414,8 @@ export class Hud {
       #hud[data-stage="2b"] #resonance-btn,#hud[data-stage="2b"] #airdrop-btn,
       #hud[data-stage="2b"] #codex-hud-btn{display:none!important}
       /* r4 红点带文字理由；无理由的红点去掉（靠边框脉冲+副行文字） */
-      .dock-btn .dot{width:auto;height:auto;border-radius:999px;padding:1px 7px;font-size:10.5px;
-        font-weight:900;color:#fff3d6;top:-9px;right:-4px;line-height:1.4;white-space:nowrap}
+      .dock-btn .dot{width:auto;height:auto;border-radius:3px 12px 3px 12px;padding:1px 8px;font-size:10.5px;
+        font-weight:900;color:#33230a;top:-9px;right:-4px;line-height:1.4;white-space:nowrap}
       .skill-btn.has-dot::after{display:none}
       /* r4 图标不跨系统复用：催发=火、雷符=符、工坊=锤、全塔=鼓、共鸣=铃、机缘=卷 */
       .gf-ic-flame-lg,.gf-ic-talisman{display:block;width:27px;height:27px;margin:4px auto 0;background:center/contain no-repeat}
@@ -425,15 +425,32 @@ export class Hud {
       .gf-ic-drum{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='12' cy='6' rx='8' ry='3' fill='%23f6ecd7' stroke='%238a5a10' stroke-width='1.4'/%3E%3Cpath d='M4 6v9c0 1.7 3.6 3 8 3s8-1.3 8-3V6c0 1.7-3.6 3-8 3S4 7.7 4 6z' fill='%23c8402a' stroke='%237e2415' stroke-width='1.3'/%3E%3Cpath d='M6 3l4 4M18 3l-4 4' stroke='%23ffd75d' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")}
       .gf-ic-bell{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a6 6 0 0 1 6 6c0 4 1.5 5.5 2.5 6.5h-17C4.5 14.5 6 13 6 9a6 6 0 0 1 6-6z' fill='%23d9a441' stroke='%236b4a12' stroke-width='1.3'/%3E%3Ccircle cx='12' cy='19' r='2.4' fill='%23c8402a'/%3E%3C/svg%3E")}
       .gf-ic-scroll{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='4' width='14' height='16' rx='2' fill='%23f6ecd7' stroke='%238a5a10' stroke-width='1.4'/%3E%3Cpath d='M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5' stroke='%23c8402a' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")}
-      .ws-btn-icon{background:none!important}
-      .res-btn-icon{background:none!important}
-      .event-card .ev-ic{background:none!important}
+      .ws-btn-icon{background:url(assets/tower-furnace.png) left center/auto 26px no-repeat!important}
+      .res-btn-icon{background:url(assets/decor-lamp.png) center/contain no-repeat!important}
+      .event-card .ev-ic{background:url(assets/decor-crates.png) center/contain no-repeat!important}
+      .gf-ic-flame-lg{background-image:url(assets/icon-skill-overdrive.png)!important}
+      .gf-ic-talisman{background-image:url(assets/fx-arc.png)!important}
+      #global-oc-btn .gf-ic-drum{width:26px;height:26px;background:url(assets/decor-gears.png) center/contain no-repeat!important}
       .ws-icon.gf-ic{width:40px;height:40px;margin:0 auto}
+      .kind-mark{position:absolute;top:4px;left:4px;width:25px;height:25px;border-radius:50%;
+        background:rgba(26,18,8,.88);border:1.5px solid #d9a441;display:flex;align-items:center;justify-content:center;z-index:2}
+      .kind-mark svg{width:18px;height:18px;fill:none;stroke:#ffe9b0;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+      /* 四塔体型轮廓拉开：连弩窄高、霹雳炮宽扁、冰符瘦高、雷符方正 */
+      .build-card[data-kind="rivet"] .tower-thumb{transform:scale(.9,1.06)}
+      .build-card[data-kind="mortar"] .tower-thumb{transform:scale(1.13,.9)}
+      .build-card[data-kind="cryo"] .tower-thumb{transform:scale(.86,1.13)}
+      .build-card[data-kind="tesla"] .tower-thumb{transform:scale(1.02,1.02)}
+      .build-card[data-kind="sniper"] .tower-thumb{transform:scale(.92,1.1)}
       .event-card .ev-ic.gf-ic{width:28px;height:28px}
       /* r4 工坊空位补齐：奇数张时末卡横跨两格 */
       #hud.workshop-open #build-cards .build-card:last-child:nth-child(odd){grid-column:span 2}
       /* r4 金币横幅首局后收起成小签 */
-      #gold-canbuy.collapsed{max-width:none;width:max-content;opacity:.88}
+      #gold-canbuy.collapsed{max-width:none;width:max-content;opacity:.95}
+      #gold-canbuy{gap:9px}
+      #gold-canbuy .gb-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+      #gold-canbuy .gb-go{flex:0 0 auto;background:linear-gradient(180deg,#ecd28a,#c99a3f);color:#33230a;
+        border:1px solid #ffe9b0;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:900;
+        box-shadow:0 2px 0 #6b4a12}
       /* r4 续命钮不断词 */
       #revive-btn{white-space:nowrap}
       #revive-overlay .panel{width:min(420px,94vw)}
@@ -466,7 +483,7 @@ export class Hud {
       const fill = document.createElement('div'); fill.id = 'load-fill';
       track.appendChild(fill);
       const note = document.createElement('div'); note.id = 'load-note';
-      note.textContent = getLanguage() === 'zh' ? '可先点启局，备齐后自转开局' : 'Tap Start anytime — begins when loaded';
+      note.textContent = getLanguage() === 'zh' ? '可先点启局，备齐后自动开局' : 'Tap Start anytime — begins when loaded';
       startBtn.after(note); startBtn.after(track);
       const sync = () => {
         const m = /(\d+)%/.exec(startBtn.textContent || '');
@@ -683,8 +700,9 @@ export class Hud {
   private installDiscoverability(): void {
     const hud = $('hud');
     const chip = document.createElement('div'); chip.id = 'gold-canbuy';
-    chip.addEventListener('click', () => {
+    chip.addEventListener('click', (ev) => {
       this.deps.audio.unlock();
+      if ((ev.target as HTMLElement).closest('.gb-go')) { this.workshopBtn?.click(); return; }
       if (chip.classList.contains('collapsed')) { // 首局后收起：点开看五秒再收
         chip.dataset.expanded = '1'; this.dockKey = '';
         const st = this.deps.getState(); if (st) this.renderState(st);
@@ -700,7 +718,7 @@ export class Hud {
     const dock = document.createElement('div'); dock.id = 'spend-dock';
     const mk = (id: string, fn: () => void) => {
       const b = document.createElement('button'); b.id = id; b.className = 'dock-btn';
-      b.innerHTML = `<span class="dot">${getLanguage() === 'zh' ? '可办' : 'Ready'}</span><span class="dk-main"></span><span class="dk-sub"></span>`;
+      b.innerHTML = `<span class="dot">${getLanguage() === 'zh' ? '可成' : 'Ready'}</span><span class="dk-main"></span><span class="dk-sub"></span>`;
       b.addEventListener('click', () => { this.deps.audio.unlock(); fn(); });
       dock.appendChild(b); return b;
     };
@@ -883,8 +901,8 @@ export class Hud {
           s.gold >= up.cost);
       }
       const skillReady = s.phase === 'combat' && cd <= 0;
-      setDock('dock-skill-btn', mobile && !zh ? v('overload') : `${zh ? '绝技' : 'Skill'} · ${v('overload')}`,
-        skillReady ? v('dockSkillReady')
+      setDock('dock-skill-btn', mobile ? (zh ? '绝技牌' : v('overload')) : `${zh ? '绝技牌' : 'Skill'} · ${v('overload')}`,
+        skillReady ? (mobile && zh ? `${v('overload')} · ${v('dockSkillReady')}` : v('dockSkillReady'))
           : cd > 0 ? v('dockSkillCd', { n: cd }) : v('dockSkillPrep'),
         skillReady);
       // 金币旁显性提示能买什么（只列买得起的，全买不起列最近的一个）
@@ -897,17 +915,19 @@ export class Hud {
       if ((s.globalOvercharge ?? 0) < GLOBAL_OVERCHARGE_CAP && s.gold >= ocCost) {
         buys.push(v('goldBuyGlobal', { n: ocCost }));
       }
-      if (s.gold >= 90) buys.push(v('goldBuyWorkshop'));
+      /* 工坊入口已有金签按钮，横幅不再复述 */
       const chip = document.getElementById('gold-canbuy');
       if (chip) {
-        // 常驻只留「能买什么+价」前三项；折机关枢说明收进工坊牌面/收局。点条直达工坊。
+        // 横幅只报能买什么；右侧金签是明确的工坊入口按钮，点签进工坊（不藏横幅里猜）。
         const collapsed = this.deps.completedRuns() >= 1 && !chip.dataset.expanded;
         chip.classList.toggle('collapsed', collapsed);
-        chip.textContent = collapsed
-          ? (zh ? '金币可购 · 点开' : 'Gold buys · tap')
+        const label = collapsed
+          ? (zh ? '金币能买什么 · 点开' : 'What gold buys · tap')
           : buys.length
             ? v('goldCanBuy', { list: buys.slice(0, 3).join(' · ') })
-            : (zh ? `金币能买：攒${buildCost}建塔` : `Gold buys: save ${buildCost}g`);
+            : (zh ? `金币能买：攒${buildCost}金建塔` : `Gold buys: save ${buildCost}g`);
+        chip.innerHTML = `<span class="gb-text">${esc(label)}</span>`
+          + `<span class="gb-go">${zh ? '进工坊' : 'Workshop'} ›</span>`;
         (chip as HTMLElement).style.display = phase ? '' : 'none';
       }
       const codexBtn = document.getElementById('codex-hud-btn');
@@ -1100,8 +1120,22 @@ export class Hud {
       const img = card.querySelector('img') as HTMLImageElement;
       img.style.display = 'none';
       const thumb = document.createElement('div');
+      thumb.className = 'tower-thumb';
       thumb.style.cssText = `width:52px;height:52px;margin:0 auto;background:url(assets/${td.asset}.png) left center/auto 52px no-repeat;`;
       card.prepend(thumb);
+      const MARK: Record<string, string> = {
+        rivet: '<path d="M3 9h18M6 5v8M18 5v8M12 3v12M9 15l3 4 3-4"/>',
+        mortar: '<circle cx="12" cy="10" r="6"/><circle cx="12" cy="10" r="2.6"/><path d="M6 20h12M8 16l-1 4M16 16l1 4"/>',
+        cryo: '<path d="M12 2l4 8-4 12L8 10zM8 10h8M5 6l3 4M19 6l-3 4"/>',
+        tesla: '<rect x="8" y="2" width="8" height="18" rx="1"/><path d="M13 5L10 11h3l-2 6 5-8h-3z"/>',
+        sniper: '<path d="M6 3c7 4 7 14 0 18M6 3v18M4 12h15M15 8l4 4-4 4"/>',
+        furnace: '<path d="M7 21h10l-1-9H8zM9 12c-2-3 1-4 1-7 2 2 4 3 3 6M12 8c1-2 3-2 3-5"/>',
+        beacon: '<rect x="8" y="6" width="8" height="11" rx="3"/><path d="M12 2v4M9 17v4M12 17v5M15 17v4M8 10h8"/>',
+      };
+      const mark = document.createElement('span');
+      mark.className = 'kind-mark';
+      mark.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MARK[td.kind] ?? ''}</svg>`;
+      card.appendChild(mark);
       void runs;
       const showRange = () => this.deps.showRange(col, row, td.range[0] > 0 ? td.range[0] : null);
       card.addEventListener('pointerenter', showRange);
@@ -1172,7 +1206,7 @@ export class Hud {
       b.disabled = disabled;
       b.dataset.wsKind = kind;
       b.dataset.wsCost = String(costNum);
-      const sheetIcon = icon === 'core-heart' || icon === 'upgrade-halo' || icon === 'upgrade-crystals';
+      const sheetIcon = ['core-heart','upgrade-halo','upgrade-crystals','tower-aura','tower-furnace','tower-ballista','tower-cannon','tower-frost','tower-arc','tower-sniper'].includes(icon);
       const iconHtml = icon.startsWith('svg:')
         ? `<div class="ws-icon gf-ic gf-ic-${icon.slice(4)}"></div>`
         : `<div class="ws-icon" style="background-image:url(assets/${icon}.png);${sheetIcon ? 'background-size:auto 46px;background-position:left center' : ''}"></div>`;
@@ -1213,20 +1247,20 @@ export class Hud {
     card('plating', 'core-heart', `${v('platingName')} · ${getLanguage() === 'zh' ? `${plating}层` : `stack ${plating}`}`, plating >= CORE_PLATING_CAP ? (getLanguage() === 'zh' ? '已满' : 'MAX') : `<span class="coin-ic"></span>${pCost}`,
       v('platingDesc'), plating >= CORE_PLATING_CAP || s.gold < pCost,
       () => dispatchExt({ type: 'buyCorePlating' }), pCost);
-    card('branch-duration', 'svg:flame-lg', v('branchDurationName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
+    card('branch-duration', 'decor-lamp', v('branchDurationName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
       v('branchDurationDesc'), branch !== null || s.gold < OVERLOAD_BRANCH_COST,
       () => dispatchExt({ type: 'chooseOverloadBranch', branch: 'duration' }), OVERLOAD_BRANCH_COST);
-    card('branch-rapid', 'svg:drum', v('branchRapidName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
+    card('branch-rapid', 'tower-aura', v('branchRapidName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
       v('branchRapidDesc'), branch !== null || s.gold < OVERLOAD_BRANCH_COST,
       () => dispatchExt({ type: 'chooseOverloadBranch', branch: 'rapid' }), OVERLOAD_BRANCH_COST);
-    card('wager', 'icon-coin', v('wagerName'), wagered ? v('wagerActive') : `<span class="coin-ic"></span>${WAGER_COST}`,
+    card('wager', 'decor-crates', v('wagerName'), wagered ? v('wagerActive') : `<span class="coin-ic"></span>${WAGER_COST}`,
       v('wagerDesc'), wagered || s.phase !== 'prep' || s.gold < WAGER_COST,
       () => dispatchExt({ type: 'placeWager' }), WAGER_COST);
     // 大额目标入口：全塔催发（可重复）+ 急炼一指 300（后期闲钱去处同屏可见）
     const gCost = globalOverchargeCost(s.globalOvercharge ?? 0);
     const gCapped = (s.globalOvercharge ?? 0) >= GLOBAL_OVERCHARGE_CAP;
     const zh3 = getLanguage() === 'zh';
-    card('global', 'svg:drum', zh3 ? `全塔催发 ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}层` : `All-Tower Overcharge stack ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}`,
+    card('global', 'decor-gears', zh3 ? `全塔催发 ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}层` : `All-Tower Overcharge stack ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}`,
       gCapped ? (zh3 ? '已满' : 'MAX') : `<span class="coin-ic"></span>${gCost}`,
       zh3 ? '全塔杀伤每层涨一成，利滚利，最多八层。满层后积金升格。' : 'All towers +10% damage, compounding, max 8 stacks — then save for ascension.',
       gCapped || s.gold < gCost, () => { this.deps.dispatch({ type: 'overchargeAll' }); }, gCost);
@@ -1236,7 +1270,7 @@ export class Hud {
       zh3 ? '一回定：全塔杀伤无视护甲，杀伤与熔炉产出多两成。' : 'One-time: all tower damage ignores armor; damage & furnace output ×1.2.',
       !!s.heartgearOverclock || s.gold < HEARTGEAR_OVERCLOCK_COST,
       () => dispatchExt({ type: 'buyHeartgearOverclock' }), HEARTGEAR_OVERCLOCK_COST);
-    card('quick', 'svg:hammer', zh3 ? '急炼 · 一指三百金' : 'Quick Boost · 300g one-tap',
+    card('quick', 'tower-furnace', zh3 ? '急炼 · 一指三百金' : 'Quick Boost · 300g one-tap',
       `<span class="coin-ic"></span>300`,
       zh3 ? '掌柜代挑最划算的催发与护甲，连点花光闲钱。' : 'Auto-buys the best overcharge/plating. Tap again to drain surplus.',
       s.gold < 300 || s.towers.length === 0, () => this.doQuickSpend(), 300);
@@ -1836,7 +1870,7 @@ export class Hud {
       const warn = !unlimited && !held && s.prepSecondsLeft <= 3.5;
       btn.classList.toggle('warn', warn);
       const secs = unlimited ? '' : ` (${Math.ceil(s.prepSecondsLeft)}${zh ? '秒' : 's'}${held ? (zh ? ' · 已暂停' : ' · paused') : ''})`;
-      const sub = warn ? (zh ? '时辰到自开波 · 开牌面可暂歇' : 'Auto-start soon · open a panel to pause')
+      const sub = warn ? (zh ? '时辰到自动召唤 · 开牌面可暂歇' : 'Auto-call soon · open a panel to pause')
         : bonus > 0 ? v('callEarlyBonus', { n: bonus }) : '';
       btn.innerHTML = `${esc(v('callWave', { n: s.wave }))}${secs}` +
         (sub ? `<small>${esc(sub)}</small>` : '<small></small>');
@@ -2218,8 +2252,8 @@ export class Hud {
         : img === 'check' || tagOwned
           ? '<span class="gf-ic gf-ic-check" style="position:absolute;right:-4px;bottom:-4px;width:18px;height:18px"></span>' : '';
       const thumb = img && img !== 'lock' && img !== 'check'
-        ? `<div style="position:relative;width:46px;height:46px;flex:0 0 46px;background:url(assets/${img}.png) left center/auto 46px no-repeat">${badge}</div>`
-        : `<div style="position:relative;width:46px;height:46px;flex:0 0 46px;background:url(assets/decor-lamp.png) center/contain no-repeat">${badge}</div>`;
+        ? `<div style="position:relative;width:40px;height:40px;flex:0 0 40px;background:url(assets/${img}.png) left center/auto 40px no-repeat">${badge}</div>`
+        : `<div style="position:relative;width:40px;height:40px;flex:0 0 40px;background:url(assets/decor-lamp.png) center/contain no-repeat">${badge}</div>`;
       div.innerHTML = `${thumb}
         <div><div class="nm">${esc(name)}</div><div class="ds">${esc(desc)}</div></div>`;
       if (tag) {
@@ -2272,7 +2306,7 @@ export class Hud {
         if (m.price === null) continue; // 功名册不卖
         const bt = buyTag(m.id, m.price);
         row(itemImg(m.id), L(m.name),
-          owned.has(m.id) ? L(m.desc) : `${L(m.desc)} ${L(m.how)}`,
+          owned.has(m.id) ? L(m.desc) : `${L(m.desc)}\n${L(m.how)}`,
           bt.tag, !owned.has(m.id), bt.onTag, bt.disabled, bt.ownedTag);
       }
     } else if (this.codexTab === 'unlocks') {
@@ -2282,7 +2316,7 @@ export class Hud {
         const has = owned.has(m.id);
         const bt = buyTag(m.id, m.price);
         row(itemImg(m.id), L(m.name),
-          has ? L(m.desc) : `${L(m.desc)} ${L(m.how)}`,
+          has ? L(m.desc) : `${L(m.desc)}\n${L(m.how)}`,
           bt.tag, !has, bt.onTag, bt.disabled, bt.ownedTag);
       }
     } else if (this.codexTab === 'towers') {
@@ -2293,7 +2327,7 @@ export class Hud {
         const bt = isU ? null : buyTag(`tower:${td.kind}`, m?.price ?? null);
         row(td.asset, L(td.name),
           `${L(td.desc)} ${td.range[0] > 0 ? v('range', { n: fmtRange(td.range[0]) }) + ' · ' : ''}${L(td.specA)}/${L(td.specB)}`
-          + (isU ? '' : ` ${m ? L(m.how) : ''}`),
+          + (isU ? '' : `\n${m ? L(m.how) : ''}`),
           isU ? `${td.costs[0]}${getLanguage() === 'zh' ? '金' : 'g'}` : bt!.tag, !isU, bt?.onTag, bt?.disabled ?? true, bt?.ownedTag);
       }
     } else if (this.codexTab === 'enemies') {
@@ -2312,14 +2346,14 @@ export class Hud {
         const m = metaItem(`relic:${r.id}`);
         if (!has) {
           const bt = buyTag(`relic:${r.id}`, m?.price ?? null);
-          row(itemImg(`relic:${r.id}`), L(r.name), `${L(r.desc)} ${m ? L(m.how) : ''}`,
+          row(itemImg(`relic:${r.id}`), L(r.name), `${L(r.desc)}\n${m ? L(m.how) : ''}`,
             bt.tag, true, bt.onTag, bt.disabled, bt.ownedTag);
           continue;
         }
         // 已入藏：匣一/匣二 分别佩带（同一件不能占两槽，装一槽自转让出另一槽由 main 处理）
         const div = document.createElement('div');
         div.className = 'codex-row';
-        div.innerHTML = `<div style="width:46px;height:46px;flex:0 0 46px;background:url(assets/${itemImg(`relic:${r.id}`)}.png) left center/auto 46px no-repeat"></div>`
+        div.innerHTML = `<div style="width:40px;height:40px;flex:0 0 40px;background:url(assets/${itemImg(`relic:${r.id}`)}.png) left center/auto 40px no-repeat"></div>`
           + `<div><div class="nm">${esc(L(r.name))}</div>`
           + `<div class="ds">${esc(L(r.desc))}</div></div>`;
         const mkEquip = (slot: 1 | 2, active: boolean, enabled: boolean) => {
@@ -2342,7 +2376,7 @@ export class Hud {
       }
     } else {
       note(zh
-        ? `每项功名赏 +${ACHIEVEMENT_CORE_REWARD} 机关枢，收局发放（旧功名已补发）`
+        ? `每项功名赏四十机关枢，收局时发放`
         : `Each achievement pays +${ACHIEVEMENT_CORE_REWARD} forge cores at settlement`);
       for (const a of ACHIEVEMENTS) {
         const done = data.achievements.includes(a.id);

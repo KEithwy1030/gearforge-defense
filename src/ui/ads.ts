@@ -7,7 +7,7 @@
 //   window.CrazyGames.SDK.ad.requestAd('rewarded', callbacks) 才可用；
 //   当前检测到 SDK 全局则走真实调用，否则 adsAvailable()=false 走邀友兜底。
 
-export type AdKind = 'revive' | 'double';
+export type AdKind = 'revive' | 'double' | 'airdrop';
 export type AdEnv = 'crazygames' | 'poki' | 'none';
 
 interface CrazyGamesGlobal {

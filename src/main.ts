@@ -223,8 +223,8 @@ function renderModeRow(): void {
   for (const m of modes) {
     const locked = m.unlockId !== null && !profile.unlocks.includes(m.unlockId);
     const b = document.createElement('button');
-    b.className = `mode-btn${selectedMode === m.id ? ' sel' : ''}`;
-    b.textContent = locked ? `🔒 ${m.label}` : m.label;
+    b.className = `mode-btn${selectedMode === m.id ? ' sel' : ''}${locked ? ' locked' : ''}`;
+    b.innerHTML = `<span class="mode-main">${locked ? '<span class="gf-ic gf-ic-lock"></span>' : ''}${m.label}</span>`;
     b.disabled = locked; // 锁定态不可点
     b.addEventListener('click', () => {
       audio.playSfx('ui');
@@ -243,12 +243,12 @@ function renderModeRow(): void {
     const locked = m.unlockId !== null && !profile.unlocks.includes(m.unlockId);
     if (locked && selectedMap === m.id) selectedMap = 'sCurve';
     const b = document.createElement('button');
-    b.className = `mode-btn${selectedMap === m.id ? ' sel' : ''}`;
-    // 锁定舆图也展示：免费条件（已降门槛）+ 铺子提前价，点击直达铺子
+    b.className = `mode-btn${selectedMap === m.id ? ' sel' : ''}${locked ? ' locked' : ''}`;
+    // 锁定舆图也展示：启封条件 + 铺子提前价（价格独立一行），点击直达铺子；锁定态统一灰
     const item = m.unlockId ? metaItem(m.unlockId) : undefined;
-    b.textContent = locked
-      ? `🔒 ${m.label} · ${item?.price ?? ''}${getLanguage() === 'zh' ? '机关枢' : ' cores'}`
-      : `🗺 ${m.label}`;
+    b.innerHTML = `<span class="mode-main">${locked
+        ? '<span class="gf-ic gf-ic-lock"></span>' : '<span class="gf-ic gf-ic-map"></span>'}${m.label}</span>`
+      + (locked ? `<span class="mode-sub">${item?.price ?? ''}${getLanguage() === 'zh' ? '机关枢' : ' cores'}</span>` : '');
     b.title = locked && item ? L(item.how) : m.label;
     b.addEventListener('click', () => {
       audio.playSfx('ui');
@@ -264,16 +264,19 @@ function renderModeRow(): void {
   }
   // 挑战铭纹开关：启封后可多选叠加（移速/精锐换赏金），未启封锁定展示
   const affixes = [
-    { id: 'affixSwift', label: getLanguage() === 'zh' ? '疾风锈甲潮 · 赏金多三成' : 'Swift Rust +30% bounty' },
-    { id: 'affixElite', label: getLanguage() === 'zh' ? '精锐锈甲潮 · 赏金多三成半' : 'Elite Rust +35% bounty' },
+    { id: 'affixSwift', label: getLanguage() === 'zh' ? '疾风锈甲潮' : 'Swift Rust',
+      sub: getLanguage() === 'zh' ? '赏金多三成' : '+30% bounty' },
+    { id: 'affixElite', label: getLanguage() === 'zh' ? '精锐锈甲潮' : 'Elite Rust',
+      sub: getLanguage() === 'zh' ? '赏金多三成半' : '+35% bounty' },
   ];
   for (const a of affixes) {
     const locked = !profile.unlocks.includes(`affix:${a.id}`);
     if (locked) selectedAffixes.delete(a.id);
     const b = document.createElement('button');
-    b.className = `mode-btn affix-btn${selectedAffixes.has(a.id) ? ' sel' : ''}`;
+    b.className = `mode-btn affix-btn${selectedAffixes.has(a.id) ? ' sel' : ''}${locked ? ' locked' : ''}`;
     b.dataset.affix = a.id;
-    b.textContent = locked ? `🔒 ${a.label}` : `⚠ ${a.label}`;
+    b.innerHTML = `<span class="mode-main">${locked ? '<span class="gf-ic gf-ic-lock"></span>' : ''}${a.label}</span>`
+      + `<span class="mode-sub">${a.sub}</span>`;
     b.disabled = locked;
     b.addEventListener('click', () => {
       audio.playSfx('ui');
@@ -491,6 +494,9 @@ function handleRunEnd(won: boolean, state: SimState): void {
     });
   });
   $('double-btn').style.display = '';
+  $('double-btn').textContent = getLanguage() === 'zh'
+    ? `领双枢·再得${coresEarnedThisRun}机关枢`
+    : `Double cores · +${coresEarnedThisRun} more`;
   // 通关庆祝先播，收局牌面晚 1.5 秒（DESIGN 第 9 节）
   window.setTimeout(() => {
     $('settlement-overlay').classList.add('on');
@@ -553,7 +559,7 @@ function trackEvents(events: SimEvent[], state: SimState): void {
 }
 
 // ---------- 告示/邀友发奖（真闭环，成功才发） ----------
-async function rewardFlow(kind: 'revive' | 'double', shareText: string): Promise<boolean> {
+async function rewardFlow(kind: 'revive' | 'double' | 'airdrop', shareText: string): Promise<boolean> {
   telemetry.track('ad_offer', { kind });
   // 真门槛（第四轮）：有告示看完才发；无 SDK 走邀友弹窗——原生邀友完成才发，
   // 复制链接后须等 3 秒再点领取；取消/直接关弹窗一律不发（治剪贴板秒发免费金）。
@@ -563,7 +569,7 @@ async function rewardFlow(kind: 'revive' | 'double', shareText: string): Promise
     rewarded = await showRewardedAd(kind);
     via = 'ad';
   } else {
-    rewarded = await shareModal(shareText);
+    rewarded = await shareModal(shareText, kind);
     via = rewarded ? 'shared' : 'cancelled';
   }
   telemetry.track('share_result', { outcome: via, rewarded, kind });
@@ -572,15 +578,28 @@ async function rewardFlow(kind: 'revive' | 'double', shareText: string): Promise
   return rewarded;
 }
 
-function shareModal(shareText: string): Promise<boolean> {
+function shareModal(shareText: string, kind: 'revive' | 'double' | 'airdrop' = 'airdrop'): Promise<boolean> {
   return new Promise((resolve) => {
     const overlay = $('share-overlay');
     const nowBtn = $('share-now-btn') as HTMLButtonElement;
     const copyBtn = $('share-copy-btn') as HTMLButtonElement;
     const claimBtn = $('share-claim-btn') as HTMLButtonElement;
     const cancelBtn = $('share-cancel-btn') as HTMLButtonElement;
-    $('share-title').textContent = v('shareTitle');
-    $('share-body').textContent = v('shareBody');
+    const zhShare = getLanguage() === 'zh';
+    $('share-title').textContent = kind === 'revive'
+      ? (zhShare ? '分享续命' : 'Share to revive')
+      : kind === 'double'
+        ? (zhShare ? '分享领双枢' : 'Share to double cores')
+        : v('shareTitle');
+    $('share-body').textContent = kind === 'revive'
+      ? (zhShare
+        ? '把游戏分享给朋友，分享完成后机关枢回八点、场上傀儡荡平、再补一百金。取消分享，不续命。'
+        : 'Share the game with a friend. On completion the core returns to 8, the field clears, and you gain 100 gold. Cancelling gives no revive.')
+      : kind === 'double'
+        ? (zhShare
+          ? `把游戏分享给朋友，分享完成后本局机关枢再得一份（共 ${coresEarnedThisRun} 个，等于翻倍）。取消分享，不发放。`
+          : `Share the game with a friend to gain another ${coresEarnedThisRun} forge cores (double). Cancelling gives nothing.`)
+        : v('shareBody');
     nowBtn.textContent = v('shareNow');
     copyBtn.textContent = v('shareCopy');
     claimBtn.textContent = v('shareClaim');
@@ -642,7 +661,7 @@ hud = new Hud({
   arcUnlocked,
   onAirdrop: () => {
     void (async () => {
-      const ok = await rewardFlow('double', t('shareText', { n: scene.state?.wave ?? 0 }));
+      const ok = await rewardFlow('airdrop', t('shareText', { n: scene.state?.wave ?? 0 }));
       if (ok) {
         telemetry.track('airdrop_use', { wave: scene.state?.wave ?? 0 });
         scene.dispatch({ type: 'grantAirdrop' });

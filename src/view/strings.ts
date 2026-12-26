@@ -203,11 +203,11 @@ export type ViewKey = keyof typeof en;
 
 const zh: Record<ViewKey, string> = {
   loadingAssets: '工坊备战中… 已备{n}成',
-  tapPadHint: '在发光位建塔（霹雳炮加连弩），再点召唤开波。第一波十五秒后自转开打，建塔牌面打开时计时暂歇。',
+  tapPadHint: '在发光位建塔（霹雳炮加连弩），再点召唤开波。第一波十五秒后自动召唤，建塔牌面打开时计时暂歇。',
   buildHere: '在此营造',
   notEnoughGold: '金币不够',
   lockedAfterRuns: '打满{n}局启封',
-  lockedSkill: '完成 3 局后启封',
+  lockedSkill: '打满三局启封',
   level: '{n} 级',
   upgradeTo: '进阶 · {n} 金',
   chooseSpec: '择定绝学 · {n} 金',
@@ -231,8 +231,8 @@ const zh: Record<ViewKey, string> = {
   gateB: '乙门',
   gateOpen: '开',
   gateClosed: '关',
-  gateHint: '现在试开甲门：每斩一敌赏金多给百分之六，第二扇多百分之三。怪也会抄近道，关门不要钱。',
-  gateOpened: '捷径已开——赏金多给百分之六（第二扇多百分之三），路径变短！',
+  gateHint: '现在试开甲门：每斩一敌，赏金多给六分；第二扇多三分。怪也会抄近道，关门不取分文。',
+  gateOpened: '捷径已开——赏金多给六分（第二扇多三分），怪的路也变短了！',
   gateClosedMsg: '捷径已关',
   gateCooldown: '捷径门回气中…',
   gateSealed: '这扇门本局已永久关闭',
@@ -244,31 +244,31 @@ const zh: Record<ViewKey, string> = {
   resonanceActive: '共鸣牌打出！全塔杀伤涨八成，十二秒；怪先慢三成半！',
   globalOcName: '全塔催发',
   globalOcCost: '{n}金 · {n2}层',
-  recommendedTag: '推荐',
+  recommendedTag: '掌柜荐',
   globalOcBought: '全塔杀伤再涨一成，利滚利叠到第 {n} 层！',
   enemiesLeft: '剩余 {n}',
   bossHp: '首领',
   leakMsg: '机关枢受了 {n} 点杀伤！',
   reviveTitle: '机关枢要停了！',
-  reviveBody: '续命一次：机关枢回八点，场上傀儡荡平，再补一百金。',
-  reviveBtn: '续命（看告示／邀友）',
-  declineBtn: '放弃',
+  reviveBody: '续命一次：机关枢回八点，场上傀儡荡平，再补一百金。看完广告或分享给朋友后生效；取消则不续命。',
+  reviveBtn: '看广告或分享续命',
+  declineBtn: '作罢',
   revivedMsg: '工坊重新轰鸣！',
-  airdrop: '天降补给 +150 金',
+  airdrop: '天降补给一百五十金',
   airdropBtn: '补给一百五十金 · 余{n}回',
-  airdropTitle: '每局两次：看一段告示，或邀友助阵，得一百五十金',
+  airdropTitle: '每局两次：看完广告，或分享给朋友，得一百五十金（取消不发）',
   overchargeBtn: '催发 · {n} 金',
   overchargeDesc: '每层涨两成，六层封顶<br>已涨{n}',
   heatZone: '旺火地 · 杀伤涨两成',
-  goldOverflowHint: '金币在闲置——升格一座绝学塔（560金），或点 全塔催发、开「工坊」押注/护甲/岔路！',
+  goldOverflowHint: '金币在闲置——升格一座绝学塔（五百六十金），或点全塔催发、进工坊押注、装护甲、择岔路！',
   gateSealedMsg: '捷径塌方——这扇门本局封死了',
   airdropUsed: '补给本局已用完',
-  airdropGot: '+150 金币送达！',
-  doubleBtn: '领双枢',
-  doubledMsg: '赏已双倍！',
+  airdropGot: '一百五十金送达！',
+  doubleBtn: '领双枢·本局机关枢翻倍',
+  doubledMsg: '本局机关枢已翻倍到账！',
   coresEarned: '获得机关枢：{n}',
   cores: '机关枢',
-  nextUnlock: '下一个启封：{name}（再完成 {n} 局）',
+  nextUnlock: '下一件启封：{name}，再打 {n} 局',
   newUnlock: '已启封：{name}！',
   codex: '图鉴与新得',
   towersTab: '塔',
@@ -279,41 +279,16 @@ const zh: Record<ViewKey, string> = {
   selectRelic: '点选佩带入下一局',
   equipped: '已佩带',
   noRelic: '未佩带遗物',
-  howtoBody: `守住右下机关枢，
-撑满二十波。
-• 点空位建塔，点塔进阶。
-三级后二选一绝学，
-选定不改。
-• 提前召唤有赏金。
-留金过波得利钱：
-每百金两金，至多十金。
-• 甲门首开一百九十金，
-乙门二百八十金。
-开门赏金多给，
-怪也抄近道；关门不要钱。
-• 炉火催发：全塔出手
-快一倍半，持续十秒。
-• 共鸣牌自己点：
-杀伤涨八成，十二秒，
-怪先慢三成半。牌位两个。
-• 第一座绝学只收
-四分之一价，还送共鸣牌。
-清第十、十六波也送牌。
-• 金币别闲置：
-单塔催发三十金起，
-全塔催发四十五金起，
-越买越贵。
-• 工坊押注九十金：
-下一波怪更硬，
-赏金多五成半。
-• 护甲一百九十金起：
-机关枢上限加四，回三点。
-催发岔路一百六十金，二选一。
-• 绝学塔五百六十金
-升格五级，每局至多两座，
-打法还会变。
-• 第一波十五秒后自转开打；
-建塔时计时停住。`,
+  howtoBody: `守住右下机关枢，撑满二十波。
+• 点空位建塔，点塔进阶；三级后二选一绝学，选定不改。
+• 提前召唤有赏金；留金过波得利钱，每百金两金、至多十金。
+• 甲门首开一百九十金，乙门二百八十金。开门赏金多给，怪也抄近道；关门不取分文。
+• 炉火催发让全塔出手快一倍半，持续十秒。共鸣牌自己点：杀伤涨八成十二秒，怪先慢三成半；牌位两个。
+• 第一座绝学只收四分之一价，还送共鸣牌；清第十、十六波也送牌。
+• 富余金币别闲置：单塔催发三十金起，全塔催发四十五金起，越买越贵。
+• 工坊押注九十金，下一波怪更硬、赏金多五成半；护甲一百九十金起，机关枢上限加四、回三点；催发岔路一百六十金二选一。
+• 绝学塔五百六十金升格五级，每局至多两座，打法还会变。
+• 第一波十五秒后自动召唤开打；建塔时计时停住。`,
   pauseTitle: '暂歇中',
   speedBtn: '{n}×',
   storySkip: '点按续看',
@@ -339,27 +314,27 @@ const zh: Record<ViewKey, string> = {
   endlessMode: '无尽',
   overdriveMode: '险境',
   modeLocked: '未启封——继续游玩启封',
-  fxQuality: '光影',
-  fxAuto: '自转',
-  fxHigh: '高',
-  fxLow: '低',
+  fxQuality: '光影（特效强弱）',
+  fxAuto: '随帧率自调',
+  fxHigh: '强',
+  fxLow: '弱',
   shareScore: '呈战报',
   rejected: '现在做不了',
-  furnaceCap: '熔炉已达上限（3 座）',
+  furnaceCap: '熔炉至多三座，已满',
   eliteIncoming: '精锐现身！',
   secondTowerHint: '金币够了——在另一个发光位建第二座塔！',
   resonanceChip: '共鸣 {n}秒 · 杀伤涨八成',
-  specResonanceNote: '第一座绝学只收四分之一价 + 发共鸣牌！第5-6波绝学一座，被压时手动打牌！',
-  shareTitle: '邀友得一百五十金',
-  shareBody: '邀一位朋友来守工坊，回来领补给。没邀成，不发金。',
-  shareNow: '邀友助阵',
-  shareCopy: '抄下邀友帖',
-  shareClaim: '已邀友，领一百五十金',
+  specResonanceNote: '第一座绝学只收四分之一价，还发共鸣牌！第五、六波成一座绝学，被压时自己打牌！',
+  shareTitle: '分享得一百五十金',
+  shareBody: '把游戏分享给朋友，回来领一百五十金补给。取消分享，不发金。',
+  shareNow: '分享给朋友',
+  shareCopy: '抄下分享帖',
+  shareClaim: '已分享，领一百五十金',
   shareCancel: '暂不',
   firstKillHint: '不错。第 2 波前进阶或建第二座塔。',
   cryoHint: '疾行傀儡来了！冰符塔能拖慢它们。',
   workshopBtn: '工坊',
-  workshopTitle: '工坊——富余金币花在这里',
+  workshopTitle: '工坊 · 富余金币花在这里',
   platingName: '机关枢护甲 · 上限加四／回三点',
   platingDesc: '机关枢上限加四，眼下回三点。一百九十金起，最多八层，越买越贵。',
   platingBought: '机关枢护甲装好！机关枢 {n}/{n2}',
@@ -375,11 +350,11 @@ const zh: Record<ViewKey, string> = {
   wagerActive: '本波已押注',
   resonanceArmedChip: '共鸣牌在手——点我打出（十二秒）',
   resonanceArmed: '共鸣牌到手！自己点牌：全塔杀伤涨八成、十二秒，怪先慢三成半。被压时再打！',
-  firstRunHint: '首局：前三波怪潮加密、机关枢加五、起始多四十金、第一座绝学四分之一价、炉火催发转得快——往怪堆里开！第一波十五秒后自转开打。',
+  firstRunHint: '首局：前三波怪潮加密、机关枢加五、开局多四十金、第一座绝学四分之一价、炉火催发转得快——往怪堆里开！第一波十五秒后自动召唤。',
   firstRunSupplyMsg: '首局补给 +{n} 金！',
   dockBuild: '建塔',
   dockUpgrade: '进阶塔',
-  dockSkill: '绝技',
+  dockSkill: '绝技牌',
   dockBuildSub: '点空位',
   dockUpgradeSub: '{name} {n}→{n2}级',
   dockSpecSub: '{name} 绝学',
@@ -390,36 +365,36 @@ const zh: Record<ViewKey, string> = {
   dockSkillCd: '{n}秒后 · 快一倍半',
   dockSkillPrep: '战斗中放 · 快一倍半',
   goldCanBuy: '金币能买：{list}',
-  goldBuyBuild: '建塔{n}',
-  goldBuyUpgrade: '进阶{n}',
-  goldBuySpec: '绝学{n}',
-  goldBuyGlobal: '全塔涨一成 {n}',
+  goldBuyBuild: '建塔{n}金',
+  goldBuyUpgrade: '进阶{n}金',
+  goldBuySpec: '绝学{n}金',
+  goldBuyGlobal: '全塔杀伤涨一成{n}金',
   goldBuyWorkshop: '工坊九十金起',
   coachUpgradeTitle: '进阶比多建一座更划算！',
-  coachUpgradeBody: '点你的{name}再点「进阶」（{c}金）——升到3级启封绝学二选一，改打法，还发一张共鸣牌。',
+  coachUpgradeBody: '点你的{name}再点「进阶」（{c}金）——升到三级，绝学二选一，改打法，还发一张共鸣牌。',
   coachGoUpgrade: '去进阶',
-  coachSkip: '跳过',
+  coachSkip: '略过',
   coachSkillTitle: '绝技已备了！',
   coachSkillBody: '炉火催发：全塔出手快一倍半，持续十秒。往怪堆里开，斩敌还能让它早点回气。',
   coachGoSkill: '开催发',
   coachSpecTitle: '绝学启封！',
-  coachSpecBody: '{name}已到3级。绝学二选一，选定就改打法；第一座绝学还发共鸣牌：自己点牌，全塔杀伤涨八成、十二秒。',
+  coachSpecBody: '{name}已到三级。绝学二选一，选定就改打法；第一座绝学还发共鸣牌：自己点牌，全塔杀伤涨八成、十二秒。',
   coachGoSpec: '去择绝学',
   codexProgress: '{a}/{b} 塔',
   codexNext: '还有{n}样没启封 · 下一个：{name}（再打{r}局）',
   codexAll: '塔已全部启封',
-  towerPath: '进境：1级→2级→3级→绝学 {a} / {b} → 升格五级（560金）',
+  towerPath: '进境：一级→二级→三级→绝学 {a} / {b} → 升格五级（五百六十金）',
   buildSheetGoldNote: '金币还能进阶：点已建的塔可进阶、择绝学、再升格到五级',
   unlockShowcase: '新启封！',
-  sinkHint: '金币有富余——升格一座绝学塔（560金），或点右下「工坊」：押注九十金、护甲一百九十金起、催发岔路一百六十金。',
+  sinkHint: '金币有富余——升格一座绝学塔（五百六十金），或进工坊：押注九十金、护甲一百九十金起、催发岔路一百六十金。',
   evolveBtn: '⬆ 升格五级 · {n} 金',
   evolveTag: '已升格五级',
-  evolveCapReached: '本局升格名额已用完（最多2座）',
+  evolveCapReached: '本局升格名额已用完（至多两座）',
   evolveNeedGold: '再积 {n} 金就能升格',
   evolveSaveGoal: '积金所向：升格{name} {cost}金 · 还差 {n}',
   evolveReady: '可以升格了：{name} {cost}金——点我！',
   towerEvolvedMsg: '{name}升格到五级！',
-  goldBuyEvolve: '升格{n}',
+  goldBuyEvolve: '升格{n}金',
   overchargeMax: '催发已满层',
   statEvolutions: '升格次数',
 };
@@ -430,6 +405,10 @@ export function v(key: ViewKey, vars?: Record<string, string | number>): string 
   }
   if (key === 'lockedAfterRuns' && getLanguage() === 'en' && Number(vars?.n) === 1) {
     return 'Unlocks after 1 run';
+  }
+  if (key === 'lockedAfterRuns' && getLanguage() === 'zh') {
+    const n = Number(vars?.n ?? 0);
+    return `打满${['零','一','二','三','四','五','六','七','八','九','十'][n] ?? n}局启封`;
   }
   let s: string = (getLanguage() === 'zh' ? zh : en)[key] ?? en[key] ?? key;
   if (vars) for (const [k, val] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(val));

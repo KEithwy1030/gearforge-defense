@@ -221,7 +221,7 @@
     overflow-y:auto;min-height:0;padding:2px 4px 10px;scrollbar-width:thin}
   #howto-overlay .panel,#codex-overlay .panel,#mode-overlay .panel{max-height:calc(100dvh - 32px);overflow:hidden}
   #howto-overlay .big-btn,#codex-overlay .big-btn,#mode-overlay .big-btn{flex:0 0 auto}
-  #codex-body{flex:1 1 auto;min-height:0;padding-bottom:14px;-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 26px),transparent)}
+  #codex-body{flex:1 1 auto;min-height:0;padding-bottom:14px;-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 14px),transparent)}
   @media (orientation:portrait){
     #bottom-bar{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
     .game-title{font-size:min(44px,11vw)}
@@ -322,6 +322,68 @@
     #next-wave-btn{font-size:16px}
     #mode-row{grid-template-columns:1fr 1fr}
   }
+
+  /* r5 盲判改单：木纹/宣纸材质（去棕格纹）、红药丸降饱和、金签、紧凑弹窗 */
+  .panel,.sheet,#coach-card,.event-card{
+    background:
+      repeating-linear-gradient(91deg,rgba(255,233,176,.018) 0 3px,transparent 3px 19px),
+      repeating-linear-gradient(178deg,rgba(0,0,0,.10) 0 1px,transparent 1px 34px),
+      radial-gradient(120% 90% at 50% 0%,rgba(246,236,215,.07),transparent 55%),
+      linear-gradient(180deg,#34250f,#231708)!important;
+    border:2px solid #a87f3a!important}
+  .sheet-head{background:linear-gradient(180deg,#3d2a12,#2b1d0b)!important}
+  .big-btn{background:linear-gradient(180deg,#b45a44,#96452f);box-shadow:0 4px 0 #65301f,0 10px 24px rgba(0,0,0,.5)}
+  /* 掌柜荐/可成：金色小签，不用红标 */
+  .build-card .rec-tag{background:linear-gradient(180deg,#ecd28a,#c99a3f);color:#33230a;
+    border:1px solid #ffe9b0;border-radius:3px 12px 3px 12px;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+  .icon-btn .dot{background:linear-gradient(180deg,#ecd28a,#c99a3f);color:#33230a;
+    border:1px solid #ffe9b0;border-radius:3px 12px 3px 12px;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+  /* 局式按钮两行：名一行、价/赏独立一行；锁定统一灰 */
+  #mode-row .mode-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    min-height:60px;padding:9px 10px;border-radius:16px;line-height:1.25}
+  #mode-row .mode-main{font-size:15px;font-weight:900;display:flex;align-items:center;gap:6px}
+  #mode-row .mode-sub{font-size:12px;font-weight:900;color:var(--brass-hi)}
+  #mode-row .mode-btn.locked{background:rgba(86,86,82,.55);color:#a9a49a;border-color:rgba(169,164,154,.38)}
+  #mode-row .mode-btn.locked .mode-sub{color:#8f8a80}
+  #mode-row .mode-btn:disabled{opacity:1}
+  #mode-overlay .panel{width:min(480px,94vw);padding:16px 18px 14px;gap:10px}
+  /* 图鉴：页签一行横滑、条目减高、文本列加宽 */
+  #codex-overlay .panel{width:min(620px,96vw);padding:15px 16px 13px;gap:8px}
+  .codex-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:7px;width:100%;
+    padding:2px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .codex-tabs::-webkit-scrollbar{display:none}
+  .codex-tab{flex:0 0 auto;width:auto;padding:8px 17px;font-size:14px}
+  .codex-row{gap:10px;padding:6px 2px}
+  .codex-row .ds{font-size:12px;line-height:1.38}
+  .codex-row .nm{font-size:14.5px;line-height:1.25}
+  .codex-row.locked-row{opacity:.74}
+  .codex-row button.tag{padding:7px 10px;min-height:38px;font-size:11.5px}
+  #codex-body{padding-bottom:22px}
+  .codex-head-note{padding:2px 2px 5px!important}
+  /* 须知：放宽栏、字号略降、底行留白不被收起遮 */
+  #howto-overlay .panel{width:min(640px,96vw);padding:15px 20px 14px;gap:9px}
+  #howto-body{flex:1 1 auto;font-size:13.5px;line-height:1.58;padding:2px 2px 16px;scroll-padding-bottom:16px}
+  #howto-overlay .big-btn,#codex-overlay .big-btn,#mode-overlay .big-btn{font-size:19px;padding:11px 40px}
+  /* 调理/暂歇按内容收高 */
+  #settings-overlay .panel{width:min(400px,94vw);padding:15px 20px 14px;gap:8px}
+  #pause-overlay .panel{width:min(380px,94vw);padding:15px 20px 14px;gap:9px}
+  #settings-overlay .big-btn,#pause-overlay .big-btn{font-size:19px;padding:11px 40px}
+  .setting-row{min-height:46px}
+  .setting-row .ghost-btn{padding:8px 20px}
+  /* 收局下一个启封行高放开不裁 */
+  #settlement-body{padding-bottom:16px;line-height:1.55}
+  .gf-next{line-height:1.5!important;padding:2px 0;overflow-wrap:break-word}
+  /* 移动标题屏减负：主按钮唯一焦点，图标钮收小收淡 */
+  @media (max-width:560px){
+    #title-overlay{padding:16px 14px calc(18px + env(safe-area-inset-bottom))}
+    #start-btn{font-size:25px;padding:16px 58px;border:2px solid rgba(255,233,176,.75)}
+    .icon-btn{width:54px;height:54px;opacity:.94}
+    .icon-btn svg{width:22px;height:22px}
+    .title-row{gap:9px}
+    #codex-overlay .panel,#howto-overlay .panel{padding:13px 13px 12px}
+    .codex-tab{padding:8px 14px}
+    #mode-row .mode-btn{min-height:58px}
+  }
 </style>
 </head>
 <body>
@@ -348,8 +410,8 @@
 
   <div id="bottom-bar">
     <div id="gate-btns">
-      <button id="gate-a-btn" class="gate-btn">甲门 🔒<small>190金·赏金多给</small></button>
-      <button id="gate-b-btn" class="gate-btn">乙门 🔒<small>280金·赏金多给</small></button>
+      <button id="gate-a-btn" class="gate-btn">甲门<small>190金·多赏</small></button>
+      <button id="gate-b-btn" class="gate-btn">乙门<small>280金·多赏</small></button>
     </div>
     <button id="next-wave-btn">Call Wave 1<small></small></button>
     <div id="skill-btns">
@@ -485,6 +547,6 @@
 <div id="toast"></div>
 <script type="module" src="/src/main.ts"></script>
 <!-- kaimo-portal-backlink: self-hosted only, hidden on platform builds -->
-<script>(function(){var h=location.hostname;if(!(h.endsWith(".pages.dev")||h.endsWith("kaimomedia.com")||h==="localhost"||h==="127.0.0.1"))return;var q=new URLSearchParams(location.search).get("lang");var zh=q?q.indexOf("zh")===0:(navigator.language||"").indexOf("zh")===0;var a=document.createElement("a");a.id="kaimo-more-games";a.href=zh?"https://games.kaimomedia.com/zh/":"https://games.kaimomedia.com/";a.textContent=zh?"\u53e6\u5bfb\u597d\u5c40":"More games";a.target="_blank";a.rel="noopener";a.style.cssText="position:fixed;right:8px;bottom:8px;z-index:2147483647;font:12px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.35);padding:3px 8px;border-radius:999px;text-decoration:none;opacity:.75";function place(){var hud=document.getElementById("hud");var inGame=hud&&hud.classList.contains("on");var modal=document.querySelector(".overlay.on:not(#title-overlay)");if(inGame){var panel=document.querySelector("#pause-overlay .panel");if(panel&&a.parentNode!==panel){panel.appendChild(a);}a.style.cssText="position:static;font:14px/1.4 system-ui,sans-serif;color:#ffe9b0;background:rgba(0,0,0,.35);padding:8px 18px;border-radius:999px;text-decoration:none;opacity:.95";a.style.display=document.getElementById("pause-overlay").classList.contains("on")?"":"none";return;}if(modal){a.style.display="none";return;}if(a.parentNode!==document.body)document.body.appendChild(a);a.style.cssText="position:fixed;right:8px;bottom:8px;z-index:2147483647;font:12px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.35);padding:3px 8px;border-radius:999px;text-decoration:none;opacity:.75";a.style.display="";}document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(a);place();setInterval(place,600);});})();</script>
+<script>(function(){var h=location.hostname;if(!(h.endsWith(".pages.dev")||h.endsWith("kaimomedia.com")||h==="localhost"||h==="127.0.0.1"))return;var q=new URLSearchParams(location.search).get("lang");var zh=q?q.indexOf("zh")===0:(navigator.language||"").indexOf("zh")===0;var a=document.createElement("a");a.id="kaimo-more-games";a.href=zh?"https://games.kaimomedia.com/zh/":"https://games.kaimomedia.com/";a.textContent=zh?"\u53e6\u5bfb\u597d\u5c40":"More games";a.target="_blank";a.rel="noopener";a.style.cssText="position:fixed;"+(window.innerWidth<560?"left:14px;bottom:14px":"right:18px;bottom:18px")+";z-index:2147483647;font:12px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.35);padding:6px 13px;border-radius:999px;text-decoration:none;opacity:.75";function place(){var hud=document.getElementById("hud");var inGame=hud&&hud.classList.contains("on");var modal=document.querySelector(".overlay.on:not(#title-overlay)");if(inGame){var panel=document.querySelector("#pause-overlay .panel");if(panel&&a.parentNode!==panel){panel.appendChild(a);}a.style.cssText="position:static;font:14px/1.4 system-ui,sans-serif;color:#ffe9b0;background:rgba(0,0,0,.35);padding:8px 18px;border-radius:999px;text-decoration:none;opacity:.95";a.style.display=document.getElementById("pause-overlay").classList.contains("on")?"":"none";return;}if(modal){a.style.display="none";return;}if(a.parentNode!==document.body)document.body.appendChild(a);a.style.cssText="position:fixed;"+(window.innerWidth<560?"left:14px;bottom:14px":"right:18px;bottom:18px")+";z-index:2147483647;font:12px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.35);padding:6px 13px;border-radius:999px;text-decoration:none;opacity:.75";a.style.display="";}document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(a);place();setInterval(place,600);});})();</script>
 </body>
 </html>

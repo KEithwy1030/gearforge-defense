@@ -184,7 +184,20 @@ function refreshTexts(): void {
     $('howto-label').textContent = zhLbl ? '须知' : 'How to';
     $('settings-label').textContent = zhLbl ? '调理' : 'Settings';
   }
-  $('howto-body').textContent = v('howtoBody');
+  { // r6 须知拆图+短句：首行目标图、每条配本物小图，前4条直显、其余折叠，不整屏墙
+    const lines = v('howtoBody').split('\n').filter(Boolean);
+    const icons = ['tower-cannon', 'icon-coin', 'decor-gears', 'icon-skill-overdrive',
+      'upgrade-banner', 'tower-furnace', 'decor-crates', 'upgrade-halo', 'decor-lamp'];
+    const row = (line: string, i: number) =>
+      `<div class="howto-row"><span class="howto-ic" style="background-image:url(assets/${icons[i] ?? 'decor-lamp'}.png)"></span>`
+      + `<span>${line.replace(/^•\s*/, '')}</span></div>`;
+    const body = lines.slice(1);
+    $('howto-body').innerHTML =
+      `<div class="howto-hero"><span class="howto-ic" style="background-image:url(assets/core-heart.png)"></span><span>${lines[0] ?? ''}</span></div>`
+      + body.slice(0, 4).map(row).join('')
+      + `<details class="howto-more"><summary>${getLanguage() === 'zh' ? '进阶须知 · 点开看' : 'Advanced · tap to open'}</summary>`
+      + body.slice(4).map((l, i) => row(l, i + 4)).join('') + '</details>';
+  }
   $('settings-fx-label').textContent = v('fxQuality');
   $('settings-fx-btn').textContent =
     profile.settings.fxQuality === 'high' ? v('fxHigh')
@@ -265,9 +278,9 @@ function renderModeRow(): void {
   // 挑战铭纹开关：启封后可多选叠加（移速/精锐换赏金），未启封锁定展示
   const affixes = [
     { id: 'affixSwift', label: getLanguage() === 'zh' ? '疾风锈甲潮' : 'Swift Rust',
-      sub: getLanguage() === 'zh' ? '赏金多三成' : '+30% bounty' },
+      sub: '+30% ' + (getLanguage() === 'zh' ? '赏金' : 'bounty') },
     { id: 'affixElite', label: getLanguage() === 'zh' ? '精锐锈甲潮' : 'Elite Rust',
-      sub: getLanguage() === 'zh' ? '赏金多三成半' : '+35% bounty' },
+      sub: '+35% ' + (getLanguage() === 'zh' ? '赏金' : 'bounty') },
   ];
   for (const a of affixes) {
     const locked = !profile.unlocks.includes(`affix:${a.id}`);
@@ -295,7 +308,7 @@ function dailySeed(): number {
 }
 
 function startRun(): void {
-  if (!scene.isLoaded) { pendingStart = true; toast(v('loadingAssets', { n: getLanguage() === 'zh' ? 0 : 0 })); return; }
+  if (!scene.isLoaded) { pendingStart = true; toast(v('loadingAssets', { n: 0 })); return; }
   audio.unlock();
   audio.playSfx('wave');
   audio.setMusicIntensity(0.35);
@@ -593,7 +606,7 @@ function shareModal(shareText: string, kind: 'revive' | 'double' | 'airdrop' = '
         : v('shareTitle');
     $('share-body').textContent = kind === 'revive'
       ? (zhShare
-        ? '把游戏分享给朋友，分享完成后机关枢回八点、场上傀儡荡平、再补一百金。取消分享，不续命。'
+        ? '把游戏分享给朋友，分享完成后机关枢回8点、场上傀儡荡平、再补100金。取消分享，不续命。'
         : 'Share the game with a friend. On completion the core returns to 8, the field clears, and you gain 100 gold. Cancelling gives no revive.')
       : kind === 'double'
         ? (zhShare
@@ -797,7 +810,7 @@ const game = new Phaser.Game({
   banner: false,
   type: new URLSearchParams(location.search).get('renderer') === 'webgl' ? Phaser.AUTO : Phaser.CANVAS,
   parent: 'app',
-  backgroundColor: '#14100c',
+  transparent: true, // r6 加载期透出地图底图，不黑场
   scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
   scene: [],
 });
@@ -807,7 +820,7 @@ game.scene.add('game', scene, true, {
     onLoadProgress: (p: number) => {
       const btn = $('start-btn') as HTMLButtonElement;
       btn.disabled = false; // 首屏可点：点击排队，加载完自转开局
-      btn.textContent = v('loadingAssets', { n: getLanguage() === 'zh' ? Math.round(p * 10) : Math.round(p * 100) });
+      btn.textContent = v('loadingAssets', { n: Math.round(p * 100) });
     },
     onLoaded: () => {
       const btn = $('start-btn') as HTMLButtonElement;

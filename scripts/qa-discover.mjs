@@ -1072,7 +1072,7 @@ async function main() {
       `stacks ${before.globalOvercharge}->${s.globalOvercharge} gold ${before.gold}->${s.gold}`);
     // 工坊内快速强化一键 300 卡
     before = s;
-    await clickByText(page, '#build-cards .build-card', '急炼', 'workshop:quick-card');
+    await clickByText(page, '#build-cards .build-card', '一键花300金', 'workshop:quick-card');
     s = await st(page);
     check('workshop quick-boost card spends 0<spent<=320',
       s.gold < before.gold && before.gold - s.gold <= 320,

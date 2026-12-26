@@ -461,6 +461,17 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
    * 深压解除（≤1 且核心>35%）退出。清波退出在 clearWave 里。 */
   function updateDesperate(events: SimEvent[]): void {
     if (state.phase !== 'combat' || state.coreHp <= 0) return;
+    // r6 守卫：无塔漏怪不触发绝境反杀（没建塔被压不算反杀局）；塔卖光则本段静默作废
+    if (state.towers.length === 0) {
+      desperateDeepTimer = 0;
+      if (state.desperate) {
+        state.desperate = false;
+        state.desperateEpisodeKills = 0;
+        state.desperateEpisodeBonusGold = 0;
+        events.push({ type: 'desperateEnded', wave: state.wave, kills: 0 });
+      }
+      return;
+    }
     desperateCooldownLeft = Math.max(0, desperateCooldownLeft - DT);
     const deep = updateDeepPressure();
     if (!state.desperate) {
@@ -1384,8 +1395,9 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         if (state.skillCooldowns.overload > 0) return reject(action, 'on cooldown');
         // 绝境判定：核心 ≤35% 或深压 ≥5 -> 14 秒出手快慢 ×3（常态 10 秒 ×2.5）
         const deep = updateDeepPressure();
-        const desperate = state.coreHp <= state.coreHpMax * OVERLOAD_DESPERATE_CORE_FRACTION
-          || deep >= DEEP_PRESSURE_THRESHOLD;
+        const desperate = state.towers.length > 0
+          && (state.coreHp <= state.coreHpMax * OVERLOAD_DESPERATE_CORE_FRACTION
+          || deep >= DEEP_PRESSURE_THRESHOLD);
         const normalDuration = balance.skills.overload.duration
           + (state.overloadBranch === 'duration' ? OVERLOAD_BRANCH_DURATION_BONUS : 0);
         state.overloadLeft = desperate

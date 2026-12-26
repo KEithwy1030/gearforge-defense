@@ -606,6 +606,20 @@ function unitTests(): void {
     && deepDespSim.state.stats.desperateComebacks === 0,
     `entered=${deepEntered} ended=${deepEnded} comeback=${deepComeback}`);
 
+  // r6 守卫：无塔漏怪（核心跌破35%+深压）不触发绝境/反杀
+  const noTowerSim = createSim({ ...cfg, balance: despBalance, firstRun: false }, 83);
+  let noTowerEntered = false;
+  for (let w = 0; w < 3 && noTowerSim.state.phase !== 'lost'; w++) {
+    noTowerSim.dispatch({ type: 'callWaveEarly' });
+    for (let i = 0; i < 30 * 120 && noTowerSim.state.phase === 'combat'; i++) {
+      for (const ev of noTowerSim.step()) if (ev.type === 'desperateEntered') noTowerEntered = true;
+    }
+  }
+  check('desperate guard: no towers leaking never enters desperation/comeback',
+    !noTowerEntered && (noTowerSim.state.stats.desperateEntries ?? 0) === 0
+    && noTowerSim.state.stats.desperateComebacks === 0 && !noTowerSim.state.desperate,
+    `entered=${noTowerEntered} entries=${noTowerSim.state.stats.desperateEntries} core=${noTowerSim.state.coreHp}/${noTowerSim.state.coreHpMax} wave=${noTowerSim.state.wave}`);
+
   // 绝境反杀轮②：遗物⑨绝境之心（赏金+100%+反杀发牌）/ 遗物⑩三度进化（上限3）
   const relicDespSim = createSim(
     { ...cfg, balance: despBalance, firstRun: false, relicId: 'relicDesperate' }, 83);

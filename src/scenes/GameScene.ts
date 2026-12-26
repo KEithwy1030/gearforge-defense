@@ -137,6 +137,7 @@ export class GameScene extends Phaser.Scene {
   private towerC!: Phaser.GameObjects.Container;
   private enemyC!: Phaser.GameObjects.Container;
   private projC!: Phaser.GameObjects.Container;
+  private gateC!: Phaser.GameObjects.Container; // r6 门牌层：压在塔/怪之上，桌面甲门不被塔盖
   private fxC!: Phaser.GameObjects.Container;
   private screenC!: Phaser.GameObjects.Container;
   private coreSprite: Phaser.GameObjects.Sprite | null = null;
@@ -216,7 +217,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.cameras.main.setBackgroundColor('#14100c');
+    this.cameras.main.setBackgroundColor('rgba(34,49,46,0)');
     // 缺图自愈：生成占位纹理，绝不因素材失败冻结（星尘守卫教训）
     for (const key of [...TOWER_ASSETS, ...FIRST_ENEMY_ASSETS, 'core-heart', ...SINGLE_ASSETS]) {
       if (!this.textures.exists(key)) {
@@ -242,8 +243,9 @@ export class GameScene extends Phaser.Scene {
     this.towerC = this.add.container(0, 0);
     this.enemyC = this.add.container(0, 0);
     this.projC = this.add.container(0, 0);
+    this.gateC = this.add.container(0, 0);
     this.fxC = this.add.container(0, 0);
-    this.boardC.add([this.staticC, this.rangeG, this.selectG, this.towerC, this.enemyC, this.projC, this.fxC]);
+    this.boardC.add([this.staticC, this.rangeG, this.selectG, this.towerC, this.enemyC, this.projC, this.gateC, this.fxC]);
     this.dangerG = this.add.graphics().setDepth(5);
     this.fxC.add(this.dangerG);
     this.screenC = this.add.container(0, 0).setDepth(50);
@@ -327,8 +329,9 @@ export class GameScene extends Phaser.Scene {
   private layout(): void {
     const w = this.scale.width, h = this.scale.height;
     this.portrait = h > w;
-    const topReserve = this.portrait ? 54 : 60;
-    const bottomReserve = this.portrait ? 96 : 104;
+    const topReserve = this.portrait ? 52 : 60;
+    // r6 竖屏战斗棋盘让开底部三卡+底栏：底行机关枢完整露出（预览屏保持大棋盘）
+    const bottomReserve = this.portrait ? (this.preview ? 96 : 202) : 104;
     const colsAcross = this.portrait ? ROWS : COLS;
     const rowsDown = this.portrait ? COLS : ROWS;
     this.cell = Math.floor(Math.min(w / colsAcross, (h - topReserve - bottomReserve) / rowsDown));
@@ -363,6 +366,7 @@ export class GameScene extends Phaser.Scene {
     if (!force && key === this.gateStateKey) return;
     this.gateStateKey = key;
     this.staticC.removeAll(true);
+    this.gateC?.removeAll(true);
     this.backdropGears = []; this.lampGlows = []; this.flowDots = [];
     const { width: w, height: h } = this.scale;
     const bw = (this.portrait ? ROWS : COLS) * this.cell;
@@ -466,8 +470,8 @@ export class GameScene extends Phaser.Scene {
       const gateCx = this.px((c0 + c1) / 2, (r0 + r1) / 2);
       const gateCy = this.py((c0 + c1) / 2, (r0 + r1) / 2);
       // r5 门牌与锁错开：牌在左、锁在牌与齿轮之间留空，门字全露（竖屏）；横屏牌在上、锁在牌右
-      const labelX = this.portrait ? gateCx - this.cell * 1.28 : gateCx - this.cell * 0.34;
-      const labelY = this.portrait ? gateCy - this.cell * 0.88 : gateCy - this.cell * 0.95; // r5 竖屏门牌上移，敌潮经过不盖字
+      const labelX = this.portrait ? gateCx - this.cell * 1.28 : gateCx - this.cell * 0.82;
+      const labelY = this.portrait ? gateCy - this.cell * 0.88 : gateCy - this.cell * 1.04; // r6 门牌在塔层之上且左移上移
       if (!open) { // 锁图标：黄铜锁体+锁梁（不用 emoji），与门牌留一字空
         const lx = labelX + this.cell * (this.portrait ? (getLanguage() === 'zh' ? 0.78 : 1.08) : 0.85);
         const ly = labelY;
@@ -476,9 +480,9 @@ export class GameScene extends Phaser.Scene {
           .strokeRoundedRect(lx - this.cell * 0.09, ly - this.cell * 0.2, this.cell * 0.18, this.cell * 0.2, 5);
         lg.fillStyle(0xd9a441, 1).fillRoundedRect(lx - this.cell * 0.14, ly - this.cell * 0.05, this.cell * 0.28, this.cell * 0.24, 4);
         lg.fillStyle(0x2a1a08, 1).fillCircle(lx, ly + this.cell * 0.06, Math.max(2, this.cell * 0.045));
-        bake.add(lg);
+        this.gateC.add(lg);
       }
-      bake.add(this.add.text(labelX, labelY,
+      this.gateC.add(this.add.text(labelX, labelY,
         getLanguage() === 'zh' ? (open ? `${g === 'A' ? '甲' : '乙'}门开` : `${g === 'A' ? '甲' : '乙'}门`)
           : (open ? `Gate ${g === 'A' ? 'Jia' : 'Yi'} open` : `Gate ${g === 'A' ? 'Jia' : 'Yi'}`), {
           fontFamily: '"Noto Sans SC",sans-serif', fontSize: `${Math.max(11, this.cell * 0.27)}px`,
@@ -833,6 +837,7 @@ export class GameScene extends Phaser.Scene {
     this.coreCell = [MAPS[config.mapId].core.x, MAPS[config.mapId].core.y];
     this.sim = createGameSim(config, seed);
     this.preview = false;
+    this.layout();
     this.paused = false;
     this.prepGraceWave = -1;
     this.acc = 0;
@@ -850,6 +855,7 @@ export class GameScene extends Phaser.Scene {
     this.currentMap = 'sCurve';
     this.coreCell = CORE_CELL;
     this.preview = true;
+    this.layout();
     this.clearEntities();
     this.gateStateKey = '';
     this.drawStatic(true);
@@ -1572,8 +1578,8 @@ export class GameScene extends Phaser.Scene {
             const burstTier = performance.now() < this.comebackUntil;
             const critSize = Math.min(64, 36 + ev.amount / 14) * (state.wave >= 8 ? 1.18 : state.wave >= 5 ? 1.08 : 1)
               * (burstTier ? 1.4 : 1);
-            this.floater(hx + (Math.random() - 0.5) * 18, hy - this.cell * 0.26,
-              `${Math.round(ev.amount)}!`, '#ffd75d', critSize, { life: 1150, pop: 0.7, prio: true });
+            if (Math.round(ev.amount) >= 1) this.floater(hx + (Math.random() - 0.5) * 18, hy - this.cell * 0.26,
+              `${Math.round(ev.amount)}!`, '#ffd75d', critSize, { life: 1150, pop: 0.7, prio: true }); // r6 0点杀伤不报
           } else if (hitFxBatch < 16) {
             hitFxBatch++;
             // 命中火花按杀伤×敌人等级分级：小怪轻火花，精锐/Boss 受击明显更重

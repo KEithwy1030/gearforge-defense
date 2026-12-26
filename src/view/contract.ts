@@ -134,14 +134,14 @@ export type PlayerAction =
   | { type: 'build'; kind: TowerKind; col: number; row: number }
   | { type: 'upgrade'; towerId: number }
   | { type: 'chooseSpec'; towerId: number; spec: SpecId }
-  /** 绝学升格五级：4 级绝学塔花 350–500 金升格，每局最多 2 座。 */
+  /** 绝学升格5级：4 级绝学塔花 350–500 金升格，每局最多 2 座。 */
   | { type: 'evolve'; towerId: number }
   | { type: 'sell'; towerId: number }
   | { type: 'setTargetMode'; towerId: number; mode: TargetMode }
   | { type: 'callWaveEarly' }
   | { type: 'toggleGate'; gate: 'A' | 'B' }
   | { type: 'useOverload' }
-  /** 激活一张共鸣牌：全塔杀伤 ×1.8 持续 12 秒 + 全场滞行 35% 2.5 秒（战斗中手动放牌）。 */
+  /** 激活1张共鸣牌：全塔杀伤 ×1.8 持续 12 秒 + 全场滞行 35% 2.5 秒（战斗中手动放牌）。 */
   | { type: 'useResonance' }
   | { type: 'useArcStrike'; x: number; y: number }
   | { type: 'chooseEvent'; eventId: string }
@@ -150,7 +150,7 @@ export type PlayerAction =
   | { type: 'grantAirdrop' }
   | { type: 'overcharge'; towerId: number }
   | { type: 'overchargeAll' }
-  /** 工坊出口：机关枢护甲（上限+4/回复+3，上限 8 层）/ 催发岔路二选一 / 赏金押注。 */
+  /** 工坊出口：机关枢护甲（上限+4/回复+3，上限 8 层）/ 催发岔路2选1 / 赏金押注。 */
   | { type: 'buyCorePlating' }
   | { type: 'chooseOverloadBranch'; branch: 'duration' | 'rapid' }
   | { type: 'placeWager' }
@@ -251,42 +251,42 @@ export const TOWERS: TowerDisplay[] = [
   { kind: 'rivet', asset: 'tower-cannon', costs: [50, 27, 56, 120, 120], range: [2.6, 2.7, 2.8, 2.8], unlockRun: 0,
     name: { en: 'Repeating Crossbow', zh: '连弩塔' }, desc: { en: 'Cheap fast shots. +40% vs flyers.', zh: '便宜快射\n打飞禽更疼' },
     specA: { en: 'Twin Crossbows', zh: '双弩' }, specB: { en: 'Piercing Bolts', zh: '破甲矢' },
-    specADesc: { en: 'Hits two targets — swarm clear.', zh: '同时打两个目标，清群。' },
-    specBDesc: { en: 'Ignores armor, 20% crit ×3 — anti-armor.', zh: '无视护甲，每五发一记会心、三倍伤，打重甲。' } },
+    specADesc: { en: 'Hits two targets — swarm clear.', zh: '同时打2个目标，清群。' },
+    specBDesc: { en: 'Ignores armor, 20% crit ×3 — anti-armor.', zh: '无视护甲，每5发1次会心、3倍杀伤，打重甲。' } },
   { kind: 'mortar', asset: 'tower-mortar', costs: [100, 48, 88, 160, 160], range: [3.4, 3.5, 3.6, 3.6], unlockRun: 0,
     name: { en: 'Mortar', zh: '霹雳炮' }, desc: { en: 'Splash damage. Cannot hit flyers.', zh: '溅射一片\n打不到飞禽' },
     specA: { en: 'Cluster Shells', zh: '子母弹' }, specB: { en: 'Concussion', zh: '震天雷' },
-    specADesc: { en: 'Four sub-shells — swarm coverage.', zh: '四枚子弹散布，清群覆盖。' },
-    specBDesc: { en: 'Hits stun for 1.0s — control when behind.', zh: '命中昏厥一秒，落后保命。' } },
+    specADesc: { en: 'Four sub-shells — swarm coverage.', zh: '4枚子弹散布，清群覆盖。' },
+    specBDesc: { en: 'Hits stun for 1.0s — control when behind.', zh: '命中昏厥1秒，落后保命。' } },
   { kind: 'cryo', asset: 'tower-frost', costs: [60, 34, 64, 140, 140], range: [2.4, 2.5, 2.6, 2.6], unlockRun: 0,
-    name: { en: 'Frost Talisman', zh: '冰符塔' }, desc: { en: 'Slows +10% damage taken.', zh: '拖慢敌人\n让它多受一成伤' },
+    name: { en: 'Frost Talisman', zh: '冰符塔' }, desc: { en: 'Slows +10% damage taken.', zh: '拖慢敌人\n易伤+10%' },
     specA: { en: 'Deep Freeze', zh: '冰封千里' }, specB: { en: 'Frost Seal', zh: '霜印' },
-    specADesc: { en: 'Every 3rd shot freezes — hold the line.', zh: '每第三发冻结，落后保命。' },
-    specBDesc: { en: 'Slowed enemies take +35% damage.', zh: '被拖慢者多受三成半伤，放大队友。' } },
+    specADesc: { en: 'Every 3rd shot freezes — hold the line.', zh: '每3发冻结，落后保命。' },
+    specBDesc: { en: 'Slowed enemies take +35% damage.', zh: '被拖慢者多受35%伤，放大队友。' } },
   { kind: 'tesla', asset: 'tower-arc', costs: [100, 54, 104, 180, 180], range: [2.7, 2.8, 2.9, 2.9], unlockRun: 0,
     name: { en: 'Thunder Talisman', zh: '雷符塔' }, desc: { en: 'Lightning chains. +60% vs flyers (anti-air).', zh: '闪电连锁\n打飞禽更疼' },
     specA: { en: 'Heavenly Thunder', zh: '天雷引' }, specB: { en: 'Thunder Seal Burst', zh: '雷印爆裂' },
-    specADesc: { en: 'Chains up to 8 targets — anti-air swarm clear.', zh: '连锁多达八跳，打飞禽清群。' },
-    specBDesc: { en: '5 thunder seals explode for 180.', zh: '叠五层雷印引爆一百八十伤，专打精锐。' } },
+    specADesc: { en: 'Chains up to 8 targets — anti-air swarm clear.', zh: '连锁多达8跳，打飞禽清群。' },
+    specBDesc: { en: '5 thunder seals explode for 180.', zh: '叠5层雷印引爆180杀伤，专打精锐。' } },
   { kind: 'sniper', asset: 'tower-sniper', costs: [110, 61, 120, 200, 200], range: [4.6, 4.9, 5.2, 5.2], unlockRun: 1,
-    name: { en: 'Arbalest', zh: '神臂弩' }, desc: { en: 'Huge range. Every 4th shot crits ×2.5.', zh: '及远极广\n四发一会心' },
+    name: { en: 'Arbalest', zh: '神臂弩' }, desc: { en: 'Huge range. Every 4th shot crits ×2.5.', zh: '及远极广\n每4发会心' },
     specA: { en: 'Piercing Bolt', zh: '贯穿矢' }, specB: { en: 'Executioner', zh: '处决' },
     specADesc: { en: 'Pierces a whole line.', zh: '贯穿直线全部敌人。' },
-    specBDesc: { en: 'Executes below 30% HP; +450 vs bosses.', zh: '处决气血剩三成以下的敌人，对首领额外加四百五十伤。' } },
+    specBDesc: { en: 'Executes below 30% HP; +450 vs bosses.', zh: '处决气血剩30%以下的敌人，对首领额外加450杀伤。' } },
   { kind: 'furnace', asset: 'tower-furnace', costs: [80, 48, 88, 150, 150], range: [0, 0, 0, 0], unlockRun: 4,
-    name: { en: 'Furnace', zh: '熔炉' }, desc: { en: 'Pays gold after every wave. Max 3.', zh: '每波产金\n最多三座' },
+    name: { en: 'Furnace', zh: '熔炉' }, desc: { en: 'Pays gold after every wave. Max 3.', zh: '每波产金\n至多3座' },
     specA: { en: 'Compound Furnace', zh: '利滚利熔炉' }, specB: { en: 'Slag Cannon', zh: '熔渣炮' },
-    specADesc: { en: 'Interest 4%, cap 20.', zh: '利钱每百金四金，最多二十金。' },
+    specADesc: { en: 'Interest 4%, cap 20.', zh: '利钱每100金4金，最多20金。' },
     specBDesc: { en: 'Stops paying, becomes a splash cannon.', zh: '停发产出，改造成溅射炮。' } },
   { kind: 'beacon', asset: 'tower-aura', costs: [90, 54, 96, 160, 160], range: [2.2, 2.4, 2.6, 2.8], unlockRun: 5,
     name: { en: 'Beacon Tower', zh: '烽火台' }, desc: { en: 'Nearby towers fire faster.', zh: '友方塔\n出手变快' },
     specA: { en: 'War Drum', zh: '战鼓' }, specB: { en: 'Shock Drum', zh: '震鼓' },
-    specADesc: { en: 'Also +15% range for allies.', zh: '友方及远多一成半。' },
+    specADesc: { en: 'Also +15% range for allies.', zh: '友方及远多15%。' },
     specBDesc: { en: 'Drumbeats stun nearby enemies.', zh: '鼓声震昏周围敌人。' } },
 ];
 export const towerDisplay = (k: TowerKind): TowerDisplay => TOWERS.find((t) => t.kind === k)!;
 
-// ---------------- 绝学升格五级（后期大额消费，价格/上限与 sim balance 同源） ----------------
+// ---------------- 绝学升格5级（后期大额消费，价格/上限与 sim balance 同源） ----------------
 export interface EvolutionDisplay {
   name: { en: string; zh: string };
   /** 升格后规则变化（按绝学 A/B 分开写，数字与 sim 实现一致） */
@@ -295,61 +295,61 @@ export interface EvolutionDisplay {
 }
 export const EVOLUTIONS: Record<TowerKind, EvolutionDisplay> = {
   rivet: { name: { en: 'Ascended Crossbow', zh: '升格连弩' },
-    ruleA: { en: 'Hits 3 targets at once.', zh: '同时打三个目标。' },
-    ruleB: { en: 'Crit ×3 every 4th shot, still pierces armor.', zh: '每第四发会心三倍，仍无视护甲。' } },
+    ruleA: { en: 'Hits 3 targets at once.', zh: '同时打3个目标。' },
+    ruleB: { en: 'Crit ×3 every 4th shot, still pierces armor.', zh: '每4发会心3倍，仍无视护甲。' } },
   mortar: { name: { en: 'Ascended Mortar', zh: '升格霹雳炮' },
-    ruleA: { en: 'Five cluster sub-shells.', zh: '子母弹四枚变五枚。' },
-    ruleB: { en: 'Concussion stun 1.0s → 1.35s.', zh: '震天雷昏厥一秒延至一秒又小半。' } },
+    ruleA: { en: 'Five cluster sub-shells.', zh: '子母弹4枚变5枚。' },
+    ruleB: { en: 'Concussion stun 1.0s → 1.35s.', zh: '震天雷昏厥1秒延至1.35秒。' } },
   cryo: { name: { en: 'Ascended Frost', zh: '升格冰符' },
-    ruleA: { en: 'Freezes every 2nd shot.', zh: '每第二发冻结（原第三发）。' },
-    ruleB: { en: 'Frost Seal vulnerability +35% → +50%.', zh: '霜印易伤由三成半涨到五成。' } },
+    ruleA: { en: 'Freezes every 2nd shot.', zh: '每2发冻结（原每3发）。' },
+    ruleB: { en: 'Frost Seal vulnerability +35% → +50%.', zh: '霜印易伤由35%涨到50%。' } },
   tesla: { name: { en: 'Ascended Talisman', zh: '升格雷符' },
-    ruleA: { en: 'Chains up to 14 targets.', zh: '连锁八跳变十四跳。' },
-    ruleB: { en: 'Thunder seal explodes at 4 stacks for 240, wider.', zh: '雷印四层引爆二百四十伤，范围更大。' } },
+    ruleA: { en: 'Chains up to 14 targets.', zh: '连锁8跳变14跳。' },
+    ruleB: { en: 'Thunder seal explodes at 4 stacks for 240, wider.', zh: '雷印4层引爆240杀伤，范围更大。' } },
   sniper: { name: { en: 'Ascended Arbalest', zh: '升格神臂弩' },
-    ruleA: { en: 'Pierce decay 0.85 → 0.92, crit every 3rd shot.', zh: '穿透衰减大减，每第三发会心。' },
-    ruleB: { en: 'Executes below 40% HP; +700 vs bosses/elites.', zh: '处决线由三成涨到四成，对首领与精锐额外加七百伤。' } },
+    ruleA: { en: 'Pierce decay 0.85 → 0.92, crit every 3rd shot.', zh: '穿透衰减大减，每3发会心。' },
+    ruleB: { en: 'Executes below 40% HP; +700 vs bosses/elites.', zh: '处决线由30%涨到40%，对首领与精锐额外加700杀伤。' } },
   furnace: { name: { en: 'Ascended Furnace', zh: '升格熔炉' },
-    ruleA: { en: 'Interest 6%, cap 30.', zh: '利钱每百金四金变六金，最多二十金变三十金。' },
-    ruleB: { en: 'Slag shells also slow 30% for 1.5s.', zh: '熔渣弹附带拖慢三成，持续一秒半。' } },
+    ruleA: { en: 'Interest 6%, cap 30.', zh: '利钱每100金4金变6金，最多20金变30金。' },
+    ruleB: { en: 'Slag shells also slow 30% for 1.5s.', zh: '熔渣弹附带拖慢30%，持续1.5秒。' } },
   beacon: { name: { en: 'Ascended Beacon', zh: '升格烽火台' },
-    ruleA: { en: 'Stronger, wider aura (+30% aura, +0.3 radius).', zh: '光环更强更广，威力涨三成，范围再大一圈。' },
-    ruleB: { en: 'Drumbeat every 5s, stun 1.2s, skills -3s.', zh: '震鼓七秒变五秒、昏厥一秒又小半、绝技回气减三秒。' } },
+    ruleA: { en: 'Stronger, wider aura (+30% aura, +0.3 radius).', zh: '光环更强更广，威力涨30%，范围再大一圈。' },
+    ruleB: { en: 'Drumbeat every 5s, stun 1.2s, skills -3s.', zh: '震鼓7秒变5秒、昏厥1.35秒、绝技回气减3秒。' } },
 };
 export const evolutionDisplay = (k: TowerKind): EvolutionDisplay => EVOLUTIONS[k];
-/** 升格通用收益文案（HUD 入口/积金所向共用）。 */
+/** 升格通用收益文案（HUD 入口/攒钱目标共用）。 */
 export const EVOLUTION_COMMON = {
   en: 'Power up (mortar ×1.2, others ×1.45), range +0.2, new rule. Max 2 per run.',
-  zh: '威力大涨（霹雳炮多两成、其余多四成半），及远再扩小半格，打法亦变。每局至多两座。',
+  zh: '威力大涨（霹雳炮多20%、其余多45%），及远+0.2格，打法亦变。每局至多2座。',
 };
 
 export interface EnemyDisplay { asset: string; size: number; name: { en: string; zh: string }; desc: { en: string; zh: string } }
 export const ENEMIES: Record<EnemyKind, EnemyDisplay> = {
   scrapper: { asset: 'enemy-scrap', size: 56, name: { en: 'Scrapper', zh: '铁甲傀儡' }, desc: { en: 'Basic ground puppet.', zh: '基础地面兵。' } },
   runner: { asset: 'enemy-wheel', size: 64, name: { en: 'Runner', zh: '疾行傀儡' }, desc: { en: 'Fast and fragile. Mortars miss it.', zh: '疾行而气血薄，霹雳炮打不中。' } },
-  plated: { asset: 'enemy-tank', size: 88, name: { en: 'Plated Brute', zh: '重甲傀儡' }, desc: { en: 'Armor: -3 damage per hit (min 1). Elite armored: +6 more. Piercing ignores it.', zh: '护甲：每发减伤三点（至少一点）；精锐重甲再减六点。破甲矢无视护甲。' } },
+  plated: { asset: 'enemy-tank', size: 88, name: { en: 'Plated Brute', zh: '重甲傀儡' }, desc: { en: 'Armor: -3 damage per hit (min 1). Elite armored: +6 more. Piercing ignores it.', zh: '护甲：每发每发少受3点杀伤（至少1点）；精锐重甲再少受6点。破甲矢无视护甲。' } },
   wasp: { asset: 'enemy-drone', size: 64, name: { en: 'Wasp Puppet', zh: '飞蜂傀儡' }, desc: { en: 'Flies straight at the core.', zh: '贴空直冲机关枢。' } },
-  splitter: { asset: 'enemy-splitter', size: 72, name: { en: 'Splitter', zh: '分裂陶罐' }, desc: { en: 'Splits into 3 scrappers on death.', zh: '死后裂作三只小傀儡。' } },
+  splitter: { asset: 'enemy-splitter', size: 72, name: { en: 'Splitter', zh: '分裂陶罐' }, desc: { en: 'Splits into 3 scrappers on death.', zh: '死后裂作3只小傀儡。' } },
   mender: { asset: 'enemy-repair', size: 64, name: { en: 'Mender', zh: '修缮蛛傀' }, desc: { en: 'Heals nearby allies.', zh: '为周围友军疗伤。' } },
   aegis: { asset: 'enemy-shield', size: 76, name: { en: 'Aegis', zh: '罡甲傀儡' }, desc: { en: 'Regenerating shield.', zh: '护身罡可回复。' } },
   bomber: { asset: 'enemy-bomber', size: 60, name: { en: 'Bomber', zh: '爆裂桶' }, desc: { en: 'Explodes on death, disables towers.', zh: '死亡爆炸瘫痪周围塔。' } },
   summoner: { asset: 'enemy-summoner', size: 84, name: { en: 'Summoner', zh: '召唤幡' }, desc: { en: 'Summons scrappers as it walks.', zh: '边走边召唤铁甲傀儡。' } },
   juggernaut: { asset: 'enemy-juggernaut', size: 150, name: { en: 'Juggernaut', zh: '机关巨兽' }, desc: { en: 'Mini-boss. Barely slows.', zh: '小首领，几乎不吃滞行。' } },
-  rustKing: { asset: 'boss-rustking', size: 220, name: { en: 'Rust King', zh: '锈甲王' }, desc: { en: 'Three phases. End it.', zh: '三重变化。终结它。' } },
+  rustKing: { asset: 'boss-rustking', size: 220, name: { en: 'Rust King', zh: '锈甲王' }, desc: { en: 'Three phases. End it.', zh: '3重变化。终结它。' } },
 };
 
 // ---------------- 机缘牌（DESIGN 8.2） ----------------
 export interface EventCard { id: string; unlockRun: number; name: { en: string; zh: string }; gain: { en: string; zh: string }; cost: { en: string; zh: string } }
 export const EVENT_CARDS: EventCard[] = [
-  { id: 'scrapAuction', unlockRun: 0, name: { en: 'Scrap Auction', zh: '残甲拍卖' }, gain: { en: '+150 gold now', zh: '立得一百五十金' }, cost: { en: 'Next wave +15% HP', zh: '下一波怪气血多一成半' } },
-  { id: 'apprentice', unlockRun: 0, name: { en: 'Apprentice', zh: '学徒工' }, gain: { en: 'Random tower +1 level free', zh: '随机一座塔不取分文升一级' }, cost: { en: 'Core -3 HP', zh: '机关枢气血减三' } },
-  { id: 'overchargedGrid', unlockRun: 0, name: { en: 'Thunder Array', zh: '雷符阵' }, gain: { en: 'Skill cooldowns -30% this run', zh: '本局绝技回气快三成' }, cost: { en: '2 random towers disabled 10s', zh: '随机两座塔瘫痪十秒' } },
-  { id: 'rustInfighting', unlockRun: 0, name: { en: 'Rust Infighting', zh: '锈甲潮内讧' }, gain: { en: 'Next wave enemies hurt each other', zh: '下一波敌人互相攻击' }, cost: { en: 'Next wave bounty -50%', zh: '下一波赏金少一半' } },
-  { id: 'shortcutCollapse', unlockRun: 0, name: { en: 'Shortcut Collapse', zh: '捷径塌方' }, gain: { en: '+200 gold now', zh: '立得二百金' }, cost: { en: 'One shortcut gate seals forever', zh: '一扇捷径门永久关闭' } },
-  { id: 'heartgearResonance', unlockRun: 0, name: { en: 'Heartgear Resonance', zh: '机关枢共鸣' }, gain: { en: 'Core +3 HP', zh: '机关枢气血加三' }, cost: { en: 'Next wave +6 Runners', zh: '下一波多六只疾行傀儡' } },
-  { id: 'blackMarket', unlockRun: 6, name: { en: 'Black-Market Parts', zh: '黑市机件' }, gain: { en: 'Next specialization is free', zh: '下一座绝学不取分文' }, cost: { en: 'Sell refund drops to 40%', zh: '卖塔只返四成' } },
-  { id: 'doubleShift', unlockRun: 9, name: { en: 'Double Furnace', zh: '炉火双倍' }, gain: { en: 'Furnace output ×2', zh: '熔炉产出翻倍' }, cost: { en: 'Prep time drops to 8s', zh: '布防时辰缩至八秒' } },
-  { id: 'kingsGaze', unlockRun: 12, name: { en: "The King's Gaze", zh: '锈甲王的注视' }, gain: { en: 'Bounty +20% this run', zh: '本局赏金多两成' }, cost: { en: 'Elites start next wave', zh: '精锐自下一波现身' } },
+  { id: 'scrapAuction', unlockRun: 0, name: { en: 'Scrap Auction', zh: '破损机件拍卖' }, gain: { en: '+150 gold now', zh: '立得150金' }, cost: { en: 'Next wave +15% HP', zh: '下一波怪气血多15%' } },
+  { id: 'apprentice', unlockRun: 0, name: { en: 'Apprentice', zh: '学徒工' }, gain: { en: 'Random tower +1 level free', zh: '随机1座塔不取分文升1级' }, cost: { en: 'Core -3 HP', zh: '机关枢气血-3' } },
+  { id: 'overchargedGrid', unlockRun: 0, name: { en: 'Thunder Array', zh: '雷符阵' }, gain: { en: 'Skill cooldowns -30% this run', zh: '本局绝技回气快30%' }, cost: { en: '2 random towers disabled 10s', zh: '随机2座塔瘫痪10秒' } },
+  { id: 'rustInfighting', unlockRun: 0, name: { en: 'Rust Infighting', zh: '锈甲潮内讧' }, gain: { en: 'Next wave enemies hurt each other', zh: '下一波敌人互相攻击' }, cost: { en: 'Next wave bounty -50%', zh: '下一波赏金少50%' } },
+  { id: 'shortcutCollapse', unlockRun: 0, name: { en: 'Shortcut Collapse', zh: '捷径塌方' }, gain: { en: '+200 gold now', zh: '立得200金' }, cost: { en: 'One shortcut gate seals forever', zh: '一扇捷径门永久关闭' } },
+  { id: 'heartgearResonance', unlockRun: 0, name: { en: 'Heartgear Resonance', zh: '机关枢共鸣' }, gain: { en: 'Core +3 HP', zh: '机关枢气血+3' }, cost: { en: 'Next wave +6 Runners', zh: '下一波多6只疾行傀儡' } },
+  { id: 'blackMarket', unlockRun: 6, name: { en: 'Black-Market Parts', zh: '黑市机件' }, gain: { en: 'Next specialization is free', zh: '下一座绝学不取分文' }, cost: { en: 'Sell refund drops to 40%', zh: '卖塔只返40%' } },
+  { id: 'doubleShift', unlockRun: 9, name: { en: 'Double Furnace', zh: '炉火双倍' }, gain: { en: 'Furnace output ×2', zh: '熔炉产出翻倍' }, cost: { en: 'Prep time drops to 8s', zh: '布防时间缩到8秒' } },
+  { id: 'kingsGaze', unlockRun: 12, name: { en: "The King's Gaze", zh: '锈甲王的注视' }, gain: { en: 'Bounty +20% this run', zh: '本局赏金多20%' }, cost: { en: 'Elites start next wave', zh: '精锐自下一波现身' } },
 ];
 export const eventCard = (id: string): EventCard =>
   EVENT_CARDS.find((c) => c.id === id) ?? EVENT_CARDS[0];
@@ -357,30 +357,30 @@ export const eventCard = (id: string): EventCard =>
 // ---------------- 遗物 / 功名册 / 新得链（DESIGN 第 7 节） ----------------
 export interface Relic { id: string; unlockRun: number; name: { en: string; zh: string }; desc: { en: string; zh: string } }
 export const RELICS: Relic[] = [
-  { id: 'relicGold', unlockRun: 2, name: { en: 'Seed Capital', zh: '开局盘缠' }, desc: { en: 'Start with +80 gold.', zh: '开局多八十金。' } },
-  { id: 'relicInterest', unlockRun: 6, name: { en: 'Deep Vault', zh: '深金库' }, desc: { en: 'Interest cap +15.', zh: '利钱上限多十五金。' } },
-  { id: 'relicGate', unlockRun: 7, name: { en: 'Greedy Gears', zh: '贪心机件' }, desc: { en: 'Shortcut bounty +7.5% per gate.', zh: '每扇捷径门，赏金再多给七分半。' } },
-  { id: 'relicCooldown', unlockRun: 9, name: { en: 'Quick Hands', zh: '快手' }, desc: { en: 'Skill cooldowns -20%.', zh: '绝技回气快两成。' } },
-  { id: 'relicSell', unlockRun: 8, name: { en: 'Full Refund', zh: '全额回收' }, desc: { en: 'Sell refund 85%.', zh: '卖塔返八成半。' } },
-  { id: 'relicCore', unlockRun: 10, name: { en: 'Reinforced Heart', zh: '加固机关枢' }, desc: { en: 'Core +6 HP.', zh: '机关枢气血加六。' } },
-  { id: 'relicSpec', unlockRun: 14, name: { en: 'First Masterwork', zh: '首件杰作' }, desc: { en: 'First specialization free.', zh: '第一座绝学不取分文。' } },
-  { id: 'relicSlow', unlockRun: 15, name: { en: 'Deep Frost', zh: '深寒' }, desc: { en: 'Slow effects +10 points.', zh: '滞行再强一成。' } },
-  { id: 'relicDesperate', unlockRun: 11, name: { en: 'Heart of Desperation', zh: '绝境之心' }, desc: { en: 'Desperation bounty bonus doubled; a comeback also grants a Resonance card.', zh: '绝境赏金加成翻倍；绝境反杀额外发一张共鸣牌。' } },
-  { id: 'relicEvolution', unlockRun: 16, name: { en: 'Triple Ascension', zh: '三度升格' }, desc: { en: 'Ascension cap 2 to 3 towers per run.', zh: '每局升格至多三座（原两座）。' } },
+  { id: 'relicGold', unlockRun: 2, name: { en: 'Seed Capital', zh: '开局盘缠' }, desc: { en: 'Start with +80 gold.', zh: '开局多80金。' } },
+  { id: 'relicInterest', unlockRun: 6, name: { en: 'Deep Vault', zh: '深金库' }, desc: { en: 'Interest cap +15.', zh: '利钱上限多15金。' } },
+  { id: 'relicGate', unlockRun: 7, name: { en: 'Greedy Gears', zh: '贪心机件' }, desc: { en: 'Shortcut bounty +7.5% per gate.', zh: '每扇捷径门，赏金再多给7.5%。' } },
+  { id: 'relicCooldown', unlockRun: 9, name: { en: 'Quick Hands', zh: '快手' }, desc: { en: 'Skill cooldowns -20%.', zh: '绝技回气快20%。' } },
+  { id: 'relicSell', unlockRun: 8, name: { en: 'Full Refund', zh: '全额回收' }, desc: { en: 'Sell refund 85%.', zh: '卖塔返85%。' } },
+  { id: 'relicCore', unlockRun: 10, name: { en: 'Reinforced Heart', zh: '加固机关枢' }, desc: { en: 'Core +6 HP.', zh: '机关枢气血+6。' } },
+  { id: 'relicSpec', unlockRun: 14, name: { en: 'First Masterwork', zh: '首件杰作' }, desc: { en: 'First specialization free.', zh: '第1座绝学不取分文。' } },
+  { id: 'relicSlow', unlockRun: 15, name: { en: 'Deep Frost', zh: '深寒' }, desc: { en: 'Slow effects +10 points.', zh: '滞行再强10%。' } },
+  { id: 'relicDesperate', unlockRun: 11, name: { en: 'Heart of Desperation', zh: '绝境之心' }, desc: { en: 'Desperation bounty bonus doubled; a comeback also grants a Resonance card.', zh: '绝境赏金加成翻倍；绝境反杀额外发1张共鸣牌。' } },
+  { id: 'relicEvolution', unlockRun: 16, name: { en: 'Triple Ascension', zh: '三度升格' }, desc: { en: 'Ascension cap 2 to 3 towers per run.', zh: '每局升格至多3座（原2座）。' } },
 ];
 
 export interface Achievement { id: string; name: { en: string; zh: string }; desc: { en: string; zh: string } }
 export const ACHIEVEMENTS: Achievement[] = [
-  { id: 'achievement:flawless', name: { en: 'Flawless Forge', zh: '零漏守满' }, desc: { en: 'Win without leaking.', zh: '守满二十波且零漏敌。' } },
-  { id: 'achievement:gateGreed', name: { en: 'Gate Greed', zh: '开门贪满' }, desc: { en: `Earn ${ACHIEVEMENT_GATE_BONUS_GOLD} shortcut bounty in a run.`, zh: '单局捷径赏金满三百金。' } },
-  { id: 'achievement:interest', name: { en: 'Compound Interest', zh: '利钱大户' }, desc: { en: `Earn ${ACHIEVEMENT_INTEREST_GOLD} interest in a run.`, zh: '单局利钱累计满二十五金。' } },
-  { id: 'achievement:fiveSpecs', name: { en: 'Master Cluster', zh: '绝学同场' }, desc: { en: 'Field 5 specialized towers.', zh: '五座绝学同场。' } },
-  { id: 'achievement:bossEarlyKill', name: { en: 'King Slayer', zh: '弑王' }, desc: { en: 'Kill the Rust King before the first bend.', zh: '首领未过第一个弯道，便被斩获。' } },
-  { id: 'achievement:endless30', name: { en: 'Endless 30', zh: '无尽守满三十波' }, desc: { en: 'Survive to wave 30 in Endless.', zh: '无尽局式守满三十波。' } },
-  { id: 'achievement:desperateComeback', name: { en: 'Comeback Artist', zh: '绝境反杀' }, desc: { en: 'Trigger 4 desperation comebacks in one run.', zh: '单局绝境反杀满四次。' } },
-  { id: 'achievement:firstEvolution', name: { en: 'First Ascension', zh: '首次升格' }, desc: { en: 'Ascend a specialized tower to level 5.', zh: '一座绝学升格五级。' } },
-  { id: 'achievement:richEnd', name: { en: 'Rich Finish', zh: '富甲收局' }, desc: { en: 'Finish a run holding 320 gold.', zh: '收局余金满三百二十。' } },
-  { id: 'achievement:lastStand', name: { en: 'Last Stand', zh: '气血将尽守满' }, desc: { en: 'Win with core HP at or below 35% of max.', zh: '机关枢气血剩三成半以下时，守满二十波。' } },
+  { id: 'achievement:flawless', name: { en: 'Flawless Forge', zh: '零漏守满' }, desc: { en: 'Win without leaking.', zh: '守满20波且零漏敌。' } },
+  { id: 'achievement:gateGreed', name: { en: 'Gate Greed', zh: '开门贪满' }, desc: { en: `Earn ${ACHIEVEMENT_GATE_BONUS_GOLD} shortcut bounty in a run.`, zh: '单局捷径赏金满300金。' } },
+  { id: 'achievement:interest', name: { en: 'Compound Interest', zh: '利钱大户' }, desc: { en: `Earn ${ACHIEVEMENT_INTEREST_GOLD} interest in a run.`, zh: '单局利钱累计满25金。' } },
+  { id: 'achievement:fiveSpecs', name: { en: 'Master Cluster', zh: '绝学同场' }, desc: { en: 'Field 5 specialized towers.', zh: '5座绝学同场。' } },
+  { id: 'achievement:bossEarlyKill', name: { en: 'King Slayer', zh: '弑王' }, desc: { en: 'Kill the Rust King before the first bend.', zh: '首领未过第1个弯道，便被斩获。' } },
+  { id: 'achievement:endless30', name: { en: 'Endless 30', zh: '无尽守满30波' }, desc: { en: 'Survive to wave 30 in Endless.', zh: '无尽局式守满30波。' } },
+  { id: 'achievement:desperateComeback', name: { en: 'Comeback Artist', zh: '绝境反杀' }, desc: { en: 'Trigger 4 desperation comebacks in one run.', zh: '单局绝境反杀满4次。' } },
+  { id: 'achievement:firstEvolution', name: { en: 'First Ascension', zh: '首次升格' }, desc: { en: 'Ascend a specialized tower to level 5.', zh: '1座绝学升格5级。' } },
+  { id: 'achievement:richEnd', name: { en: 'Rich Finish', zh: '富甲收局' }, desc: { en: 'Finish a run holding 320 gold.', zh: '收局余金满320。' } },
+  { id: 'achievement:lastStand', name: { en: 'Last Stand', zh: '气血将尽守满' }, desc: { en: 'Win with core HP at or below 35% of max.', zh: '机关枢气血剩35%以下时，守满20波。' } },
 ];
 
 /** 前 10 局保证启封表（DESIGN 7.2），key=完成局数 */
@@ -405,15 +405,15 @@ export const RUN_UNLOCKS: Record<number, { ids: string[]; label: { en: string; z
 };
 
 export const STORY_ACTS = [
-  { wave: 1, title: { en: 'Act I — The Rust Arrives', zh: '第一幕 · 锈甲潮初临' },
+  { wave: 1, title: { en: 'Act I — The Rust Arrives', zh: '第1幕 · 锈甲潮初临' },
     body: { en: "Seven days after the forge went silent, the scrap stood up. It doesn't want the factory. It wants the Heartgear — proof the forge still lives.",
-            zh: '工坊停产的第七天，残甲自己站了起来。它们要的不是作坊，是机关枢——工坊还活着的证明。' } },
-  { wave: 8, title: { en: 'Act II — The Gears Are Learning', zh: '第二幕 · 傀儡在学' },
+            zh: '工坊停产的第7天，破损的机关傀儡自己站了起来。它们要的不是作坊，是机关枢——工坊还活着的证明。' } },
+  { wave: 8, title: { en: 'Act II — The Gears Are Learning', zh: '第2幕 · 傀儡在学' },
     body: { en: 'Now they bring shields, medics, and children. The Rust is learning how you fight. Good news: your towers just learned specialization.',
             zh: '它们开始带罡、带医、带孩子。锈甲潮在学你的打法。好消息是：你的塔也刚学会绝学。' } },
-  { wave: 15, title: { en: 'Act III — The Rust King', zh: '第三幕 · 锈甲王' },
+  { wave: 15, title: { en: 'Act III — The Rust King', zh: '第3幕 · 锈甲王' },
     body: { en: 'Every puppet was a part that fell off the King. Tonight, give the parts back — by cannon fire.',
-            zh: '所有残甲都是从它身上掉下来的机件。今晚把机件还给它——用炮火。' } },
+            zh: '这些傀儡都是从它身上掉下来的机件。今晚把机件还给它——用炮火。' } },
 ];
 export const WIN_LINE = {
   en: 'The Heartgear still turns. The forge opens tomorrow.',

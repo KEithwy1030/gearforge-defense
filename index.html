@@ -21,7 +21,13 @@
     --panel:rgba(34,49,46,.97);--panel-line:rgba(217,164,65,.45);--danger:#e0553a;--good:#e8c476;
     --display:"HuangYou","Noto Sans SC",sans-serif;--body:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0;background:var(--bg);height:100%;overflow:hidden;font-family:var(--body);
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;font-family:var(--body);
+    background:
+      url("assets/bg-ground.png") center/cover no-repeat,
+      radial-gradient(90% 60% at 50% 42%,rgba(255,179,107,.22),transparent 60%),
+      repeating-linear-gradient(0deg,rgba(246,236,215,.07) 0 2px,transparent 2px 64px),
+      repeating-linear-gradient(90deg,rgba(246,236,215,.07) 0 2px,transparent 2px 64px),
+      linear-gradient(180deg,#2b4038,#1c2b26);
     color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none}
   button{font-family:var(--body);cursor:pointer;color:var(--ink);min-height:44px}
   button:disabled{opacity:.45;cursor:default}
@@ -267,7 +273,7 @@
     #global-oc-btn .oc-stacks{font-size:12px}
     #global-oc-btn .oc-cost{font-size:10px}
     .sheet{left:6px;bottom:calc(142px + env(safe-area-inset-bottom));width:calc(100vw - 12px);
-      max-height:52dvh;padding:0 9px 18px}
+      max-height:58dvh;padding:0 9px 18px}
     .sheet-head{margin:0 -9px 7px;padding:8px 9px 7px}
     .sheet-title{font-size:17px}
     .settlement-panel{padding:14px 14px;gap:8px}
@@ -384,6 +390,39 @@
     .codex-tab{padding:8px 14px}
     #mode-row .mode-btn{min-height:58px}
   }
+  /* r6 盲判改单 */
+  #start-btn{white-space:nowrap;min-width:min(330px,88vw)}
+  #load-note{white-space:nowrap}
+  #wave-banner{white-space:normal;width:min(560px,94vw);line-height:1.15;text-wrap:balance}
+  #hud:has(.sheet.on) #coach-card{visibility:hidden}
+  .howto-row>span:last-child{white-space:pre-line}
+  .codex-tabs{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible;padding:0}
+  .codex-tab{width:100%;padding:8px 2px;font-size:13.5px}
+  .codex-row>div:first-child{filter:brightness(1.22) saturate(1.12)}
+  .codex-row.locked-row{opacity:.88}
+  .codex-row .ds{text-wrap:pretty}
+  .shop-buy{white-space:nowrap}
+  .build-card .tower-thumb{filter:brightness(1.24) saturate(1.14) drop-shadow(0 3px 5px rgba(0,0,0,.55))}
+  .build-card>div:first-child{width:58px!important;height:58px!important;background-size:auto 58px!important}
+  .build-card .rec-tag{position:static;display:inline-block;margin:1px auto 2px}
+  .kind-mark{width:auto!important;padding:1px 7px 1px 3px;gap:2px;border-radius:999px!important}
+  .kind-mark b{font-size:11px;color:#ffe9b0;line-height:1}
+  #hud.hint-on #gold-canbuy{opacity:0;pointer-events:none}
+  #gold-canbuy{transition:opacity .25s}
+  .howto-hero{display:flex;gap:10px;align-items:center;font-size:16px;font-weight:900;color:#ffe9b0;
+    background:rgba(255,215,93,.1);border:1px solid rgba(217,164,65,.5);border-radius:14px;padding:9px 12px;margin-bottom:9px}
+  .howto-ic{flex:0 0 42px;width:42px;height:42px;background:left center/auto 42px no-repeat;filter:brightness(1.25)}
+  .howto-row{display:flex;gap:10px;align-items:flex-start;padding:7px 2px;border-bottom:1px solid rgba(217,164,65,.16);
+    font-size:13.5px;line-height:1.5;font-weight:700}
+  .howto-row .howto-ic{flex-basis:34px;width:34px;height:34px;background-size:auto 34px}
+  .howto-more{margin-top:9px}
+  .howto-more summary{cursor:pointer;font-weight:900;color:var(--brass-hi);padding:9px 12px;min-height:44px;
+    background:rgba(255,215,93,.08);border:1px solid rgba(217,164,65,.45);border-radius:12px;list-style:none}
+  @media (max-width:560px){
+    .build-card>div:first-child{width:46px!important;height:46px!important;background-size:auto 46px!important}
+    .codex-tab{font-size:13px;padding:8px 1px}
+    #start-btn{font-size:23px;padding:15px 30px}
+  }
 </style>
 </head>
 <body>
@@ -398,7 +437,7 @@
     <span class="hud-stat" id="hud-enemies"></span>
   </div>
   <button id="airdrop-btn" class="hud-btn" title="Twice per run: invite a friend for +150 gold">🎁 +150 ×2</button>
-  <button id="speed-btn" class="hud-btn" aria-label="Speed">一倍速</button>
+  <button id="speed-btn" class="hud-btn" aria-label="Speed">1倍速</button>
   <button id="mute-btn" class="hud-btn" aria-label="Mute">🔊</button>
   <button id="pause-btn" class="hud-btn" aria-label="Pause">⏸</button>
 
@@ -547,6 +586,6 @@
 <div id="toast"></div>
 <script type="module" src="/src/main.ts"></script>
 <!-- kaimo-portal-backlink: self-hosted only, hidden on platform builds -->
-<script>(function(){var h=location.hostname;if(!(h.endsWith(".pages.dev")||h.endsWith("kaimomedia.com")||h==="localhost"||h==="127.0.0.1"))return;var q=new URLSearchParams(location.search).get("lang");var zh=q?q.indexOf("zh")===0:(navigator.language||"").indexOf("zh")===0;var a=document.createElement("a");a.id="kaimo-more-games";a.href=zh?"https://games.kaimomedia.com/zh/":"https://games.kaimomedia.com/";a.textContent=zh?"\u53e6\u5bfb\u597d\u5c40":"More games";a.target="_blank";a.rel="noopener";a.style.cssText="position:fixed;"+(window.innerWidth<560?"left:14px;bottom:14px":"right:18px;bottom:18px")+";z-index:2147483647;font:12px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.35);padding:6px 13px;border-radius:999px;text-decoration:none;opacity:.75";function place(){var hud=document.getElementById("hud");var inGame=hud&&hud.classList.contains("on");var modal=document.querySelector(".overlay.on:not(#title-overlay)");if(inGame){var panel=document.querySelector("#pause-overlay .panel");if(panel&&a.parentNode!==panel){panel.appendChild(a);}a.style.cssText="position:static;font:14px/1.4 system-ui,sans-serif;color:#ffe9b0;background:rgba(0,0,0,.35);padding:8px 18px;border-radius:999px;text-decoration:none;opacity:.95";a.style.display=document.getElementById("pause-overlay").classList.contains("on")?"":"none";return;}if(modal){a.style.display="none";return;}if(a.parentNode!==document.body)document.body.appendChild(a);a.style.cssText="position:fixed;"+(window.innerWidth<560?"left:14px;bottom:14px":"right:18px;bottom:18px")+";z-index:2147483647;font:12px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.35);padding:6px 13px;border-radius:999px;text-decoration:none;opacity:.75";a.style.display="";}document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(a);place();setInterval(place,600);});})();</script>
+<script>(function(){var h=location.hostname;if(!(h.endsWith(".pages.dev")||h.endsWith("kaimomedia.com")||h==="localhost"||h==="127.0.0.1"))return;var q=new URLSearchParams(location.search).get("lang");var zh=q?q.indexOf("zh")===0:(navigator.language||"").indexOf("zh")===0;var a=document.createElement("a");a.id="kaimo-more-games";a.href=zh?"https://games.kaimomedia.com/zh/":"https://games.kaimomedia.com/";a.textContent=zh?"\u53e6\u5bfb\u597d\u5c40":"More games";a.target="_blank";a.rel="noopener";a.style.cssText="position:fixed;"+(window.innerWidth<560?"left:14px;bottom:14px":"right:18px;bottom:18px")+";z-index:2147483647;font:12px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.35);padding:6px 13px;border-radius:999px;text-decoration:none;opacity:.75";function place(){var hud=document.getElementById("hud");var inGame=hud&&hud.classList.contains("on");var modal=document.querySelector(".overlay.on:not(#title-overlay)");if(inGame){var panel=document.querySelector("#pause-overlay .panel");if(panel&&a.parentNode!==panel){panel.appendChild(a);}a.style.cssText="position:static;font:14px/1.4 system-ui,sans-serif;color:#ffe9b0;background:rgba(0,0,0,.35);padding:8px 18px;border-radius:999px;text-decoration:none;opacity:.95";a.style.display=document.getElementById("pause-overlay").classList.contains("on")?"":"none";return;}if(modal){a.style.display="none";return;}var title=document.getElementById("title-overlay");if(title&&a.parentNode!==title)title.appendChild(a);a.style.cssText="position:static;font:13px/1.4 system-ui,sans-serif;color:#ffe9b0;background:rgba(0,0,0,.35);padding:7px 16px;border-radius:999px;text-decoration:none;opacity:.95;margin-top:-4px";a.style.display="";}document.addEventListener("DOMContentLoaded",function(){document.body.appendChild(a);place();setInterval(place,600);});})();</script>
 </body>
 </html>

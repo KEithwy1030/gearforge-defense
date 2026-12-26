@@ -132,9 +132,11 @@ export class Hud {
       #hud.workshop-open #next-wave-btn{transform:none}
       #hud.workshop-open #next-wave-btn:active{transform:translateY(3px)}
       #hud.workshop-open #hint-bar{left:auto;right:12px;transform:none;max-width:min(300px,34vw)}
-      #hud.workshop-open .build-card{padding:6px 8px}
-      #hud.workshop-open .ws-icon{width:34px;height:34px}
-      #hud.workshop-open .build-card .ds{min-height:0;font-size:11.5px}
+      #hud.workshop-open .build-card{padding:4px 8px 5px}
+      #hud.workshop-open .build-card .nm{font-size:14px;line-height:1.25}
+      #hud.workshop-open .build-card .cost{font-size:14px;line-height:1.2}
+      #hud.workshop-open .ws-icon{width:28px;height:28px;filter:brightness(1.22) saturate(1.12)}
+      #hud.workshop-open .build-card .ds{min-height:0;font-size:11px;line-height:1.32;text-wrap:pretty}
       /* r9：金币>=500 催发+工坊双脉冲 */
       /* 脉冲只动光晕不动 transform：钮位置恒定，真人/自动点击都不漂移 */
       #workshop-btn.urge,#workshop-btn.ready,#global-oc-btn.urge{animation:spendPulse 1s ease-in-out infinite;border-color:var(--brass-hi)}
@@ -235,7 +237,7 @@ export class Hud {
           width:min(73vw,400px);padding:10px 12px 8px}#coach-title{font-size:19px}
         #coach-body{font-size:12.5px}#build-note{font-size:11px;overflow-wrap:break-word}
         #hud.workshop-open #build-sheet{bottom:calc(178px + env(safe-area-inset-bottom));
-          width:calc(100vw - 12px);max-height:44dvh;overflow-y:auto}
+          width:calc(100vw - 12px);max-height:56dvh;overflow-y:auto}
         #hud.workshop-open #hint-bar{display:none}
         #hud.workshop-open .build-card .ds{display:block;-webkit-line-clamp:none;overflow:visible}}
       #workshop-btn{border-radius:18px;width:64px;height:74px}
@@ -391,7 +393,7 @@ export class Hud {
         /* 牌面打开时 toast 抬到抽屉上方左侧槽, 与抽屉/底栏零重叠(提示同口径) */
         body:has(#hud.sheet-open) #toast{bottom:calc(150px + 38dvh + env(safe-area-inset-bottom));
           max-width:min(62vw,340px)}}
-      /* 首屏减负渐进露出：0=只建塔+召唤 1=+进阶 2=第一波战斗+绝技 3=第二波起全露 */
+      /* 首屏减负渐进露出：0=只建塔+召唤 1=+进阶 2=第1波战斗+绝技 3=第二波起全露 */
       #hud[data-stage="0"] #dock-upgrade-btn,#hud[data-stage="0"] #dock-skill-btn,
       #hud[data-stage="0"] #gate-btns,#hud[data-stage="0"] #skill-btns,
       #hud[data-stage="0"] #airdrop-btn,#hud[data-stage="0"] #codex-hud-btn,
@@ -487,9 +489,7 @@ export class Hud {
       startBtn.after(note); startBtn.after(track);
       const sync = () => {
         const m = /(\d+)%/.exec(startBtn.textContent || '');
-        const m2 = /已备(\d+)成/.exec(startBtn.textContent || '');
         if (m) fill.style.width = `${Math.max(8, Number(m[1]))}%`;
-        else if (m2) fill.style.width = `${Math.max(8, Number(m2[1]) * 10)}%`;
         else { fill.style.width = '100%'; track.style.display = 'none'; note.style.display = 'none'; }
       };
       new MutationObserver(sync).observe(startBtn, { childList: true, characterData: true, subtree: true });
@@ -603,7 +603,7 @@ export class Hud {
     $('skill-btns').appendChild(resBtn);
     // 深压提示条本身就是大号打牌钮（陌生人不用找小钮）
     $('resonance-chip').addEventListener('click', () => resBtn.click());
-    // r10 快花栏：绝学提示在上、急炼在下，战斗中常驻可点
+    // r10 快花栏：绝学提示在上、一键花金在下，战斗中常驻可点
     const rail = document.createElement('div');
     rail.id = 'spend-rail';
     const specBtn = document.createElement('button');
@@ -618,7 +618,7 @@ export class Hud {
     quickBtn.id = 'quick-spend-btn';
     quickBtn.className = 'spend-pill';
     quickBtn.addEventListener('click', () => { this.deps.audio.unlock(); this.doQuickSpend(); });
-    // 升格积金所向 pill（后期大额消费常驻入口：够钱直达塔牌面升格，不够显示还差多少）
+    // 升格攒钱目标 pill（后期大额消费常驻入口：够钱直达塔牌面升格，不够显示还差多少）
     const evolveBtn = document.createElement('button');
     evolveBtn.id = 'evolve-ready-btn';
     evolveBtn.className = 'spend-pill';
@@ -628,7 +628,7 @@ export class Hud {
       const s = this.deps.getState();
       const tower = tgt && s ? s.towers.find((tw) => tw.id === tgt.id) : undefined;
       if (tgt && tower && tower.level === 4) { this.onCell(tower.col, tower.row); return; }
-      // 目标已升格/拆卖：清钉并按当前候选刷新牌面，绝不打开另一座塔冒充牌面目标
+      // 目标已升格/拆卖：清钉并按当前候选刷新牌面，绝不打开另1座塔冒充牌面目标
       this.pinnedEvolveId = null;
       this.evolveTarget = null;
       this.evolveKey = '';
@@ -703,7 +703,7 @@ export class Hud {
     chip.addEventListener('click', (ev) => {
       this.deps.audio.unlock();
       if ((ev.target as HTMLElement).closest('.gb-go')) { this.workshopBtn?.click(); return; }
-      if (chip.classList.contains('collapsed')) { // 首局后收起：点开看五秒再收
+      if (chip.classList.contains('collapsed')) { // 首局后收起：点开看5秒再收
         chip.dataset.expanded = '1'; this.dockKey = '';
         const st = this.deps.getState(); if (st) this.renderState(st);
         window.setTimeout(() => { delete chip.dataset.expanded; this.dockKey = ''; const s2 = this.deps.getState(); if (s2) this.renderState(s2); }, 5000);
@@ -804,8 +804,8 @@ export class Hud {
   }
 
   /** 升格候选：4 级绝学塔且本局名额未满；买得起优先，其次投入最高（玩家的主力塔）。
-   *  目标牌一旦显示即钉住该塔（pinnedEvolveId），金币跨过另一座的价、投入变化都不换目标，
-   *  直到该塔升格/拆卖/名额满——牌面与点开的牌面永远是同一座。 */
+   *  目标牌一旦显示即钉住该塔（pinnedEvolveId），金币跨过另1座的价、投入变化都不换目标，
+   *  直到该塔升格/拆卖/名额满——牌面与点开的牌面永远是同1座。 */
   private evolutionCandidate(s: SimState):
     { tower: SimState['towers'][number]; cost: number } | null {
     if ((s.evolutionsUsed ?? 0) >= (s.evolutionCap ?? 2)) { this.pinnedEvolveId = null; return null; }
@@ -823,7 +823,7 @@ export class Hud {
     return cands[0];
   }
 
-  /** 最便宜的下一步进境：进阶（三级以下）或绝学（三级），金币够的优先。 */
+  /** 最便宜的下一步进境：进阶（3级以下）或绝学（3级），金币够的优先。 */
   private cheapestUpgrade(s: SimState):
     { tower: SimState['towers'][number]; cost: number; spec: boolean } | null {
     const cands = s.towers.filter((tw) => tw.level < 4).map((tw) => tw.level === 3
@@ -881,7 +881,7 @@ export class Hud {
       if (!up && evo) {
         const name = L(towerDisplay(evo.tower.kind).name);
         setDock('dock-upgrade-btn',
-          zh ? `升格五级 · ${evo.cost}金` : mobile ? `Ascend ${evo.cost}g` : `Ascend to level 5 · ${evo.cost}g`,
+          zh ? `升格5级 · ${evo.cost}金` : mobile ? `Ascend ${evo.cost}g` : `Ascend to level 5 · ${evo.cost}g`,
           s.gold >= evo.cost
             ? (zh ? `${name} · 可以了，点我` : `${name} · ready, tap`)
             : (zh ? `${name} · 还差 ${Math.ceil(evo.cost - s.gold)} 金`
@@ -919,7 +919,15 @@ export class Hud {
       const chip = document.getElementById('gold-canbuy');
       if (chip) {
         // 横幅只报能买什么；右侧金签是明确的工坊入口按钮，点签进工坊（不藏横幅里猜）。
-        const collapsed = this.deps.completedRuns() >= 1 && !chip.dataset.expanded;
+        if (!chip.dataset.autoTimer && phase) {
+          chip.dataset.autoTimer = '1';
+          window.setTimeout(() => {
+            chip.dataset.autoCollapsed = '1'; this.dockKey = '';
+            const st = this.deps.getState(); if (st) this.renderState(st);
+          }, 7000);
+        }
+        const collapsed = (this.deps.completedRuns() >= 1 || chip.dataset.autoCollapsed === '1')
+          && !chip.dataset.expanded;
         chip.classList.toggle('collapsed', collapsed);
         const label = collapsed
           ? (zh ? '金币能买什么 · 点开' : 'What gold buys · tap')
@@ -986,7 +994,7 @@ export class Hud {
     this.closeSheets();
     $('airdrop-btn').style.opacity = '1';
     const zh = getLanguage() === 'zh';
-    this.showHint(zh ? '残甲站起来了：点发光塔影建塔 → 召唤第 1 波' : 'Scrap puppets are coming: tap a glowing ghost to build → Call Wave 1', 7000);
+    this.showHint(zh ? '破损傀儡站起来了：点发光塔影建塔 → 召唤第 1 波' : 'Scrap puppets are coming: tap a glowing ghost to build → Call Wave 1', 7000);
     this.maybeShowStory(1);
   }
 
@@ -1121,7 +1129,7 @@ export class Hud {
       img.style.display = 'none';
       const thumb = document.createElement('div');
       thumb.className = 'tower-thumb';
-      thumb.style.cssText = `width:52px;height:52px;margin:0 auto;background:url(assets/${td.asset}.png) left center/auto 52px no-repeat;`;
+      thumb.style.cssText = `width:58px;height:58px;margin:0 auto;background:url(assets/${td.asset}.png) left center/auto 58px no-repeat;`;
       card.prepend(thumb);
       const MARK: Record<string, string> = {
         rivet: '<path d="M3 9h18M6 5v8M18 5v8M12 3v12M9 15l3 4 3-4"/>',
@@ -1134,7 +1142,12 @@ export class Hud {
       };
       const mark = document.createElement('span');
       mark.className = 'kind-mark';
-      mark.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MARK[td.kind] ?? ''}</svg>`;
+      const ROLE: Record<string, [string, string]> = {
+        rivet: ['快', 'Fast'], mortar: ['群', 'Splash'], cryo: ['慢', 'Slow'], tesla: ['链', 'Chain'],
+        sniper: ['远', 'Far'], furnace: ['金', 'Gold'], beacon: ['辅', 'Buff'],
+      };
+      mark.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MARK[td.kind] ?? ''}</svg>`
+        + `<b>${ROLE[td.kind]?.[getLanguage() === 'zh' ? 0 : 1] ?? ''}</b>`;
       card.appendChild(mark);
       void runs;
       const showRange = () => this.deps.showRange(col, row, td.range[0] > 0 ? td.range[0] : null);
@@ -1153,7 +1166,7 @@ export class Hud {
     }
   }
 
-  /** 工坊牌面（第五轮）：机关枢护甲 / 催发岔路二选一 / 赏金押注，复用建塔牌面容器。 */
+  /** 工坊牌面（第五轮）：机关枢护甲 / 催发岔路2选1 / 赏金押注，复用建塔牌面容器。 */
   private renderWorkshopSheet(): void {
     const s = this.deps.getState() as (SimState & ExtState) | null;
     if (!s) return;
@@ -1170,7 +1183,7 @@ export class Hud {
       wsNote = document.createElement('div'); wsNote.id = 'build-note';
       $('build-cards').before(wsNote);
     }
-    // 后期大额积金所向常驻可见：下一个大买 + 还差多少 + 剩余折机关枢
+    // 后期大额攒钱目标常驻可见：下一个大买 + 还差多少 + 剩余折机关枢
     {
       const zh = getLanguage() === 'zh';
       const goals: { name: string; cost: number }[] = [
@@ -1181,7 +1194,7 @@ export class Hud {
           ? [{ name: zh ? '机关枢护甲' : 'Core Plating', cost: corePlatingCost(plating) }] : []),
         ...(branch === null
           ? [{ name: zh ? '催发岔路' : 'Overload Branch', cost: OVERLOAD_BRANCH_COST }] : []),
-        { name: zh ? '急炼一指三百金' : 'Quick Boost 300g', cost: 300 },
+        { name: zh ? '一键强化' : 'Quick Boost', cost: 300 },
         ...(!s.heartgearOverclock
           ? [{ name: zh ? '机关枢·机关全开' : 'Heartgear Unleashed', cost: HEARTGEAR_OVERCLOCK_COST }] : []),
       ].sort((a, b) => a.cost - b.cost);
@@ -1236,7 +1249,7 @@ export class Hud {
       const rule = L(evo.tower.spec === 'B'
         ? evolutionDisplay(evo.tower.kind).ruleB : evolutionDisplay(evo.tower.kind).ruleA);
       card('evolve', 'upgrade-halo',
-        `${zhE ? '绝学升格' : 'Evolution'} · ${L(towerDisplay(evo.tower.kind).name)}${zhE ? ' 五级' : ' · level 5'}`,
+        `${zhE ? '绝学升格' : 'Evolution'} · ${L(towerDisplay(evo.tower.kind).name)}${zhE ? ' 5级' : ' · level 5'}`,
         `<span class="coin-ic"></span>${evo.cost}`,
         `${rule} · ${L(EVOLUTION_COMMON)} (${s.evolutionsUsed ?? 0}/${s.evolutionCap ?? 2})`,
         s.gold < evo.cost, () => this.onCell(evo.tower.col, evo.tower.row), evo.cost);
@@ -1256,21 +1269,21 @@ export class Hud {
     card('wager', 'decor-crates', v('wagerName'), wagered ? v('wagerActive') : `<span class="coin-ic"></span>${WAGER_COST}`,
       v('wagerDesc'), wagered || s.phase !== 'prep' || s.gold < WAGER_COST,
       () => dispatchExt({ type: 'placeWager' }), WAGER_COST);
-    // 大额目标入口：全塔催发（可重复）+ 急炼一指 300（后期闲钱去处同屏可见）
+    // 大额目标入口：全塔催发（可重复）+ 一键花金一指 300（后期闲钱去处同屏可见）
     const gCost = globalOverchargeCost(s.globalOvercharge ?? 0);
     const gCapped = (s.globalOvercharge ?? 0) >= GLOBAL_OVERCHARGE_CAP;
     const zh3 = getLanguage() === 'zh';
     card('global', 'decor-gears', zh3 ? `全塔催发 ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}层` : `All-Tower Overcharge stack ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}`,
       gCapped ? (zh3 ? '已满' : 'MAX') : `<span class="coin-ic"></span>${gCost}`,
-      zh3 ? '全塔杀伤每层涨一成，利滚利，最多八层。满层后积金升格。' : 'All towers +10% damage, compounding, max 8 stacks — then save for ascension.',
+      zh3 ? '全塔杀伤每层涨10%，利滚利，最多8层。满层后攒钱升格。' : 'All towers +10% damage, compounding, max 8 stacks — then save for ascension.',
       gCapped || s.gold < gCost, () => { this.deps.dispatch({ type: 'overchargeAll' }); }, gCost);
     // 工坊压箱绝活：升格/催发封顶后的 1200 金终极出口，全塔穿甲+杀伤/产出×1.2
     card('heartgear', 'upgrade-crystals', zh3 ? '机关枢·机关全开 · 压箱绝活' : 'Heartgear Unleashed · Ultimate',
       s.heartgearOverclock ? (zh3 ? '已满' : 'MAX') : `<span class="coin-ic"></span>${HEARTGEAR_OVERCLOCK_COST}`,
-      zh3 ? '一回定：全塔杀伤无视护甲，杀伤与熔炉产出多两成。' : 'One-time: all tower damage ignores armor; damage & furnace output ×1.2.',
+      zh3 ? '一次定下：全塔杀伤无视护甲，杀伤与熔炉产出多20%。' : 'One-time: all tower damage ignores armor; damage & furnace output ×1.2.',
       !!s.heartgearOverclock || s.gold < HEARTGEAR_OVERCLOCK_COST,
       () => dispatchExt({ type: 'buyHeartgearOverclock' }), HEARTGEAR_OVERCLOCK_COST);
-    card('quick', 'tower-furnace', zh3 ? '急炼 · 一指三百金' : 'Quick Boost · 300g one-tap',
+    card('quick', 'tower-furnace', zh3 ? '一键花300金' : 'Quick Boost · 300g one-tap',
       `<span class="coin-ic"></span>300`,
       zh3 ? '掌柜代挑最划算的催发与护甲，连点花光闲钱。' : 'Auto-buys the best overcharge/plating. Tap again to drain surplus.',
       s.gold < 300 || s.towers.length === 0, () => this.doQuickSpend(), 300);
@@ -1301,7 +1314,7 @@ export class Hud {
     });
   }
 
-  /** 绝学实收价唯一口径（镜像 sim specCost）：黑市免费 > 首座（遗物⑦免费，否则 firstSpecCost 四分之一价）> 原价。 */
+  /** 绝学实收价唯一口径（镜像 sim specCost）：黑市免费 > 首座（遗物⑦免费，否则 firstSpecCost 25%价）> 原价。 */
   private specCost(s: SimState, full: number): number {
     if (this.nextSpecFree) return 0;
     if ((s.stats.specsChosen ?? 0) > 0) return full;
@@ -1351,7 +1364,7 @@ export class Hud {
     } else if (tower.level === 3) {
       for (const spec of ['A', 'B'] as const) {
         const full = td.costs[spec === 'A' ? 3 : 4];
-        const cost = this.specCost(s, full); // r10b 首座四分之一价 firstSpecCost，首局不再误显免费
+        const cost = this.specCost(s, full); // r10b 首座25%价 firstSpecCost，首局不再误显免费
         mkBtn(`${esc(L(spec === 'A' ? td.specA : td.specB))} · ${cost}${getLanguage() === 'zh' ? '金' : 'g'}<small>${esc(L(spec === 'A' ? td.specADesc : td.specBDesc))}</small>`,
           s.gold >= cost ? 'coach-pulse' : '',
           () => {
@@ -1398,8 +1411,8 @@ export class Hud {
     const ocCost = overchargeCost(ocStacks);
     const ocCapped = ocStacks >= OVERCHARGE_CAP;
     mkBtn(ocCapped
-      ? `${v('overchargeMax')}<small>${ocStacks === 0 && getLanguage() === 'zh' ? '每层涨两成，六层封顶，尚未催发' : v('overchargeDesc', { n: getLanguage() === 'zh' ? `${Math.max(0, Math.round((Math.pow(1.2, ocStacks) - 1) * 10))}成` : Math.round((Math.pow(1.2, ocStacks) - 1) * 100) })}</small>`
-      : `${v('overchargeBtn', { n: ocCost })}<small>${ocStacks === 0 && getLanguage() === 'zh' ? '每层涨两成，六层封顶，尚未催发' : v('overchargeDesc', { n: getLanguage() === 'zh' ? `${Math.max(0, Math.round((Math.pow(1.2, ocStacks) - 1) * 10))}成` : Math.round((Math.pow(1.2, ocStacks) - 1) * 100) })}</small>`,
+      ? `${v('overchargeMax')}<small>${ocStacks === 0 && getLanguage() === 'zh' ? '每层+20%，最多6层，还没催发过' : v('overchargeDesc', { n: Math.round((Math.pow(1.2, ocStacks) - 1) * 100) })}</small>`
+      : `${v('overchargeBtn', { n: ocCost })}<small>${ocStacks === 0 && getLanguage() === 'zh' ? '每层+20%，最多6层，还没催发过' : v('overchargeDesc', { n: Math.round((Math.pow(1.2, ocStacks) - 1) * 100) })}</small>`,
       'ghost', () => {
         const ev = this.deps.dispatch({ type: 'overcharge', towerId: tower.id });
         if (ev.some((e) => e.type === 'towerOvercharged')) this.renderTowerSheet();
@@ -1458,7 +1471,7 @@ export class Hud {
       && pCost <= spendable && pCost <= budgetLeft) {
       return {
         action: { type: 'buyCorePlating' }, cost: pCost,
-        label: zh ? '机关枢护甲 上限加四／回三点' : 'Core Plating max +4 / heal +3', kind: 'plating',
+        label: zh ? '机关枢护甲 上限+4／回3点' : 'Core Plating max +4 / heal +3', kind: 'plating',
       };
     }
     const kindW: Record<string, number> = {
@@ -1525,7 +1538,7 @@ export class Hud {
         counts.single ? (zh ? `单塔催发×${counts.single}` : `Tower ×${counts.single}`) : '',
         counts.plating ? (zh ? `机关枢护甲×${counts.plating}` : `Plating ×${counts.plating}`) : '',
       ].filter(Boolean).join(' · ');
-      this.deps.toast(zh ? `急炼：花了 ${Math.round(spent)} 金（${parts}）`
+      this.deps.toast(zh ? `一键花金：花了 ${Math.round(spent)} 金（${parts}）`
         : `Quick Boost: spent ${Math.round(spent)}g (${parts})`);
     } else if (this.evolutionCandidate(before) && before.gold >= this.evolutionCandidate(before)!.cost * 0.55) {
       this.deps.toast(zh ? '金币留给升格：点金色升格钮'
@@ -1542,7 +1555,7 @@ export class Hud {
   private renderSpendRail(s: SimState): void {
     const zh = getLanguage() === 'zh';
     const spendPhase = s.phase === 'prep' || s.phase === 'combat';
-    // 升格积金所向：有候选且金币攒到四成即常驻显示（不够显示还差多少，够了脉冲直达）
+    // 升格攒钱目标：有候选且金币攒到40%即常驻显示（不够显示还差多少，够了脉冲直达）
     const evo = spendPhase ? this.evolutionCandidate(s) : null;
     if (this.evolveBtn) {
       const show = !!evo && s.gold >= evo.cost * 0.4;
@@ -1592,7 +1605,7 @@ export class Hud {
       }
       this.specBtn.classList.toggle('on', !!first);
     }
-    // 急炼（金币≥300 出现，战斗/布防常驻）
+    // 一键花金（金币≥300 出现，战斗/布防常驻）
     if (this.quickBtn) {
       const show = spendPhase && s.gold >= 300 && s.towers.length > 0;
       const plan = show ? this.quickPlan(s, 300) : null;
@@ -1603,7 +1616,7 @@ export class Hud {
         if (show) {
           this.quickBtn.innerHTML =
             `<span class="sp-main"><span class="gf-ic gf-ic-hammer"></span>${esc(zh
-              ? `急炼 -${approx}金` : `Quick Boost -${approx}g`)}</span>`
+              ? `一键花 -${approx}金` : `Quick Boost -${approx}g`)}</span>`
             + `<span class="sp-sub">${esc(plan
               ? (zh ? `先买${plan.label} · 连点花光` : `Next: ${plan.label}`)
               : (zh ? '金币留给绝学/升格' : 'Saved for spec/evolution'))}</span>`;
@@ -1841,8 +1854,8 @@ export class Hud {
       this.overflowHintWave = s.wave;
       const zhHint = getLanguage() === 'zh';
       this.showHint(window.innerWidth < 560
-        ? (zhHint ? '金币富余：点下方「急炼」一指花掉' : 'Surplus gold: tap Quick Boost below')
-        : (zhHint ? '金币富余：点右侧「急炼」一指花掉' : 'Surplus gold: tap Quick Boost on the right'), 3600);
+        ? (zhHint ? '金币富余：点下方「一键花300金」' : 'Surplus gold: tap Quick Boost below')
+        : (zhHint ? '金币富余：点右侧「一键花300金」' : 'Surplus gold: tap Quick Boost on the right'), 3600);
     }
     if (this.workshopBtn) {
       const nameEl = document.getElementById('workshop-name');
@@ -1934,7 +1947,7 @@ export class Hud {
     if ((s.resonanceLeft ?? 0) > 0) {
       chip.classList.add('on'); chip.classList.remove('urge');
       chip.textContent = zhChip
-        ? `共鸣 ${Math.ceil(s.resonanceLeft ?? 0)}秒 · 杀伤涨八成`
+        ? `共鸣 ${Math.ceil(s.resonanceLeft ?? 0)}秒 · 杀伤涨80%`
         : `⚡ Resonance ${Math.ceil(s.resonanceLeft ?? 0)}s · +80% dmg`;
     } else if (resInfo.charges > 0 && s.phase === 'combat' && (prChip.deep || prChip.critical)) {
       // 深压/绝境且有牌：大号红提示条出现，点条即打牌；每波只响一次提示音
@@ -1945,11 +1958,11 @@ export class Hud {
         this.deps.audio.playSfx('resonance');
       }
     } else chip.classList.remove('on', 'urge');
-    // 新人引导：1 座塔且金币够建第二座时提示位置
+    // 新人引导：1 座塔且金币够建第2座时提示位置
     if (!this.secondTowerHintShown && s.towers.length === 1 && s.gold >= 50
       && (s.phase === 'prep' || s.phase === 'combat')) {
       this.secondTowerHintShown = true;
-      this.showHint(getLanguage() === 'zh' ? '再建一座：下半棋盘发光位' : 'One more: glowing spot below', 5000);
+      this.showHint(getLanguage() === 'zh' ? '再建1座：下半棋盘发光位' : 'One more: glowing spot below', 5000);
     }
     // Boss 血条
     const boss = s.enemies.find((e) => e.kind === 'juggernaut' || e.kind === 'rustKing');
@@ -2019,7 +2032,8 @@ export class Hud {
           const vig = $('leak-vignette');
           vig.classList.add('on');
           window.setTimeout(() => vig.classList.remove('on'), 300);
-          this.deps.toast(v('leakMsg', { n: ev.coreDamage }));
+          this.deps.toast(ev.coreDamage > 0 ? v('leakMsg', { n: ev.coreDamage })
+            : (getLanguage() === 'zh' ? '机关枢未伤分毫' : 'Core untouched'));
           break;
         }
         case 'enemySpawned':
@@ -2127,21 +2141,22 @@ export class Hud {
     if (this.coachKind && document.getElementById('coach-card')?.classList.contains('on')) {
       this.pendingHint = { text, ms }; return; // 教程卡优先，浮条排队
     }
+    $('hud').classList.add('hint-on'); // r6 教程提示与金币横幅二选一：提示在场横幅让开
     const el = $('hint-bar');
     el.textContent = text;
     el.classList.add('on');
     if (ms > 0) window.setTimeout(() => this.hideHint(), ms);
   }
-  hideHint(): void { $('hint-bar').classList.remove('on'); }
+  hideHint(): void { $('hint-bar').classList.remove('on'); $('hud').classList.remove('hint-on'); }
 
   private maybeShowStory(wave: number): void {
     const act = STORY_ACTS.find((a) => a.wave === wave);
     if (!act || this.storyShownFor.has(wave)) return;
     this.storyShownFor.add(wave);
-    if (wave === 1) return; // 第一波剧情并进布防提示，顶部只留一条金币横幅
+    if (wave === 1) return; // 第1波剧情并进布防提示，顶部只留一条金币横幅
     const zh = getLanguage() === 'zh';
     const short: Record<number, [string, string]> = {
-      1: ['残甲站起来了，守住机关枢', 'Scrap puppets are coming — guard the Heartgear'],
+      1: ['破损傀儡站起来了，守住机关枢', 'Scrap puppets are coming — guard the Heartgear'],
     };
     $('story-title').textContent = L(act.title);
     $('story-body').textContent = short[wave] ? short[wave][zh ? 0 : 1]
@@ -2285,8 +2300,12 @@ export class Hud {
     };
 
     if (this.codexTab === 'shop') {
-      note(`${t('shopHint')} ${t('shopBalance', { n: data.cores })}`);
-      // 遗物第二匣置顶（400 大目标，还差多少常驻可见）
+      // r6 去重：铺子只列未收且可买的，已入藏不再复列（收藏页看进度、功名册看功名）
+      const unownedBuyable = META_CATALOG.filter((m) => m.price !== null && !owned.has(m.id)).length;
+      note(zh
+        ? `只列还没启封、能提前买的 ${unownedBuyable} 件 · ${t('shopBalance', { n: data.cores })}`
+        : `Only ${unownedBuyable} not-yet-unlocked items you can buy early · ${t('shopBalance', { n: data.cores })}`);
+      // 遗物第2匣置顶（400 大目标，还差多少常驻可见）
       if (data.relicSlot2Unlocked) {
         row('upgrade-crystals', t('relicSlot2'), t('relicSlot2Owned'), t('shopOwned'), false, undefined, true, true);
       } else if (data.cores >= RELIC_SLOT2_PRICE) {
@@ -2303,22 +2322,25 @@ export class Hud {
           t('shopBuy', { n: RELIC_SLOT2_PRICE }), true, undefined, true);
       }
       for (const m of META_CATALOG) {
-        if (m.price === null) continue; // 功名册不卖
+        if (m.price === null || owned.has(m.id)) continue; // 功名册不卖；已入藏不复列
         const bt = buyTag(m.id, m.price);
-        row(itemImg(m.id), L(m.name),
-          owned.has(m.id) ? L(m.desc) : `${L(m.desc)}\n${L(m.how)}`,
-          bt.tag, !owned.has(m.id), bt.onTag, bt.disabled, bt.ownedTag);
+        row(itemImg(m.id), L(m.name), `${L(m.desc)}\n${L(m.how)}`,
+          bt.tag, true, bt.onTag, bt.disabled, bt.ownedTag);
       }
+      if (!unownedBuyable) note(zh ? '能提前买的都已启封。' : 'Everything buyable is unlocked.');
     } else if (this.codexTab === 'unlocks') {
-      note(t('collection', { a: collected, b: META_CATALOG.length })
-        + (zh ? ' · 买的和打出来的都算收藏' : ' · bought or earned, both count'));
-      for (const m of META_CATALOG) {
-        const has = owned.has(m.id);
-        const bt = buyTag(m.id, m.price);
-        row(itemImg(m.id), L(m.name),
-          has ? L(m.desc) : `${L(m.desc)}\n${L(m.how)}`,
-          bt.tag, !has, bt.onTag, bt.disabled, bt.ownedTag);
+      // r6 去重：收藏只报进度 + 未收清单（功名归功名册页，购买归铺子页）
+      const missing = META_CATALOG.filter((m) => !owned.has(m.id) && m.kind !== 'achievement');
+      note(zh
+        ? `已收 ${collected}/${META_CATALOG.length} · 还差 ${META_CATALOG.length - collected} 件（功名见功名册页）`
+        : `Collected ${collected}/${META_CATALOG.length} · ${META_CATALOG.length - collected} to go (feats in Feats tab)`);
+      for (const m of missing) {
+        row(itemImg(m.id), L(m.name), `${L(m.desc)}\n${L(m.how)}`,
+          m.price !== null ? (zh ? `${m.price}枢 · 去铺子` : `${m.price} · Shop`) : '—',
+          true, m.price !== null ? () => { this.codexTab = 'shop'; this.renderCodex(); } : undefined,
+          m.price === null, false);
       }
+      if (!missing.length) note(zh ? '收藏已集齐。' : 'Collection complete.');
     } else if (this.codexTab === 'towers') {
       const unlocked = this.deps.unlockedTowers();
       for (const td of TOWERS) {
@@ -2376,16 +2398,16 @@ export class Hud {
       }
     } else {
       note(zh
-        ? `每项功名赏四十机关枢，收局时发放`
-        : `Each achievement pays +${ACHIEVEMENT_CORE_REWARD} forge cores at settlement`);
+        ? `每项功名赏40机关枢，收局时发放`
+        : `Each feat pays +${ACHIEVEMENT_CORE_REWARD} cores at settlement`);
       for (const a of ACHIEVEMENTS) {
         const done = data.achievements.includes(a.id);
         const claimed = data.achievementCoresClaimed.includes(a.id);
         const m = metaItem(a.id);
         row(itemImg(a.id), L(a.name),
           m ? L(m.desc) : L(a.desc),
-          done ? (claimed ? t('achievementClaimed') : t('achievementReward', { n: ACHIEVEMENT_CORE_REWARD }))
-            : t('achievementReward', { n: ACHIEVEMENT_CORE_REWARD }),
+          done ? (claimed ? t('achievementClaimed') : (zh ? '待发放' : 'Pending'))
+            : (zh ? '未达成' : 'Not yet'),
           !done, undefined, true, done);
       }
       void EVENT_CARDS; void RUN_UNLOCKS;

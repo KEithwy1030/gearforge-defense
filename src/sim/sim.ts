@@ -447,7 +447,11 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         type: 'desperateComeback', wave: state.wave, kills, bonusGold,
         coreHp: state.coreHp, cause,
       });
-      if (hasRelic('relicDesperate')) grantResonance(events, 'desperate'); // 遗物⑨绝境之心
+      // 2026-12-26 玩法轮：每局第一次绝境反杀发一张共鸣牌（被压活下来=挣到翻盘按钮，
+      // 不再只有遗物⑨才有）；遗物⑨仍每次反杀都发。牌上限2照旧，顺风局不触发不白给。
+      if (hasRelic('relicDesperate') || (state.stats.desperateComebacks ?? 0) === 1) {
+        grantResonance(events, 'desperate');
+      }
     } else {
       events.push({ type: 'desperateEnded', wave: state.wave, kills });
     }

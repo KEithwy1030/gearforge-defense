@@ -14,7 +14,7 @@
  * 现行口径（2026-12-24 验收报告后对齐当前构建，改游戏数值/布局时同步这里）：
  * 图鉴收集 35 项（新档 0/35、全解锁种子档 25/35，10 成就不可买）；
  * 图鉴 6 页签序 = 核心商店/收集图鉴/塔/敌人/遗物/成就（遗物第 5、英文敌人第 4）；
- * 工坊 7 卡（护甲/长燃/速转/下注/全塔过载/心脏齿轮超频1200/快速强化），有进化候选时置顶进化卡变 8 卡，
+ * 工坊 7 卡（护甲/长燃/速转/下注/全塔过载/心脏齿轮·机关全开1200/快速强化），有升格候选时置顶升格卡变 8 卡，
  * 故工坊卡一律按名字点、禁止 nth-child（卡序随候选移位）；
  * 核心公式 = 波*3 + floor(击杀/5) + 通关50 + min(30,floor(剩余金/10)) + 新成就*40；
  * 共鸣是手动牌：首专精发 1 张充能（不自动生效），点 #resonance-btn 才激活 12 秒；
@@ -285,7 +285,7 @@ async function main() {
       .find((c) => rx.test(c.querySelector('.nm')?.textContent || ''));
     return Number((card?.querySelector('.cost')?.textContent || '').match(/(\d+)/)?.[1] ?? NaN);
   }, re).catch(() => NaN);
-  // 按可见名字真点（工坊卡序随进化候选移位、图鉴行序随目录变，nth-child 必过期）。
+  // 按可见名字真点（工坊卡序随升格候选移位、图鉴行序随目录变，nth-child 必过期）。
   // re 是正则源字符串，在页面里匹配 textContent；找不到返回 ''，由调用方断言。
   async function clickByText(page, sel, re, group) {
     if (group) mark(group);
@@ -457,16 +457,18 @@ async function main() {
     const { ctx, page } = await newPage('zh');
     // 可点元素枚举（标题屏）
     const titleButtons = await page.evaluate(() =>
-      [...document.querySelectorAll('#title-overlay button, #lang-btn')]
+      [...document.querySelectorAll('#title-overlay button')]
         .filter((b) => b.offsetParent !== null)
         .map((b) => b.id || b.className));
-    check('title clickable enumeration >=8', titleButtons.length >= 8, titleButtons.join(','));
-    check('zh codex progress 0/35', /收集 0\/35/.test(await text(page, '#codex-btn')),
-      await text(page, '#codex-btn'));
+    check('title clickable enumeration ==5 (start+4 icons)', titleButtons.length === 5, titleButtons.join(','));
+    check('zh codex progress 0/35', /收集 0\/35/.test(await page.evaluate(() =>
+      document.getElementById('codex-btn')?.getAttribute('aria-label') || '')));
+    await click(page, '#mode-btn', 'title:mode-panel');
     const lockedModes = await page.evaluate(() =>
       [...document.querySelectorAll('#mode-row .mode-btn')].filter((b) => b.disabled).length);
     check('fresh profile locked modes disabled', lockedModes >= 3, `disabled=${lockedModes}`);
     mark('title:mode-locked');
+    await click(page, '#mode-close-btn', 'mode:close');
     // 图鉴 6 页签逐个真点 + 内容行数（序：核心商店/收集图鉴/塔/敌人/遗物/成就）
     await click(page, '#codex-btn', 'title:codex');
     check('codex opens', await hasClass(page, '#codex-overlay', 'on'));
@@ -560,7 +562,7 @@ async function main() {
     await click(page, '#build-cards .build-card[data-kind="rivet"]', 'build:rivet');
     s = await st(page);
     eq('rivet built gold 55', Math.round(s.gold), 55);
-    // 买不起：电弧 100 > 55，真点 cant 卡不应扣钱建塔
+    // 买不起：雷符 100 > 55，真点 cant 卡不应扣钱建塔
     await click(page, '#dock-build-btn');
     const teslaCant = await hasClass(page, '#build-cards .build-card[data-kind="tesla"]', 'cant');
     check('tesla card marked cant-afford', teslaCant);
@@ -572,7 +574,7 @@ async function main() {
     await click(page, '#build-close', 'build:close');
     // 升级 dock：最便宜是铆钉 27
     await click(page, '#dock-upgrade-btn', 'dock:upgrade');
-    check('tower sheet shows spec path', /专精|双管|穿甲/.test(await text(page, '#tower-info')),
+    check('tower sheet shows spec path', /专精|双弩|穿甲/.test(await text(page, '#tower-info')),
       await text(page, '#tower-info'));
     const g1 = (await st(page)).gold;
     await click(page, '#tower-actions .act-btn.coach-pulse', 'tower:upgrade');
@@ -762,13 +764,14 @@ async function main() {
     await ctx.close();
   });
 
-  // ---------- C 全解锁存档：7 塔/专精A·B/出售/索敌缺席/工坊/门/空投/电弧 ----------
+  // ---------- C 全解锁存档：7 塔/专精A·B/出售/索敌缺席/工坊/门/空投/雷符 ----------
   await scenario('seeded-full', async () => {
     const { ctx, page } = await newPage('zh', { seed: seededProfile() });
     check('seeded codex progress 25/35 (10 feats not buyable)',
-      /收集 25\/35/.test(await text(page, '#codex-btn')),
-      await text(page, '#codex-btn'));
-    // 模式/地图按钮逐个真点
+      /收集 25\/35/.test(await page.evaluate(() =>
+        document.getElementById('codex-btn')?.getAttribute('aria-label') || '')));
+    // 模式/地图按钮逐个真点（模式面板内）
+    await click(page, '#mode-btn', 'title:mode-panel-seeded');
     const modeBtns = await page.evaluate(() =>
       [...document.querySelectorAll('#mode-row .mode-btn:not(.affix-btn)')]
         .map((b) => ({ label: b.textContent.trim(), disabled: b.disabled })));
@@ -801,6 +804,7 @@ async function main() {
     });
     if (mapIdx >= 0) await page.click(`#mode-row .mode-btn:nth-child(${mapIdx + 1})`);
     await sleep(250);
+    await click(page, '#mode-close-btn', 'mode:close-seeded');
     // 图鉴遗物装备/卸下 + 落盘（遗物是第 5 页签；每件已拥有遗物槽1/槽2 两钮，
     // 第二槽未买断时槽2钮 disabled）
     await click(page, '#codex-btn');
@@ -890,7 +894,7 @@ async function main() {
     s = await st(page);
     eq('rivet Lv3 before spec', s.towers.find((t) => t.kind === 'rivet').level, 3);
     const gSpecB = s.gold;
-    await clickByText(page, '#tower-actions .act-btn', '穿甲弹'); // 铆钉专精 B
+    await clickByText(page, '#tower-actions .act-btn', '破甲矢'); // 铆钉专精 B
     s = await st(page);
     const rivet = s.towers.find((t) => t.kind === 'rivet');
     check('spec B chosen Lv4', rivet.level === 4 && rivet.spec === 'B',
@@ -898,7 +902,7 @@ async function main() {
     approx('second spec full price 120 deducted', gSpecB - s.gold, 120);
     mark('spec:B');
     await click(page, '#tower-close');
-    // 进化：进化 pill（候选迫击炮优先）直达塔面板 -> 真点进化按钮 560 金 -> Lv5
+    // 升格：升格 pill（候选迫击炮优先）直达塔面板 -> 真点升格按钮 560 金 -> Lv5
     const evoPillUp = await waitState(page,
       () => document.getElementById('evolve-ready-btn')?.classList.contains('on'), 8000);
     check('evolve pill appears with spec tower + gold', evoPillUp,
@@ -911,7 +915,7 @@ async function main() {
         await text(page, '#tower-title'));
       const gEvo = (await st(page)).gold;
       const evoLabel = await clickByText(page, '#tower-actions .act-btn',
-        '进化5级', 'evolve:buy');
+        '升格5级', 'evolve:buy');
       s = await st(page);
       const evoMortar = s.towers.find((t) => t.kind === 'mortar');
       check('mortar evolved Lv5, cost560, evolutionsUsed=1',
@@ -943,7 +947,7 @@ async function main() {
       && Math.abs((s.gold - gSell) - sellRefundWant) < 0.51
       && !(await hasClass(page, '#tower-sheet', 'on')),
       `gold ${gSell}->${s.gold} towers=${s.towers.length} btn="${sellBtnText}"`);
-    // 单塔过载（电弧塔）30
+    // 单塔过载（雷符塔）30
     await openSheet('tesla');
     const gOc = (await st(page)).gold;
     const ocClicked = await page.evaluate(() => {
@@ -1012,12 +1016,12 @@ async function main() {
     console.log('[setup] set gold=1000 for workshop buys');
     await setState(page, { gold: 1000 });
     await click(page, '#workshop-btn', 'workshop:open-seeded');
-    // 有进化候选（铆钉 Lv4）时进化卡置顶，工坊 8 卡；一律按名字点
+    // 有升格候选（铆钉 Lv4）时升格卡置顶，工坊 8 卡；一律按名字点
     const wsNames = await page.evaluate(() =>
       [...document.querySelectorAll('#build-cards .build-card .nm')]
         .map((e) => e.textContent.trim()));
     check('workshop 8 cards with evolution card on top',
-      wsNames.length === 8 && /专精进化/.test(wsNames[0]), wsNames.join(' | '));
+      wsNames.length === 8 && /专精升格/.test(wsNames[0]), wsNames.join(' | '));
     mark('workshop:evolve-card');
     let before = await st(page);
     const platingFee = await workshopCardFee(page, '核心护甲');
@@ -1073,13 +1077,13 @@ async function main() {
     check('workshop quick-boost card spends 0<spent<=320',
       s.gold < before.gold && before.gold - s.gold <= 320,
       `gold ${before.gold}->${s.gold}`);
-    // 工坊终极项目：心脏齿轮超频 1200 金一次性
+    // 工坊终极项目：心脏齿轮·机关全开 1200 金一次性
     console.log('[setup] set gold=2000 for heartgear overclock');
     await setState(page, { gold: 2000 });
     await sleep(400);
     before = await st(page);
-    const hgFee = await workshopCardFee(page, '心脏齿轮超频');
-    await clickByText(page, '#build-cards .build-card', '心脏齿轮超频', 'workshop:heartgear');
+    const hgFee = await workshopCardFee(page, '心脏齿轮·机关全开');
+    await clickByText(page, '#build-cards .build-card', '心脏齿轮·机关全开', 'workshop:heartgear');
     s = await st(page);
     check(`heartgear overclock bought, charged displayed fee ${hgFee}`,
       s.heartgearOverclock === true && hgFee === 1200
@@ -1135,7 +1139,7 @@ async function main() {
     approx('airdrop grants +150 after share claim', s.gold - gAir, 150);
     eq('airdropsLeft 2->1', s.airdropsLeft, 1);
     mark('airdrop:grant');
-    // 电弧/共鸣都是战斗限定：1 倍速留足窗口（3 倍速强防线几秒清波，
+    // 雷符/共鸣都是战斗限定：1 倍速留足窗口（3 倍速强防线几秒清波，
     // 点到时已回布防、技能被拒——旧脚本时序坑），且每次出手前确认还在战斗
     await page.evaluate(() => window.__gearforge.scene.setPaused(false));
     const ensureCombat = async () => {
@@ -1217,9 +1221,11 @@ async function main() {
       seed: profileObj({ cores: 560, runs: 6,
         unlocks: ['relic:relicGold', 'relic:relicInterest'] }),
     });
-    check('shop button shows core balance 560', /560/.test(await text(page, '#shop-btn')),
-      await text(page, '#shop-btn'));
-    await click(page, '#shop-btn', 'shop:open');
+    check('codex button aria-label shows core balance 560', /560/.test(await page.evaluate(() =>
+      document.getElementById('codex-btn')?.getAttribute('aria-label') || '')));
+    await click(page, '#codex-btn', 'shop:open');
+    await page.click('#codex-tabs .codex-tab:nth-child(1)');
+    await sleep(350);
     check('core shop opens on shop tab',
       await hasClass(page, '#codex-overlay', 'on')
       && /核心商店/.test(await page.evaluate(() =>
@@ -1259,10 +1265,10 @@ async function main() {
       && rawSaved.includes('relicGold') && rawSaved.includes('relicInterest')
       && rawSaved.includes('"relicSlot2Unlocked":true'),
       `${p.equippedRelic}/${p.equippedRelic2}`);
-    // 回商店买解锁：磁轨狙击 60 -> 余额 100、收集 3/35；买不起的卡 disabled 带还差
+    // 回商店买解锁：神臂弩 60 -> 余额 100、收集 3/35；买不起的卡 disabled 带还差
     await page.click('#codex-tabs .codex-tab:nth-child(1)');
     await sleep(350);
-    const buyLabel = await clickInRow(page, '#codex-body .codex-row', '磁轨狙击',
+    const buyLabel = await clickInRow(page, '#codex-body .codex-row', '神臂弩',
       '#codex-body button.shop-buy', '买 · 60', 'shop:buy-unlock');
     p = await prof(page);
     check('shop buys sniper unlock for 60, balance 100, collection 3/35',
@@ -1500,8 +1506,8 @@ async function main() {
   // ---------- E 英文全流程面 + 语言切换保留 ----------
   await scenario('en-full', async () => {
     const { ctx, page } = await newPage('en');
-    check('en codex progress 0/35', /Collection 0\/35/.test(await text(page, '#codex-btn')),
-      await text(page, '#codex-btn'));
+    check('en codex progress 0/35', /Collection 0\/35/.test(await page.evaluate(() =>
+      document.getElementById('codex-btn')?.getAttribute('aria-label') || '')));
     await click(page, '#codex-btn', 'en:codex');
     await page.click('#codex-tabs .codex-tab:nth-child(4)'); // Enemies 是第 4 页签
     await sleep(350);
@@ -1521,7 +1527,7 @@ async function main() {
     await click(page, '#dock-build-btn', 'en:build-sheet');
     const buildText = await text(page, '#build-sheet');
     check('en build sheet English tower names',
-      /Mortar|Rivet/.test(buildText) && !/[\u4e00-\u9fff]/.test(buildText),
+      /Mortar|Crossbow/.test(buildText) && !/[\u4e00-\u9fff]/.test(buildText),
       buildText.replace(/\s+/g, ' ').slice(0, 120));
     await click(page, '#build-cards .build-card[data-kind="mortar"]', 'en:build-mortar');
     await click(page, '#dock-upgrade-btn', 'en:tower-sheet');
@@ -1541,11 +1547,15 @@ async function main() {
     await click(page, '#pause-btn');
     await click(page, '#pause-quit-btn');
     await sleep(500);
-    await click(page, '#lang-btn', 'title:lang-toggle');
+    await click(page, '#settings-btn', 'title:settings-lang');
+    await click(page, '#settings-lang-btn', 'title:lang-toggle');
+    await click(page, '#settings-close-btn');
     check('title lang toggle to zh', /开始防守/.test(await text(page, '#start-btn')),
       await text(page, '#start-btn'));
     eq('lang stored zh', (await prof(page)).langStored, 'zh');
-    await click(page, '#lang-btn');
+    await click(page, '#settings-btn');
+    await click(page, '#settings-lang-btn');
+    await click(page, '#settings-close-btn');
     check('title lang toggle back en', /Start Defense/.test(await text(page, '#start-btn')),
       await text(page, '#start-btn'));
     await page.goto(base, { waitUntil: 'domcontentloaded' });
@@ -1564,8 +1574,10 @@ async function main() {
   // ---------- F0 挑战词缀入局：标题屏开关 -> sim challengeAffixes ----------
   await scenario('affix-run', async () => {
     const { ctx, page } = await newPage('zh', { seed: seededProfile() });
+    await click(page, '#mode-btn', 'affix:mode-panel');
     await page.click('#mode-row .affix-btn[data-affix="affixSwift"]');
     await sleep(250);
+    await click(page, '#mode-close-btn', 'affix:mode-close');
     await click(page, '#start-btn', 'affix:start');
     await sleep(700);
     const s = await st(page);

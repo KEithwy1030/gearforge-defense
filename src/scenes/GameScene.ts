@@ -366,7 +366,7 @@ export class GameScene extends Phaser.Scene {
     const bh = (this.portrait ? COLS : ROWS) * this.cell;
     // 全屏工厂背景（对标星尘守卫全幅画面）：深色钢板 + 两侧巨型齿轮剪影 + 管道 + 挂灯，填满棋盘外留白
     const bg = this.add.tileSprite(-this.ox + w / 2, -this.oy + h / 2, w, h, 'floor-plate')
-      .setTileScale(0.85).setTint(0x6b563e).setAlpha(1);
+      .setTileScale(0.85).setTint(0x5c7268).setAlpha(1);
     this.staticC.add(bg);
     const shade = this.add.rectangle(-this.ox + w / 2, -this.oy + h / 2, w, h, 0x100b07, 0.2);
     this.staticC.add(shade);
@@ -376,13 +376,13 @@ export class GameScene extends Phaser.Scene {
     ];
     for (const [gx, gy, gs, spd] of gearSpots) {
       const gear = this.add.image(gx, gy, 'decor-gears').setDisplaySize(gs, gs)
-        .setTint(0x7a5f3d).setAlpha(0.42).setData('spd', spd);
+        .setTint(0x51665c).setAlpha(0.22).setData('spd', spd);
       this.staticC.add(gear); this.backdropGears.push(gear);
     }
     // 顶部横梁管道 + 挂灯光晕
     for (const fy of [0.045, 0.955]) {
       const pipe = this.add.tileSprite(-this.ox + w / 2, -this.oy + h * fy, w, 34, 'decor-pipe')
-        .setTileScale(0.42, 0.42).setTint(0x86684a).setAlpha(0.7);
+        .setTileScale(0.42, 0.42).setTint(0x8a7a52).setAlpha(0.35);
       this.staticC.add(pipe);
     }
     for (let i = 0; i < 5; i++) {
@@ -394,7 +394,7 @@ export class GameScene extends Phaser.Scene {
     }
     // 棋盘静态层烘焙：钢板地面棋盘格 + 轨道路径（按走向旋转）+ 黄铜角标建造位 + 装饰密度
     const bake = this.add.container(0, 0);
-    const boardBg = this.add.rectangle(bw / 2, bh / 2, bw + 14, bh + 14, 0x2e2114, 1)
+    const boardBg = this.add.rectangle(bw / 2, bh / 2, bw + 14, bh + 14, 0x22312e, 1)
       .setStrokeStyle(3, 0xd9a441, 0.85);
     bake.add(boardBg);
     const paths = pathCells(this.currentMap);
@@ -403,7 +403,7 @@ export class GameScene extends Phaser.Scene {
         const x = this.px(c, r), y = this.py(c, r);
         const plate = this.add.image(x, y, 'floor-plate')
           .setDisplaySize(this.cell, this.cell)
-          .setTint((c + r) % 2 === 0 ? 0xbea27a : 0x9c8060);
+          .setTint((c + r) % 2 === 0 ? 0x677f72 : 0x52685d);
         bake.add(plate);
       }
     }
@@ -421,7 +421,7 @@ export class GameScene extends Phaser.Scene {
       const [c, r] = key2.split(',').map(Number);
       const vert = (isP(c, r - 1) || isP(c, r + 1)) && !(isP(c - 1, r) && isP(c + 1, r));
       const img = this.add.image(this.px(c, r), this.py(c, r), 'path-track')
-        .setDisplaySize(this.cell, this.cell).setTint(0xb99a72);
+        .setDisplaySize(this.cell, this.cell).setTint(0xe6d9bd);
       if (this.portrait ? !vert : vert) img.setRotation(Math.PI / 2);
       bake.add(img);
     }
@@ -1045,7 +1045,7 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** 电弧链：逐跳点亮(每跳 22ms)，眼睛能跟上跳跃顺序；外层辉光+白色芯+中点分叉。 */
+  /** 雷符链：逐跳点亮(每跳 22ms)，眼睛能跟上跳跃顺序；外层辉光+白色芯+中点分叉。 */
   private chainFx(points: { x: number; y: number }[]): void {
     const lift = (pt: { x: number; y: number }, first: boolean) => ({
       x: this.px(pt.x, pt.y),
@@ -1690,7 +1690,7 @@ export class GameScene extends Phaser.Scene {
         }
         case 'towerSold': this.audio.playSfx('coin'); break;
         case 'towerEvolved': {
-          // 进化大场面：金柱+冲击波+星爆，比专精再大一档（外观变大变亮在 syncTowers）
+          // 升格大场面：金柱+冲击波+星爆，比专精再大一档（外观变大变亮在 syncTowers）
           this.audio.playSfx('upgrade'); this.audio.playSfx('victory');
           const t = state.towers.find((x) => x.id === ev.towerId);
           if (t) {
@@ -1762,7 +1762,7 @@ export class GameScene extends Phaser.Scene {
             });
             this.particleRain(38, 'amber');
           } else if (ev.x !== undefined && ev.y !== undefined) {
-            // 电弧打击：天降光柱 + 连锁电弧 + 双冲击波 + 震屏
+            // 引雷诀：天降光柱 + 连锁雷符 + 双冲击波 + 震屏
             this.audio.playSfx('skill');
             const ax = this.px(ev.x, ev.y), ay = this.py(ev.x, ev.y);
             this.pillarFx(ax, ay, 0x9fe8ff, 5, 1.6, 700);
@@ -1950,7 +1950,7 @@ export class GameScene extends Phaser.Scene {
       v.baseGlow.setDisplaySize(this.cell * 1.85 * haloPulse, this.cell * 1.05 * haloPulse)
         .setY(this.cell * 0.36)
         .setAlpha(0.15 + Math.sin(time / 520 + t.id * 1.9) * 0.04 + ((state.overloadLeft ?? 0) > 0 ? 0.12 : 0));
-      const size = this.cell * 1.44 * (t.level >= 5 ? 1.16 : 1); // 进化外观：塔身变大一圈
+      const size = this.cell * 1.44 * (t.level >= 5 ? 1.16 : 1); // 升格外观：塔身变大一圈
       v.sprite.setDisplaySize(size, size);
       v.shadow.setDisplaySize(size, size)
         .setPosition(this.cell * 0.07, this.cell * 0.045)
@@ -1974,14 +1974,14 @@ export class GameScene extends Phaser.Scene {
           v.rig.add(v.overlay);
         }
         if (v.overlay) {
-          const os = this.cell * (t.level >= 5 ? 1.12 : 0.85); // 进化徽记放大
+          const os = this.cell * (t.level >= 5 ? 1.12 : 0.85); // 升格徽记放大
           v.overlay.setDisplaySize(os, os).setPosition(this.cell * 0.32, -this.cell * (t.level >= 5 ? 1.08 : 0.95));
         }
-        if (t.level >= 5) v.sprite.setTint(0xffe9a8); // 进化更亮的金
+        if (t.level >= 5) v.sprite.setTint(0xffe9a8); // 升格更亮的金
         else if (t.level === 4) v.sprite.setTint(0xffd76e);
       }
-      // 专精/进化可达光柱：3级够专精价（首座四分之一价、遗物⑦免费，与 sim/HUD 同口径）
-      // 或 4级够进化价且名额未满时，塔身金色光柱+标签。纯视觉，不改 sim。
+      // 专精/升格可达光柱：3级够专精价（首座四分之一价、遗物⑦免费，与 sim/HUD 同口径）
+      // 或 4级够升格价且名额未满时，塔身金色光柱+标签。纯视觉，不改 sim。
       {
         const tdSpec = towerDisplay(t.kind);
         const specBase = Math.min(tdSpec.costs[3], tdSpec.costs[4]);
@@ -2000,7 +2000,7 @@ export class GameScene extends Phaser.Scene {
             const zh = getLanguage() === 'zh';
             const resonance = (state.stats.specsChosen ?? 0) === 0;
             v.specTag = this.add.text(0, 0, evoReady
-              ? (zh ? '可进化5级!' : 'EVOLVE Lv5!')
+              ? (zh ? '可升格5级!' : 'ASCEND Lv5!')
               : zh
                 ? (resonance ? '可专精 · 共鸣牌!' : '可专精!')
                 : (resonance ? 'SPEC · RESONANCE CARD!' : 'SPEC READY!'), {
@@ -2024,7 +2024,7 @@ export class GameScene extends Phaser.Scene {
           if (v.specTag) {
             const zh2 = getLanguage() === 'zh';
             const want = evoReady
-              ? (zh2 ? '可进化5级!' : 'EVOLVE Lv5!')
+              ? (zh2 ? '可升格5级!' : 'ASCEND Lv5!')
               : zh2
                 ? ((state.stats.specsChosen ?? 0) === 0 ? '可专精 · 共鸣牌!' : '可专精!')
                 : ((state.stats.specsChosen ?? 0) === 0 ? 'SPEC · RESONANCE CARD!' : 'SPEC READY!');

@@ -94,7 +94,7 @@ function applyMapThresholds(): string[] {
   return granted;
 }
 
-/** 成就核心奖励：未发放的（含老存档已达成）补发一次，返回本次数额。 */
+/** 成就机关枢奖励：未发放的（含老存档已达成）补发一次，返回本次数额。 */
 function claimAchievementCores(ids: string[]): number {
   let paid = 0;
   for (const id of ids) {
@@ -113,7 +113,7 @@ function claimAchievementCores(ids: string[]): number {
   if (granted.length || paid > 0) saveProfile(profile);
 }
 
-/** 核心商店购买：扣核心→写 unlocks→遗物自动装备空槽/地图自动选中，下一局即用。 */
+/** 机关枢商店购买：扣机关枢→写 unlocks→遗物自动装备空槽/地图自动选中，下一局即用。 */
 function buyUnlock(id: string): { ok: boolean; msg: string } {
   const item = metaItem(id);
   if (!item || item.price === null) return { ok: false, msg: t('locked') };
@@ -159,24 +159,30 @@ function refreshTexts(): void {
   });
   document.title = t('title');
   const langLabel = getLanguage() === 'en' ? '中文' : 'English';
-  $('lang-btn').textContent = langLabel;
   $('settings-lang-btn').textContent = langLabel;
-  $('title-best').textContent = profile.best
-    ? `${t('best')}: ${t('wave', { n: profile.best.wave })} · ⚙${profile.cores} ${v('cores')}`
-    : `⚙${profile.cores} ${v('cores')}`;
+  // 首屏文字预算：标题屏只留游戏名+副标题+主按钮+4 图标钮（无副文案）；
+  // 最佳/机关枢/收集进度进图鉴，模式/地图/词缀进模式面板，商店是图鉴页签。
   {
     const collected = collectionCount(profile.unlocks, profile.achievements);
-    $('codex-btn').textContent =
-      `${v('codex')} ${t('collection', { a: collected, b: META_CATALOG.length })}`;
     const affordable = META_CATALOG.some((m) => m.price !== null
       && !profile.unlocks.includes(m.id) && profile.cores >= m.price)
       || (!profile.relicSlot2Unlocked && profile.cores >= RELIC_SLOT2_PRICE);
-    const shopBtn = document.getElementById('shop-btn');
-    if (shopBtn) {
-      shopBtn.textContent = `${t('coreShop')} · ⚙${profile.cores}${affordable ? ' ●' : ''}`;
-      shopBtn.style.borderColor = affordable ? 'var(--good)' : '';
-      shopBtn.style.color = affordable ? 'var(--good)' : '';
+    const codexBtn = $('codex-btn');
+    codexBtn.setAttribute('aria-label',
+      `${v('codex')} ${t('collection', { a: collected, b: META_CATALOG.length })} · ${profile.cores}${getLanguage() === 'zh' ? '机关枢' : ' cores'}`);
+    codexBtn.title = codexBtn.getAttribute('aria-label') ?? '';
+    codexBtn.querySelector('.dot')?.classList.toggle('on', affordable);
+    for (const [id, label] of [['mode-btn', t('modeSelect')],
+      ['howto-btn', t('howToPlay')], ['settings-btn', t('settings')]] as const) {
+      $(id).setAttribute('aria-label', label);
+      $(id).title = label;
     }
+    $('mode-title').textContent = t('modeSelect');
+    const zhLbl = getLanguage() === 'zh';
+    $('mode-label').textContent = zhLbl ? '模式' : 'Mode';
+    $('codex-label').textContent = zhLbl ? '图鉴' : 'Codex';
+    $('howto-label').textContent = zhLbl ? '玩法' : 'How to';
+    $('settings-label').textContent = zhLbl ? '设置' : 'Settings';
   }
   $('howto-body').textContent = v('howtoBody');
   $('settings-fx-label').textContent = v('fxQuality');
@@ -241,13 +247,14 @@ function renderModeRow(): void {
     // 锁定地图也展示：免费条件（已降门槛）+ 商店提前价，点击直达商店
     const item = m.unlockId ? metaItem(m.unlockId) : undefined;
     b.textContent = locked
-      ? `🔒 ${m.label} · ⚙${item?.price ?? ''}`
+      ? `🔒 ${m.label} · ${item?.price ?? ''}${getLanguage() === 'zh' ? '机关枢' : ' cores'}`
       : `🗺 ${m.label}`;
     b.title = locked && item ? L(item.how) : m.label;
     b.addEventListener('click', () => {
       audio.playSfx('ui');
       if (locked) {
         if (item) toast(t('mapLockedHow', { name: m.label, how: L(item.how) }));
+        $('mode-overlay').classList.remove('on');
         hud.openCodex('shop');
         return;
       }
@@ -257,8 +264,8 @@ function renderModeRow(): void {
   }
   // 挑战词缀开关：解锁后可多选叠加（移速/精英换赏金），未解锁锁定展示
   const affixes = [
-    { id: 'affixSwift', label: getLanguage() === 'zh' ? '疾风锈潮 +赏金30%' : 'Swift Rust +30% bounty' },
-    { id: 'affixElite', label: getLanguage() === 'zh' ? '精英锈潮 +赏金35%' : 'Elite Rust +35% bounty' },
+    { id: 'affixSwift', label: getLanguage() === 'zh' ? '疾风锈甲潮 +赏金30%' : 'Swift Rust +30% bounty' },
+    { id: 'affixElite', label: getLanguage() === 'zh' ? '精英锈甲潮 +赏金35%' : 'Elite Rust +35% bounty' },
   ];
   for (const a of affixes) {
     const locked = !profile.unlocks.includes(`affix:${a.id}`);
@@ -319,7 +326,7 @@ function startRun(): void {
   telemetry.track('run_start', {
     seed: currentSeed, map: selectedMap, difficulty: currentDifficulty,
     mode: selectedMode, relic: relicId, relic2: relicId2, lang: getLanguage(),
-    // 首局保底由 sim 按「普通+仅起始4塔+无电弧」自动判定（适配器不透传新字段）
+    // 首局保底由 sim 按「普通+仅起始4塔+无雷符」自动判定（适配器不透传新字段）
     firstRun: profile.runs === 0,
   });
   $('title-overlay').classList.remove('on');
@@ -360,7 +367,7 @@ function unlockLabel(id: string): string {
     'map:ringworks': { en: 'Ringworks map', zh: '环形工坊地图' },
     'difficulty:hard': { en: 'Hard difficulty', zh: '困难难度' },
     'difficulty:endless': { en: 'Endless mode', zh: '无尽模式' },
-    'difficulty:overdrive': { en: 'Overdrive difficulty', zh: '超载难度' },
+    'difficulty:overdrive': { en: 'Overdrive difficulty', zh: '险境难度' },
   };
   return map[id] ? L(map[id]) : id;
 }
@@ -384,7 +391,7 @@ function handleRunEnd(won: boolean, state: SimState): void {
   }
   const battleCores = wave * 3 + Math.floor(stats.kills / 5) + (won ? 50 : 0);
   const leftoverGold = Math.floor(state.gold);
-  const goldCores = leftoverCores(leftoverGold); // 剩余金币 10:1 折核心，上限 30
+  const goldCores = leftoverCores(leftoverGold); // 剩余金币 10:1 折机关枢，上限 30
   coresEarnedThisRun = battleCores + goldCores;
   profile.cores += coresEarnedThisRun;
   const outcome = evaluateUnlocks(
@@ -673,6 +680,7 @@ hud = new Hud({
     achievements: profile.achievements,
     cores: profile.cores,
     runs: profile.runs,
+    bestWave: profile.best?.wave ?? 0,
     equippedRelic: profile.equippedRelic,
     onEquipRelic: (id) => {
       profile.equippedRelic = id;
@@ -696,7 +704,8 @@ hud = new Hud({
 });
 
 // ---------- 标题/设置/结算接线 ----------
-$('lang-btn').addEventListener('click', () => { audio.playSfx('ui'); toggleLanguage(); });
+$('mode-btn').addEventListener('click', () => { audio.playSfx('ui'); renderModeRow(); $('mode-overlay').classList.add('on'); });
+$('mode-close-btn').addEventListener('click', () => { audio.playSfx('ui'); $('mode-overlay').classList.remove('on'); });
 $('settings-lang-btn').addEventListener('click', () => toggleLanguage());
 $('settings-btn').addEventListener('click', () => { audio.playSfx('ui'); $('settings-overlay').classList.add('on'); });
 $('settings-close-btn').addEventListener('click', () => { audio.playSfx('ui'); $('settings-overlay').classList.remove('on'); });
@@ -712,9 +721,6 @@ $('settings-fx-btn').addEventListener('click', () => {
 $('howto-btn').addEventListener('click', () => { audio.playSfx('ui'); $('howto-overlay').classList.add('on'); });
 $('howto-close-btn').addEventListener('click', () => { audio.playSfx('ui'); $('howto-overlay').classList.remove('on'); });
 $('codex-btn').addEventListener('click', () => { audio.playSfx('ui'); hud.openCodex('unlocks'); });
-document.getElementById('shop-btn')?.addEventListener('click', () => {
-  audio.playSfx('ui'); hud.openCodex('shop');
-});
 $('start-btn').addEventListener('click', startRun);
 $('restart-btn').addEventListener('click', () => { telemetry.track('restart_click', {}); startRun(); });
 $('pause-restart-btn').addEventListener('click', () => {

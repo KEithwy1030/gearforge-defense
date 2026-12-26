@@ -466,7 +466,7 @@ export function firstRunHpFactor(wave: number, kind: EnemyKind): number {
   else if (wave === 8) f = 1.82;
   else if (wave === 9) f = 2.00; // 绝境轮清10核心守10-15 // v11首局Boss前16太高
   else if (wave === 10) f = 0.86; // 集成收尾：次优真人10波死亡峰泄压 // 绝境轮：清10核心中位守10-15，10波泄压、压力挪12波后 // v10清10核心8太低
-  else if (wave >= 20) f = 2.25;
+  else if (wave >= 20) f = 2.02; // 2026-12-26 玩法轮：2.25->2.02 首局Boss波希望（首局通关24.5%贴25下限、到达20波33%但击杀锈王仅20%，卡点是Boss DPS不是核心血）
   else if (wave === 11) f = 2.05;
   else f = (wave <= 15 ? 3.05 : wave <= 17 ? 3.45 : 3.95) // 集成收尾：新人胜率0%回升泄压 - (wave - 12) * 0.02 // 绝境轮：12-15波泄压救新人、18波后收紧守首局通关25-40% - Math.max(0, wave - 15) * 0.05; // v24新人死16波后段泄压 // v10首局胜率51%回调 // v8首局胜率65%回调；新人靠工坊/进化可发现性+ DDA // 12波1.90 -> 19波1.76（v4首局胜率86%回调）
   f *= Math.pow(1.262 / 1.295, wave - 1); // r8/r9 hpBase补偿
@@ -504,15 +504,15 @@ export const DESPERATE_CORE_FRACTION = 0.35;
 export const DESPERATE_DEEP_SUSTAIN_SECONDS = 2.5; // 深压持续满 2.5 秒才进绝境（核心触发立即）
 export const DESPERATE_BOUNTY_BONUS = 0.5; // 绝境击杀赏金 +50%（含捷径加成部分）
 export const DESPERATE_BOUNTY_BONUS_RELIC = 1.0; // 遗物⑨绝境之心：+100%
-export const DESPERATE_EPISODE_BONUS_CAP = 8; // 深压段赏金加成封顶（遗物⑨翻倍）
-export const DESPERATE_CORE_EPISODE_BONUS_CAP = 16; // 核心≤35%段封顶更高：真残血翻盘燃料给足，救新人/落后构筑
+export const DESPERATE_EPISODE_BONUS_CAP = 10; // 2026-12-26 玩法轮：8->10（试18认真胜率68%破带、试12胜局剩余金304贴300线，微回调）；旧封顶赏金中位仅48金翻盘燃料太薄（遗物⑨翻倍）
+export const DESPERATE_CORE_EPISODE_BONUS_CAP = 21; // 2026-12-26：16->21，真残血段给足升级燃料
 export const DESPERATE_CHARGE_MULT = 2; // 绝境击杀充能倍率（过载/电弧冷却削减 ×2）
 export const DESPERATE_KILLS_PER_RESONANCE = 80; // 每 80 次绝境击杀发 1 张共鸣牌（上限照旧）
 export const DESPERATE_COMEBACK_MIN_KILLS = 3; // 本段绝境击杀 <3 的解除/清波不算反杀（防深压抖动刷事件）
 export const DESPERATE_EXIT_DEEP = 1;
 export const DESPERATE_REENTRY_COOLDOWN_SECONDS = 60;
-export const DESPERATE_COMEBACK_HEAL = 0; // 反杀回血实测过强（首局通关+4pp、新人仍0胜）已关，保留常量口径
-export const DESPERATE_COMEBACK_HEAL_CAP = 0; // 深压触发再入冷却（核心≤35%触发不受限，真残血随时进） // 深压解除线：进度≥65% 敌人 ≤1 只（进入线 ≥5，迟滞防抖）
+export const DESPERATE_COMEBACK_HEAL = 1; // 2026-12-26 玩法轮：首局反杀回核心+1（仅首局、sim.ts firstRun 门），旧版全关实测+4pp过强故只给首局希望
+export const DESPERATE_COMEBACK_HEAL_CAP = 5; // 首局全程回血上限5（试7无增益24.5%，回血不是首局卡点）；仅首局，防刷血靠上限
 
 /** 工坊终极项目（本轮后期金币终极出口）：「心脏齿轮超频」1200 金一次性，
  * 进化（≤2 座）+ 全塔过载（8 层封顶）都买满后仍有大额消费。全塔规则变化：

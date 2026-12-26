@@ -32,7 +32,7 @@ const event = (id: string) => EVENT_CARDS.find((e) => e.id === id)!;
 const ach = (id: string) => ACHIEVEMENTS.find((a) => a.id === id)!;
 const afterRuns = (n: number): BiText => ({
   en: `Free after finishing ${n} run(s) — or buy early with cores`,
-  zh: `打满${n}局免费 · 也可提前买`,
+  zh: `打满${n}局免费\n也可提前买`,
 });
 
 function towerItem(kind: 'sniper' | 'furnace' | 'beacon', price: number): MetaItem {
@@ -91,14 +91,14 @@ export const META_CATALOG: MetaItem[] = [
     id: 'map:twinFoundry', kind: 'map',
     name: { en: 'Twin Foundry map', zh: '双熔炉舆图' },
     desc: { en: 'Second map, selectable in Mode & Map right away.', zh: '第2幅舆图，在局式里选。' },
-    how: { en: 'Free: win once, reach wave 15, or finish 8 runs — or buy early', zh: '免费：守满20波1次\n或打到第15波，或打满8局' },
+    how: { en: 'Free: win once, reach wave 15, or finish 8 runs — or buy early', zh: '免费：守满20波\n或到15波，或打满8局' },
     price: 180,
   },
   {
     id: 'map:ringworks', kind: 'map',
     name: { en: 'Ringworks map', zh: '环形工坊舆图' },
     desc: { en: 'Third map, selectable in Mode & Map right away.', zh: '第3幅舆图，在局式里选。' },
-    how: { en: 'Free: win Hard, win twice, or reach wave 20 — or buy early', zh: '免费：困难守满，或守满2次\n或打到第20波' },
+    how: { en: 'Free: win Hard, win twice, or reach wave 20 — or buy early', zh: '免费：困难守满\n或守满2次，或到20波' },
     price: 300,
   },
   {

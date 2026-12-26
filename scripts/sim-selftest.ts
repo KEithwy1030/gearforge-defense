@@ -606,19 +606,30 @@ function unitTests(): void {
     && deepDespSim.state.stats.desperateComebacks === 0,
     `entered=${deepEntered} ended=${deepEnded} comeback=${deepComeback}`);
 
-  // r6 守卫：无塔漏怪（核心跌破35%+深压）不触发绝境/反杀
+  // r7 守卫：无塔全漏到收局（核心跌破35%+深压+清波）绝境/反杀全程 0 次
+  // （盲判实测：第2波横幅+收局计2次——根因表现层自推导，已删；此处锁 sim 口径到 lost）
   const noTowerSim = createSim({ ...cfg, balance: despBalance, firstRun: false }, 83);
-  let noTowerEntered = false;
-  for (let w = 0; w < 3 && noTowerSim.state.phase !== 'lost'; w++) {
-    noTowerSim.dispatch({ type: 'callWaveEarly' });
-    for (let i = 0; i < 30 * 120 && noTowerSim.state.phase === 'combat'; i++) {
-      for (const ev of noTowerSim.step()) if (ev.type === 'desperateEntered') noTowerEntered = true;
+  let noTowerEntered = false; let noTowerComebackEv = 0;
+  for (let w = 0; w < 25 && noTowerSim.state.phase !== 'lost'; w++) {
+    if (noTowerSim.state.phase === 'eventChoice' && noTowerSim.state.pendingEventChoice) {
+      noTowerSim.dispatch({ type: 'chooseEvent', eventId: noTowerSim.state.pendingEventChoice[0] });
     }
+    if (noTowerSim.state.phase === 'reviveOffer') noTowerSim.dispatch({ type: 'declineRevive' });
+    if (noTowerSim.state.phase === 'prep') noTowerSim.dispatch({ type: 'callWaveEarly' });
+    for (let i = 0; i < 30 * 180 && noTowerSim.state.phase === 'combat'; i++) {
+      for (const ev of noTowerSim.step()) {
+        if (ev.type === 'desperateEntered') noTowerEntered = true;
+        if (ev.type === 'desperateComeback') noTowerComebackEv++;
+      }
+    }
+    if (noTowerSim.state.phase === 'reviveOffer') noTowerSim.dispatch({ type: 'declineRevive' });
   }
-  check('desperate guard: no towers leaking never enters desperation/comeback',
-    !noTowerEntered && (noTowerSim.state.stats.desperateEntries ?? 0) === 0
+  check('desperate guard: no towers, 0 kills, leak all the way to lost -> comeback 0',
+    noTowerSim.state.phase === 'lost' && noTowerSim.state.towers.length === 0
+    && noTowerSim.state.stats.kills === 0 && !noTowerEntered && noTowerComebackEv === 0
+    && (noTowerSim.state.stats.desperateEntries ?? 0) === 0
     && noTowerSim.state.stats.desperateComebacks === 0 && !noTowerSim.state.desperate,
-    `entered=${noTowerEntered} entries=${noTowerSim.state.stats.desperateEntries} core=${noTowerSim.state.coreHp}/${noTowerSim.state.coreHpMax} wave=${noTowerSim.state.wave}`);
+    `phase=${noTowerSim.state.phase} kills=${noTowerSim.state.stats.kills} entered=${noTowerEntered} comebackEv=${noTowerComebackEv} entries=${noTowerSim.state.stats.desperateEntries} comebacks=${noTowerSim.state.stats.desperateComebacks} wave=${noTowerSim.state.wave}`);
 
   // 绝境反杀轮②：遗物⑨绝境之心（赏金+100%+反杀发牌）/ 遗物⑩三度进化（上限3）
   const relicDespSim = createSim(

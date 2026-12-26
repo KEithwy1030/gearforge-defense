@@ -327,7 +327,7 @@ export interface EnemyDisplay { asset: string; size: number; name: { en: string;
 export const ENEMIES: Record<EnemyKind, EnemyDisplay> = {
   scrapper: { asset: 'enemy-scrap', size: 56, name: { en: 'Scrapper', zh: '铁甲傀儡' }, desc: { en: 'Basic ground puppet.', zh: '基础地面兵。' } },
   runner: { asset: 'enemy-wheel', size: 64, name: { en: 'Runner', zh: '疾行傀儡' }, desc: { en: 'Fast and fragile. Mortars miss it.', zh: '疾行而气血薄，霹雳炮打不中。' } },
-  plated: { asset: 'enemy-tank', size: 88, name: { en: 'Plated Brute', zh: '重甲傀儡' }, desc: { en: 'Armor: -3 damage per hit (min 1). Elite armored: +6 more. Piercing ignores it.', zh: '护甲：每发每发少受3点杀伤（至少1点）；精锐重甲再少受6点。破甲矢无视护甲。' } },
+  plated: { asset: 'enemy-tank', size: 88, name: { en: 'Plated Brute', zh: '重甲傀儡' }, desc: { en: 'Armor: -3 damage per hit (min 1). Elite armored: +6 more. Piercing ignores it.', zh: '护甲：每发少受3点杀伤（至少1点）；精锐重甲再少受6点。破甲矢无视护甲。' } },
   wasp: { asset: 'enemy-drone', size: 64, name: { en: 'Wasp Puppet', zh: '飞蜂傀儡' }, desc: { en: 'Flies straight at the core.', zh: '贴空直冲机关枢。' } },
   splitter: { asset: 'enemy-splitter', size: 72, name: { en: 'Splitter', zh: '分裂陶罐' }, desc: { en: 'Splits into 3 scrappers on death.', zh: '死后裂作3只小傀儡。' } },
   mender: { asset: 'enemy-repair', size: 64, name: { en: 'Mender', zh: '修缮蛛傀' }, desc: { en: 'Heals nearby allies.', zh: '为周围友军疗伤。' } },
@@ -386,7 +386,7 @@ export const ACHIEVEMENTS: Achievement[] = [
 /** 前 10 局保证启封表（DESIGN 7.2），key=完成局数 */
 export const RUN_UNLOCKS: Record<number, { ids: string[]; label: { en: string; zh: string } }> = {
   1: { ids: ['tower:sniper'], label: { en: 'Arbalest tower', zh: '神臂弩塔' } },
-  2: { ids: ['mode:dailySeed', 'relic:relicGold'], label: { en: 'Daily Seed + Seed Capital relic', zh: '每日机缘 + 开局盘缠遗物' } },
+  2: { ids: ['mode:dailySeed', 'relic:relicGold'], label: { en: 'Daily Seed + Seed Capital', zh: '每日机缘+盘缠遗物' } },
   3: { ids: ['skill:arcStrike'], label: { en: 'Call Lightning skill', zh: '引雷诀' } },
   4: { ids: ['tower:furnace'], label: { en: 'Furnace tower', zh: '熔炉塔' } },
   5: { ids: ['tower:beacon'], label: { en: 'Beacon Tower tower', zh: '烽火台' } },

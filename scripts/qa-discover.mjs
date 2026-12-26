@@ -465,8 +465,8 @@ async function main() {
       document.getElementById('codex-btn')?.getAttribute('aria-label') || '')));
     await click(page, '#mode-btn', 'title:mode-panel');
     const lockedModes = await page.evaluate(() =>
-      [...document.querySelectorAll('#mode-row .mode-btn')].filter((b) => b.disabled).length);
-    check('fresh profile locked modes disabled', lockedModes >= 3, `disabled=${lockedModes}`);
+      [...document.querySelectorAll('#mode-row .mode-btn.locked')].length);
+    check('fresh profile locked modes shown (clickable for unlock hint)', lockedModes >= 3, `locked=${lockedModes}`);
     mark('title:mode-locked');
     await click(page, '#mode-close-btn', 'mode:close');
     // 图鉴 6 页签逐个真点 + 内容行数（序：核心商店/收集图鉴/塔/敌人/遗物/成就）
@@ -627,14 +627,14 @@ async function main() {
       gold: Math.floor(window.__gearforge.state.gold),
       phase: window.__gearforge.state.phase,
       cards: [...document.querySelectorAll('#build-cards .build-card')]
-        .map((c) => ({ disabled: c.disabled,
+        .map((c) => ({ disabled: c.classList.contains('cant'),
           name: c.querySelector('.nm')?.textContent || '',
           cost: Number((c.querySelector('.cost')?.textContent || '').match(/(\d+)/)?.[1] ?? NaN) })),
     }));
     eq('workshop 7 cards (no evolution candidate yet)', wsSnap.cards.length, 7);
     // 价读卡面标价（调参期不写死）：disabled 必须与标价>金币一致
     const wsPrice = (name) => wsSnap.cards.find((c) => c.name === name)?.cost ?? null;
-    check('workshop card disabled iff price>gold (wager also prep-only)',
+    check('workshop card cant iff price>gold (wager also prep-only; clickable for hint)',
       wsSnap.cards.every((c) => {
         const price = wsPrice(c.name);
         if (price === null) return false;

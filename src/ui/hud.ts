@@ -88,7 +88,6 @@ export class Hud {
   private pinnedEvolveId: number | null = null; // 升格目标牌钉住：牌面显示谁，点开就是谁，不随金币/投入重算跳变
   private gatePaid = { A: false, B: false };
   // 压力/翻盘/收局追赶（表现层本地跟踪，sim 新字段可选链优先）
-  private waveWasDeep = new Set<number>();
   private desperateClears = 0;
   private enhancingSettlement = false; // 首次开门付费、重开免费（sim gatePaid 未进快照，事件跟踪）
   private nextSpecFree = false; // 黑市机件：下一座绝学免费（sim mods 未进快照，事件跟踪）
@@ -337,7 +336,7 @@ export class Hud {
         border:2px solid var(--brass-hi,#ffd75d);border-radius:16px;padding:9px 13px 11px;margin:5px 0;
         text-align:left;animation:gfCardIn .45s ease-out}
       .gf-settle-card .gf-desperate{font-family:var(--display);font-size:21px;color:#ffb36b;line-height:1.2}
-      .gf-settle-card .gf-next{font-size:16px;font-weight:900;color:#ffe9b0;margin-top:5px;line-height:1.55;padding:1px 0}
+      .gf-settle-card .gf-next{word-break:keep-all;font-size:15.5px;font-weight:900;color:#ffe9b0;margin-top:5px;line-height:1.55;padding:1px 0}
       .gf-settle-card .gf-track{height:10px;border-radius:999px;background:rgba(255,215,93,.18);
         border:1px solid rgba(255,215,93,.55);margin-top:7px;overflow:hidden}
       .gf-settle-card .gf-fill{height:100%;background:linear-gradient(90deg,#c8402a,#ffd75d);
@@ -427,8 +426,6 @@ export class Hud {
       .gf-ic-drum{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='12' cy='6' rx='8' ry='3' fill='%23f6ecd7' stroke='%238a5a10' stroke-width='1.4'/%3E%3Cpath d='M4 6v9c0 1.7 3.6 3 8 3s8-1.3 8-3V6c0 1.7-3.6 3-8 3S4 7.7 4 6z' fill='%23c8402a' stroke='%237e2415' stroke-width='1.3'/%3E%3Cpath d='M6 3l4 4M18 3l-4 4' stroke='%23ffd75d' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")}
       .gf-ic-bell{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a6 6 0 0 1 6 6c0 4 1.5 5.5 2.5 6.5h-17C4.5 14.5 6 13 6 9a6 6 0 0 1 6-6z' fill='%23d9a441' stroke='%236b4a12' stroke-width='1.3'/%3E%3Ccircle cx='12' cy='19' r='2.4' fill='%23c8402a'/%3E%3C/svg%3E")}
       .gf-ic-scroll{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='4' width='14' height='16' rx='2' fill='%23f6ecd7' stroke='%238a5a10' stroke-width='1.4'/%3E%3Cpath d='M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5' stroke='%23c8402a' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")}
-      .ws-btn-icon{background:url(assets/tower-furnace.png) left center/auto 26px no-repeat!important}
-      .res-btn-icon{background:url(assets/decor-lamp.png) center/contain no-repeat!important}
       .event-card .ev-ic{background:url(assets/decor-crates.png) center/contain no-repeat!important}
       .gf-ic-flame-lg{background-image:url(assets/icon-skill-overdrive.png)!important}
       .gf-ic-talisman{background-image:url(assets/fx-arc.png)!important}
@@ -1117,7 +1114,7 @@ export class Hud {
       const card = document.createElement('button');
       card.className = `build-card${cant ? ' cant' : ''}${isUnlocked ? '' : ' locked-card'}${td.kind === recommended ? ' recommended' : ''}`;
       card.dataset.kind = td.kind;
-      if (!isUnlocked) card.disabled = true; // 锁定态不可点
+      if (!isUnlocked) card.setAttribute('aria-disabled', 'true'); // r7 锁定卡可点：抖动+说明启封条件
       card.innerHTML = `
         <img src="assets/${td.asset}.png" alt="" style="object-position:left;object-fit:none;width:52px;height:52px" />
         ${td.kind === recommended ? `<div class="rec-tag">${esc(v('recommendedTag'))}</div>` : ''}
@@ -1132,13 +1129,13 @@ export class Hud {
       thumb.style.cssText = `width:58px;height:58px;margin:0 auto;background:url(assets/${td.asset}.png) left center/auto 58px no-repeat;`;
       card.prepend(thumb);
       const MARK: Record<string, string> = {
-        rivet: '<path d="M3 9h18M6 5v8M18 5v8M12 3v12M9 15l3 4 3-4"/>',
-        mortar: '<circle cx="12" cy="10" r="6"/><circle cx="12" cy="10" r="2.6"/><path d="M6 20h12M8 16l-1 4M16 16l1 4"/>',
-        cryo: '<path d="M12 2l4 8-4 12L8 10zM8 10h8M5 6l3 4M19 6l-3 4"/>',
-        tesla: '<rect x="8" y="2" width="8" height="18" rx="1"/><path d="M13 5L10 11h3l-2 6 5-8h-3z"/>',
-        sniper: '<path d="M6 3c7 4 7 14 0 18M6 3v18M4 12h15M15 8l4 4-4 4"/>',
-        furnace: '<path d="M7 21h10l-1-9H8zM9 12c-2-3 1-4 1-7 2 2 4 3 3 6M12 8c1-2 3-2 3-5"/>',
-        beacon: '<rect x="8" y="6" width="8" height="11" rx="3"/><path d="M12 2v4M9 17v4M12 17v5M15 17v4M8 10h8"/>',
+        rivet: '<path d="M3 7h18M6 7v5M18 7v5M12 7v10M8.5 13.5L12 17l3.5-3.5" fill="none"/><path d="M12 17v4M9.5 19.5L12 22l2.5-2.5" fill="none"/>',
+        mortar: '<circle cx="12" cy="9" r="5.5" fill="#3a3f44"/><path d="M12 3.5c.8-1.6 2.4-2 4-1.6M15.5 4.5l1.8-1.8" fill="none"/><path d="M5 20c2-1.6 4.5-2.4 7-2.4s5 .8 7 2.4" fill="none"/>',
+        cryo: '<path d="M12 2.5v19M4 7l16 10M20 7L4 17M12 2.5L9.5 5M12 2.5L14.5 5M12 21.5L9.5 19M12 21.5l2.5-2.5" fill="none" stroke="#9fd8ff"/>',
+        tesla: '<rect x="7.5" y="2.5" width="9" height="19" rx="1.5" fill="#f2c14e"/><path d="M13.2 5.5L10 12h2.8L11 18l4.6-7.5h-3z" fill="#c8402a" stroke="none"/>',
+        sniper: '<circle cx="12" cy="12" r="8.5" fill="none"/><circle cx="12" cy="12" r="4.5" fill="none"/><circle cx="12" cy="12" r="1.6" fill="#ff5a47" stroke="none"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" fill="none"/>',
+        furnace: '<path d="M7 10h10l3 7H4z" fill="#e8c476"/><ellipse cx="12" cy="10" rx="4" ry="2.2" fill="#fff3d6"/><path d="M4 20.5h16" fill="none"/>',
+        beacon: '<ellipse cx="12" cy="7" rx="8" ry="3" fill="#f6ecd7"/><path d="M4 7v9c0 1.7 3.6 3 8 3s8-1.3 8-3V7c0 1.7-3.6 3-8 3S4 8.7 4 7z" fill="#c8402a"/><path d="M5.5 2.5L10 6M18.5 2.5L14 6" fill="none"/>',
       };
       const mark = document.createElement('span');
       mark.className = 'kind-mark';
@@ -1154,7 +1151,15 @@ export class Hud {
       card.addEventListener('pointerenter', showRange);
       card.addEventListener('click', () => {
         this.deps.audio.unlock();
-        if (!isUnlocked) { this.deps.toast(v('lockedAfterRuns', { n: td.unlockRun })); return; }
+        if (!isUnlocked) {
+          card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+          const left = Math.max(1, td.unlockRun - runs);
+          const price = metaItem(`tower:${td.kind}`)?.price;
+          this.deps.toast(getLanguage() === 'zh'
+            ? `${L(td.name)}未启封：再打满${left}局免费${price ? `，或图鉴铺子${price}机关枢提前买` : ''}`
+            : `${L(td.name)} locked: finish ${left} more run(s)${price ? `, or buy for ${price} cores in the Codex shop` : ''}`);
+          return;
+        }
         showRange();
         const events = this.deps.dispatch({ type: 'build', kind: td.kind, col, row });
         if (events.some((e) => e.type === 'towerBuilt')) {
@@ -1212,11 +1217,11 @@ export class Hud {
       disabled: boolean, fn: () => void, costNum = 0) => {
       const zh2 = getLanguage() === 'zh';
       if (disabled && costNum > s.gold) {
-        desc = `${desc} ${zh2 ? `还差 ${Math.ceil(costNum - s.gold)} 金` : `Need ${Math.ceil(costNum - s.gold)} more gold`}`;
+        desc = `${desc}\n${zh2 ? `还差${Math.ceil(costNum - s.gold)}金` : `Need ${Math.ceil(costNum - s.gold)} more gold`}`;
       }
       const b = document.createElement('button');
       b.className = `build-card${disabled ? ' cant' : ''}`;
-      b.disabled = disabled;
+      b.disabled = false; // 买不起/已满由点击反馈说明，不吞点击
       b.dataset.wsKind = kind;
       b.dataset.wsCost = String(costNum);
       const sheetIcon = ['core-heart','upgrade-halo','upgrade-crystals','tower-aura','tower-furnace','tower-ballista','tower-cannon','tower-frost','tower-arc','tower-sniper'].includes(icon);
@@ -1257,35 +1262,35 @@ export class Hud {
       card('evolve-max', 'upgrade-halo', v('evolveTag'), getLanguage() === 'zh' ? '已满' : 'MAX', v('evolveCapReached'), true, () => undefined);
     }
     const pCost = corePlatingCost(plating);
-    card('plating', 'core-heart', `${v('platingName')} · ${getLanguage() === 'zh' ? `${plating}层` : `stack ${plating}`}`, plating >= CORE_PLATING_CAP ? (getLanguage() === 'zh' ? '已满' : 'MAX') : `<span class="coin-ic"></span>${pCost}`,
+    card('plating', 'svg:shield', `${v('platingName')} · ${getLanguage() === 'zh' ? `${plating}层` : `stack ${plating}`}`, plating >= CORE_PLATING_CAP ? (getLanguage() === 'zh' ? '已满' : 'MAX') : `<span class="coin-ic"></span>${pCost}`,
       v('platingDesc'), plating >= CORE_PLATING_CAP || s.gold < pCost,
       () => dispatchExt({ type: 'buyCorePlating' }), pCost);
-    card('branch-duration', 'decor-lamp', v('branchDurationName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
+    card('branch-duration', 'svg:clock', v('branchDurationName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
       v('branchDurationDesc'), branch !== null || s.gold < OVERLOAD_BRANCH_COST,
       () => dispatchExt({ type: 'chooseOverloadBranch', branch: 'duration' }), OVERLOAD_BRANCH_COST);
-    card('branch-rapid', 'tower-aura', v('branchRapidName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
+    card('branch-rapid', 'svg:wind', v('branchRapidName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
       v('branchRapidDesc'), branch !== null || s.gold < OVERLOAD_BRANCH_COST,
       () => dispatchExt({ type: 'chooseOverloadBranch', branch: 'rapid' }), OVERLOAD_BRANCH_COST);
-    card('wager', 'decor-crates', v('wagerName'), wagered ? v('wagerActive') : `<span class="coin-ic"></span>${WAGER_COST}`,
+    card('wager', 'svg:dice', v('wagerName'), wagered ? v('wagerActive') : `<span class="coin-ic"></span>${WAGER_COST}`,
       v('wagerDesc'), wagered || s.phase !== 'prep' || s.gold < WAGER_COST,
       () => dispatchExt({ type: 'placeWager' }), WAGER_COST);
     // 大额目标入口：全塔催发（可重复）+ 一键花金一指 300（后期闲钱去处同屏可见）
     const gCost = globalOverchargeCost(s.globalOvercharge ?? 0);
     const gCapped = (s.globalOvercharge ?? 0) >= GLOBAL_OVERCHARGE_CAP;
     const zh3 = getLanguage() === 'zh';
-    card('global', 'decor-gears', zh3 ? `全塔催发 ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}层` : `All-Tower Overcharge stack ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}`,
+    card('global', 'svg:banner', zh3 ? `全塔催发 ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}层` : `All-Tower Overcharge stack ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}`,
       gCapped ? (zh3 ? '已满' : 'MAX') : `<span class="coin-ic"></span>${gCost}`,
-      zh3 ? '全塔杀伤每层涨10%，利滚利，最多8层。满层后攒钱升格。' : 'All towers +10% damage, compounding, max 8 stacks — then save for ascension.',
+      zh3 ? '全塔杀伤每层涨10%，利滚利，\n最多8层。满层后攒钱升格。' : 'All towers +10% damage, compounding, max 8 stacks — then save for ascension.',
       gCapped || s.gold < gCost, () => { this.deps.dispatch({ type: 'overchargeAll' }); }, gCost);
     // 工坊压箱绝活：升格/催发封顶后的 1200 金终极出口，全塔穿甲+杀伤/产出×1.2
-    card('heartgear', 'upgrade-crystals', zh3 ? '机关枢·机关全开 · 压箱绝活' : 'Heartgear Unleashed · Ultimate',
+    card('heartgear', 'core-heart', zh3 ? '机关枢·机关全开\n压箱绝活' : 'Heartgear Unleashed · Ultimate',
       s.heartgearOverclock ? (zh3 ? '已满' : 'MAX') : `<span class="coin-ic"></span>${HEARTGEAR_OVERCLOCK_COST}`,
-      zh3 ? '一次定下：全塔杀伤无视护甲，杀伤与熔炉产出多20%。' : 'One-time: all tower damage ignores armor; damage & furnace output ×1.2.',
+      zh3 ? '一次定下：全塔杀伤无视护甲，\n杀伤与熔炉产出多20%。' : 'One-time: all tower damage ignores armor; damage & furnace output ×1.2.',
       !!s.heartgearOverclock || s.gold < HEARTGEAR_OVERCLOCK_COST,
       () => dispatchExt({ type: 'buyHeartgearOverclock' }), HEARTGEAR_OVERCLOCK_COST);
-    card('quick', 'tower-furnace', zh3 ? '一键花300金' : 'Quick Boost · 300g one-tap',
+    card('quick', 'svg:hammer', zh3 ? '一键花300金' : 'Quick Boost · 300g one-tap',
       `<span class="coin-ic"></span>300`,
-      zh3 ? '掌柜代挑最划算的催发与护甲，连点花光闲钱。' : 'Auto-buys the best overcharge/plating. Tap again to drain surplus.',
+      zh3 ? '掌柜代挑最划算的催发与护甲，\n连点花光闲钱。' : 'Auto-buys the best overcharge/plating. Tap again to drain surplus.',
       s.gold < 300 || s.towers.length === 0, () => this.doQuickSpend(), 300);
     this.syncWorkshopDisabled(s);
   }
@@ -1308,9 +1313,8 @@ export class Hud {
         : kind === 'heartgear' ? !!s.heartgearOverclock
         : kind === 'quick' ? s.towers.length === 0
         : kind === 'evolve-max';
-      const disabled = base || s.gold < cost;
-      if (b.disabled !== disabled) b.disabled = disabled;
-      b.classList.toggle('cant', disabled);
+      if (b.disabled !== base) b.disabled = base; // r7 买不起可点：点击 toast 还差多少
+      b.classList.toggle('cant', base || s.gold < cost);
     });
   }
 
@@ -1411,8 +1415,8 @@ export class Hud {
     const ocCost = overchargeCost(ocStacks);
     const ocCapped = ocStacks >= OVERCHARGE_CAP;
     mkBtn(ocCapped
-      ? `${v('overchargeMax')}<small>${ocStacks === 0 && getLanguage() === 'zh' ? '每层+20%，最多6层，还没催发过' : v('overchargeDesc', { n: Math.round((Math.pow(1.2, ocStacks) - 1) * 100) })}</small>`
-      : `${v('overchargeBtn', { n: ocCost })}<small>${ocStacks === 0 && getLanguage() === 'zh' ? '每层+20%，最多6层，还没催发过' : v('overchargeDesc', { n: Math.round((Math.pow(1.2, ocStacks) - 1) * 100) })}</small>`,
+      ? `${v('overchargeMax')}<small>${ocStacks === 0 && getLanguage() === 'zh' ? '每层+20%，最多6层\n还没催发过' : v('overchargeDesc', { n: Math.round((Math.pow(1.2, ocStacks) - 1) * 100) })}</small>`
+      : `${v('overchargeBtn', { n: ocCost })}<small>${ocStacks === 0 && getLanguage() === 'zh' ? '每层+20%，最多6层\n还没催发过' : v('overchargeDesc', { n: Math.round((Math.pow(1.2, ocStacks) - 1) * 100) })}</small>`,
       'ghost', () => {
         const ev = this.deps.dispatch({ type: 'overcharge', towerId: tower.id });
         if (ev.some((e) => e.type === 'towerOvercharged')) this.renderTowerSheet();
@@ -1730,8 +1734,7 @@ export class Hud {
     const st = (s?.stats ?? {}) as { desperateComebacks?: number;
       desperateCounterKills?: number; comebackClears?: number };
     const fromSim = st.desperateComebacks ?? st.desperateCounterKills ?? st.comebackClears;
-    const mirror = (window as unknown as { __gfDesperateClears?: number }).__gfDesperateClears;
-    return Math.max(this.desperateClears, fromSim ?? 0, mirror ?? 0);
+    return fromSim ?? this.desperateClears; // r7 sim 权威计数，无塔全漏=0
   }
 
   /** 收局追赶卡：绝境反杀次数 + 下一个启封差几局（进度条）常驻；新启封卡放大入场。 */
@@ -1751,7 +1754,7 @@ export class Hud {
         .find(({ u }) => u.ids.some((id) => !owned.has(id)));
       const nextHtml = next
         ? `<div class="gf-next">${esc(t('settlementNextGap', {
-            name: L(next.u.label), n: Math.max(1, next.run - runs) }))}</div>`
+            name: L(next.u.label), n: Math.max(1, next.run - runs) })).replace(esc(L(next.u.label)), `<span class="nowrap">${esc(L(next.u.label))}</span>`)}</div>`
           + `<div class="gf-track"><div class="gf-fill" style="width:${
             Math.min(100, Math.round((runs / next.run) * 100))}%"></div></div>`
         : `<div class="gf-next">${esc(t('settlementNextDone'))}</div>`;
@@ -1773,7 +1776,6 @@ export class Hud {
   private renderPressure(s: SimState): void {
     const { deep, critical } = this.readPressureHud(s);
     const combat = s.phase === 'combat';
-    if (combat && deep) this.waveWasDeep.add(s.wave);
     const vig = document.getElementById('pressure-vignette');
     if (vig) {
       vig.classList.toggle('critical', combat && critical);
@@ -2010,13 +2012,8 @@ export class Hud {
           break;
         }
         case 'waveCleared': {
-          if (this.waveWasDeep.has(ev.wave)) {
-            this.waveWasDeep.delete(ev.wave);
-            this.desperateClears++;
-            this.banner(t('comebackClear'));
-          } else {
-            this.banner(v('waveCleared', { n: ev.wave, g: ev.clearBonus + ev.furnacePaid }));
-          }
+          // r7：清波不自推导反杀（无塔全漏曾误报误计）；反杀横幅/计数只走 sim desperateComeback 事件
+          this.banner(v('waveCleared', { n: ev.wave, g: ev.clearBonus + ev.furnacePaid }));
           if (ev.furnacePaid > 0) this.deps.toast(v('furnacePaid', { n: ev.furnacePaid }));
           if (ev.wave === 1 && this.hintStage <= 1) {
             this.hintStage = 2;
@@ -2103,11 +2100,9 @@ export class Hud {
             else this.deps.toast(t('resonanceFull'));
           } else if (ext.type === 'resonanceActivated') {
             const pr = this.readPressureHud(s);
-            if (pr.deep || pr.critical) this.waveWasDeep.add(s.wave);
             this.banner(pr.deep || pr.critical ? t('desperateResonance') : t('resonanceFired'));
           } else if (ext.type === 'overloadDesperate' || ext.type === 'desperateActivated'
             || ext.type === 'ultimateActivated') {
-            this.waveWasDeep.add(s.wave);
             this.banner(t('desperateOverload'));
           } else if (ext.type === 'desperateComeback') {
             this.desperateClears = Math.max(this.desperateClears + 1,
@@ -2242,21 +2237,21 @@ export class Hud {
     const ITEM_IMG: Record<string, string> = {
       'skill:arcStrike': 'fx-arc', 'map:twinFoundry': 'tower-furnace', 'map:ringworks': 'floor-plate',
       'difficulty:hard': 'enemy-tank', 'difficulty:endless': 'enemy-drone', 'difficulty:overdrive': 'boss-rustking',
-      'mode:dailySeed': 'decor-lamp', 'affix:affixSwift': 'enemy-wheel', 'affix:affixElite': 'enemy-juggernaut',
-      'event:blackMarket': 'decor-crates', 'event:doubleShift': 'tower-furnace', 'event:kingsGaze': 'boss-rustking',
-      'relic:relicGold': 'icon-coin', 'relic:relicInterest': 'decor-crates', 'relic:relicGate': 'path-track',
-      'relic:relicCooldown': 'upgrade-halo', 'relic:relicSell': 'icon-coin', 'relic:relicCore': 'core-heart',
-      'relic:relicSpec': 'upgrade-banner', 'relic:relicSlow': 'fx-ice', 'relic:relicDesperate': 'fx-explosion',
-      'relic:relicEvolution': 'upgrade-crystals',
-      'achievement:flawless': 'core-heart', 'achievement:gateGreed': 'path-track',
-      'achievement:interest': 'icon-coin', 'achievement:fiveSpecs': 'upgrade-banner',
-      'achievement:bossEarlyKill': 'boss-rustking', 'achievement:endless30': 'enemy-drone',
-      'achievement:desperateComeback': 'fx-explosion', 'achievement:firstEvolution': 'upgrade-crystals',
-      'achievement:richEnd': 'decor-crates', 'achievement:lastStand': 'core-heart',
+      'mode:dailySeed': 'svg:sun', 'affix:affixSwift': 'enemy-wheel', 'affix:affixElite': 'enemy-juggernaut',
+      'event:blackMarket': 'decor-crates', 'event:doubleShift': 'svg:flame', 'event:kingsGaze': 'boss-rustking',
+      'relic:relicGold': 'svg:ingot', 'relic:relicInterest': 'svg:coinup', 'relic:relicGate': 'svg:gate',
+      'relic:relicCooldown': 'svg:clock', 'relic:relicSell': 'icon-coin', 'relic:relicCore': 'svg:heartshield',
+      'relic:relicSpec': 'svg:scroll', 'relic:relicSlow': 'fx-ice', 'relic:relicDesperate': 'svg:flamebell',
+      'relic:relicEvolution': 'svg:crystal',
+      'achievement:flawless': 'svg:shield', 'achievement:gateGreed': 'svg:gate',
+      'achievement:interest': 'svg:coinup', 'achievement:fiveSpecs': 'svg:banner',
+      'achievement:bossEarlyKill': 'svg:sword', 'achievement:endless30': 'svg:infinity',
+      'achievement:desperateComeback': 'svg:flame', 'achievement:firstEvolution': 'svg:crystal',
+      'achievement:richEnd': 'svg:ingot', 'achievement:lastStand': 'svg:heartshield',
     };
     const itemImg = (id: string): string => {
       if (id.startsWith('tower:')) return towerDisplay(id.slice(6) as TowerKind).asset;
-      return ITEM_IMG[id] ?? 'decor-lamp';
+      return ITEM_IMG[id] ?? 'svg:scroll';
     };
     const row = (img: string | null, name: string, desc: string, tag: string,
       locked = false, onTag?: () => void, tagDisabled = false, tagOwned = false) => {
@@ -2266,11 +2261,21 @@ export class Hud {
         ? '<span class="gf-ic gf-ic-lock" style="position:absolute;right:-4px;bottom:-4px;width:18px;height:18px"></span>'
         : img === 'check' || tagOwned
           ? '<span class="gf-ic gf-ic-check" style="position:absolute;right:-4px;bottom:-4px;width:18px;height:18px"></span>' : '';
-      const thumb = img && img !== 'lock' && img !== 'check'
-        ? `<div style="position:relative;width:40px;height:40px;flex:0 0 40px;background:url(assets/${img}.png) left center/auto 40px no-repeat">${badge}</div>`
-        : `<div style="position:relative;width:40px;height:40px;flex:0 0 40px;background:url(assets/decor-lamp.png) center/contain no-repeat">${badge}</div>`;
+      const thumb = img && img.startsWith('svg:')
+        ? `<div class="gf-ic gf-ic-${img.slice(4)}" style="position:relative;width:40px;height:40px;flex:0 0 40px;margin:0">${badge}</div>`
+        : img && img !== 'lock' && img !== 'check'
+          ? `<div style="position:relative;width:40px;height:40px;flex:0 0 40px;background:url(assets/${img}.png) left center/auto 40px no-repeat">${badge}</div>`
+          : `<div class="gf-ic gf-ic-scroll" style="position:relative;width:40px;height:40px;flex:0 0 40px;margin:0">${badge}</div>`;
       div.innerHTML = `${thumb}
         <div><div class="nm">${esc(name)}</div><div class="ds">${esc(desc)}</div></div>`;
+      if (locked) {
+        div.style.cursor = 'pointer';
+        div.addEventListener('click', (e) => {
+          if ((e.target as HTMLElement).closest('button')) return;
+          div.classList.remove('shake'); void div.offsetWidth; div.classList.add('shake');
+          this.deps.toast(`${name}：${desc.replace(/\n/g, '，')}`);
+        });
+      }
       if (tag) {
         const b = document.createElement('button');
         b.className = `shop-buy${tagOwned ? ' owned' : ''}`;
@@ -2348,7 +2353,8 @@ export class Hud {
         const m = metaItem(`tower:${td.kind}`);
         const bt = isU ? null : buyTag(`tower:${td.kind}`, m?.price ?? null);
         row(td.asset, L(td.name),
-          `${L(td.desc)} ${td.range[0] > 0 ? v('range', { n: fmtRange(td.range[0]) }) + ' · ' : ''}${L(td.specA)}/${L(td.specB)}`
+          `${L(td.desc).replace('\n', getLanguage() === 'zh' ? '，' : ' ')}\n`
+          + `${td.range[0] > 0 ? v('range', { n: fmtRange(td.range[0]) }) + ' · ' : ''}${L(td.specA)}/${L(td.specB)}`
           + (isU ? '' : `\n${m ? L(m.how) : ''}`),
           isU ? `${td.costs[0]}${getLanguage() === 'zh' ? '金' : 'g'}` : bt!.tag, !isU, bt?.onTag, bt?.disabled ?? true, bt?.ownedTag);
       }
@@ -2375,7 +2381,10 @@ export class Hud {
         // 已入藏：匣一/匣二 分别佩带（同一件不能占两槽，装一槽自转让出另一槽由 main 处理）
         const div = document.createElement('div');
         div.className = 'codex-row';
-        div.innerHTML = `<div style="width:40px;height:40px;flex:0 0 40px;background:url(assets/${itemImg(`relic:${r.id}`)}.png) left center/auto 40px no-repeat"></div>`
+        const rImg = itemImg(`relic:${r.id}`);
+        div.innerHTML = (rImg.startsWith('svg:')
+          ? `<div class="gf-ic gf-ic-${rImg.slice(4)}" style="width:40px;height:40px;flex:0 0 40px;margin:0"></div>`
+          : `<div style="width:40px;height:40px;flex:0 0 40px;background:url(assets/${rImg}.png) left center/auto 40px no-repeat"></div>`)
           + `<div><div class="nm">${esc(L(r.name))}</div>`
           + `<div class="ds">${esc(L(r.desc))}</div></div>`;
         const mkEquip = (slot: 1 | 2, active: boolean, enabled: boolean) => {

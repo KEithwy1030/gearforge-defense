@@ -184,19 +184,28 @@ function refreshTexts(): void {
     $('howto-label').textContent = zhLbl ? '须知' : 'How to';
     $('settings-label').textContent = zhLbl ? '调理' : 'Settings';
   }
-  { // r6 须知拆图+短句：首行目标图、每条配本物小图，前4条直显、其余折叠，不整屏墙
-    const lines = v('howtoBody').split('\n').filter(Boolean);
-    const icons = ['tower-cannon', 'icon-coin', 'decor-gears', 'icon-skill-overdrive',
-      'upgrade-banner', 'tower-furnace', 'decor-crates', 'upgrade-halo', 'decor-lamp'];
+  { // r7 须知：按条目切分（条内手动断行保留、词组不拆），每行配语义图标，前4条直显、其余折叠
+    const raw = v('howtoBody');
+    const hero = raw.split('\n')[0] ?? '';
+    const body = raw.split('•').slice(1).map((x) => x.trim()).filter(Boolean);
+    // 语义图标（SVG，不重复灯笼）：建塔锤/利钱币/捷径门/催发火+共鸣铃/绝学卷/催发层齿轮/押注骰/升格晶/计时钟
+    const icons = ['hammer', 'coin', 'gate', 'flamebell', 'scroll', 'gears', 'dice', 'crystal', 'clock'];
     const row = (line: string, i: number) =>
-      `<div class="howto-row"><span class="howto-ic" style="background-image:url(assets/${icons[i] ?? 'decor-lamp'}.png)"></span>`
-      + `<span>${line.replace(/^•\s*/, '')}</span></div>`;
-    const body = lines.slice(1);
+      `<div class="howto-row"><span class="howto-ic howto-ic-${icons[i] ?? 'scroll'}" aria-hidden="true"></span>`
+      + `<span>${line}</span></div>`;
+    const zhH = getLanguage() === 'zh';
     $('howto-body').innerHTML =
-      `<div class="howto-hero"><span class="howto-ic" style="background-image:url(assets/core-heart.png)"></span><span>${lines[0] ?? ''}</span></div>`
+      `<div class="howto-hero"><span class="howto-ic" style="background-image:url(assets/core-heart.png)"></span><span>${hero}</span></div>`
       + body.slice(0, 4).map(row).join('')
-      + `<details class="howto-more"><summary>${getLanguage() === 'zh' ? '进阶须知 · 点开看' : 'Advanced · tap to open'}</summary>`
+      + `<details class="howto-more"><summary><span class="howto-more-label">${zhH ? '进阶须知 · 点开看' : 'Advanced · tap to open'}</span><span class="howto-arrow" aria-hidden="true">▾</span></summary>`
       + body.slice(4).map((l, i) => row(l, i + 4)).join('') + '</details>';
+    const det = $('howto-body').querySelector('.howto-more') as HTMLDetailsElement | null;
+    det?.addEventListener('toggle', () => {
+      const label = det.querySelector('.howto-more-label');
+      if (label) label.textContent = det.open
+        ? (zhH ? '进阶须知 · 点收起' : 'Advanced · tap to close')
+        : (zhH ? '进阶须知 · 点开看' : 'Advanced · tap to open');
+    });
   }
   $('settings-fx-label').textContent = v('fxQuality');
   $('settings-fx-btn').textContent =
@@ -237,11 +246,17 @@ function renderModeRow(): void {
     const locked = m.unlockId !== null && !profile.unlocks.includes(m.unlockId);
     const b = document.createElement('button');
     b.className = `mode-btn${selectedMode === m.id ? ' sel' : ''}${locked ? ' locked' : ''}`;
-    b.innerHTML = `<span class="mode-main">${locked ? '<span class="gf-ic gf-ic-lock"></span>' : ''}${m.label}</span>`;
-    b.disabled = locked; // 锁定态不可点
+    const mItem = m.unlockId ? metaItem(m.unlockId) : undefined;
+    b.innerHTML = `<span class="mode-main">${locked ? '<span class="gf-ic gf-ic-lock"></span>' : ''}${m.label}</span>`
+      + (locked && mItem?.price ? `<span class="mode-sub">${mItem.price}${getLanguage() === 'zh' ? '机关枢' : ' cores'}</span>` : '');
+    if (locked) b.setAttribute('aria-disabled', 'true'); // r7 锁定可点：抖动+启封条件
     b.addEventListener('click', () => {
       audio.playSfx('ui');
-      if (locked) { toast(v('modeLocked')); return; }
+      if (locked) {
+        b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+        toast(mItem ? `${m.label}：${L(mItem.how).replace(/\n/g, '，')}` : v('modeLocked'));
+        return;
+      }
       selectedMode = m.id;
       renderModeRow();
     });
@@ -266,7 +281,8 @@ function renderModeRow(): void {
     b.addEventListener('click', () => {
       audio.playSfx('ui');
       if (locked) {
-        if (item) toast(t('mapLockedHow', { name: m.label, how: L(item.how) }));
+        b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+        if (item) toast(t('mapLockedHow', { name: m.label, how: L(item.how).replace(/\n/g, '，') }));
         $('mode-overlay').classList.remove('on');
         hud.openCodex('shop');
         return;
@@ -290,9 +306,15 @@ function renderModeRow(): void {
     b.dataset.affix = a.id;
     b.innerHTML = `<span class="mode-main">${locked ? '<span class="gf-ic gf-ic-lock"></span>' : ''}${a.label}</span>`
       + `<span class="mode-sub">${a.sub}</span>`;
-    b.disabled = locked;
+    if (locked) b.setAttribute('aria-disabled', 'true');
     b.addEventListener('click', () => {
       audio.playSfx('ui');
+      if (locked) {
+        b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+        const it = metaItem(`affix:${a.id}`);
+        toast(it ? `${a.label}：${L(it.how).replace(/\n/g, '，')}` : v('modeLocked'));
+        return;
+      }
       if (selectedAffixes.has(a.id)) selectedAffixes.delete(a.id);
       else selectedAffixes.add(a.id);
       renderModeRow();
@@ -451,18 +473,15 @@ function handleRunEnd(won: boolean, state: SimState): void {
           const isRelic = id.startsWith('relic:');
           return `<div style="font-size:17px;font-weight:900">${unlockLabel(id)}</div>`
             + (m ? `<div>${L(m.desc)}</div>` : '')
-            + `<button class="ghost-btn" data-use-unlock="${id}" style="margin:5px 0 2px;padding:8px 16px;font-size:14px">`
-            + `${isRelic ? t('equipAndRestart') : t('tryItRestart')}</button>`;
+            + (id.startsWith('achievement:') ? `<div style="font-size:13px;opacity:.85">${t('featDone')}</div>`
+            : `<button class="ghost-btn" data-use-unlock="${id}" style="margin:5px 0 2px;padding:8px 16px;font-size:14px">`
+            + `${getLanguage() === 'zh'
+              ? (isRelic ? `佩带${unlockLabel(id)}·再来一局` : `用${unlockLabel(id)}再来一局`)
+              : (isRelic ? t('equipAndRestart') : t('tryItRestart'))}</button>`);
         }).join('')
       + `</div>`
     : '';
-  let nextHtml = '';
-  if (outcome.nextUnlockPreview) {
-    const needRuns = Object.entries(RUN_UNLOCKS)
-      .find(([, u]) => u.ids.includes(outcome.nextUnlockPreview!))?.[0];
-    const remain = needRuns ? Math.max(1, Number(needRuns) - profile.runs) : 1;
-    nextHtml = `<div>${v('nextUnlock', { name: unlockLabel(outcome.nextUnlockPreview), n: remain })}</div>`;
-  }
+  const nextHtml = ''; // r7 下一件启封只在 hud 追赶卡出现一次，不再重复一行
   $('settlement-title').textContent = won ? v('settlementWin') : v('settlementLose');
   $('settlement-body').innerHTML = `
     <div>${won ? L(WIN_LINE) : v('diedAtWave', { n: wave })}</div>
@@ -506,6 +525,9 @@ function handleRunEnd(won: boolean, state: SimState): void {
       startRun();
     });
   });
+  $('restart-btn').textContent = outcome.newUnlocks.length
+    ? (getLanguage() === 'zh' ? '按原样重开一局' : 'Restart as-is')
+    : t('restart');
   $('double-btn').style.display = '';
   $('double-btn').textContent = getLanguage() === 'zh'
     ? `领双枢·再得${coresEarnedThisRun}机关枢`

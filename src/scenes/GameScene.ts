@@ -189,7 +189,6 @@ export class GameScene extends Phaser.Scene {
   private selectedCell: [number, number] | null = null;
   // ---- 压力/翻盘演出（表现层本地跟踪，不写 sim） ----
   private dangerG: Phaser.GameObjects.Graphics | null = null; // 路径末段警告（棋盘坐标）
-  private waveWasDeep = new Set<number>();
   private desperateClears = 0;
   private prevDeep = false;
   private lastAlarmAt = 0;
@@ -198,6 +197,7 @@ export class GameScene extends Phaser.Scene {
   private lastComebackFxAt = 0;
   private coreFracNow = 1;
   private rangePreview: { col: number; row: number; range: number } | null = null;
+  private focusShiftY = 0; // r7 塔牌面打开时棋盘上移，选中塔+射程圈露在牌面上方不被全遮
 
   constructor() { super('game'); }
 
@@ -280,7 +280,7 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (performance.now() < this.boardInputGuardUntil) return;
       const dc = Math.floor((p.x - this.ox) / this.cell);
-      const dr = Math.floor((p.y - this.oy) / this.cell);
+      const dr = Math.floor((p.y - this.oy - this.focusShiftY) / this.cell);
       const col = this.portrait ? dr : dc;
       const row = this.portrait ? dc : dr;
       if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
@@ -330,8 +330,8 @@ export class GameScene extends Phaser.Scene {
     const w = this.scale.width, h = this.scale.height;
     this.portrait = h > w;
     const topReserve = this.portrait ? 52 : 60;
-    // r6 竖屏战斗棋盘让开底部三卡+底栏：底行机关枢完整露出（预览屏保持大棋盘）
-    const bottomReserve = this.portrait ? (this.preview ? 96 : 202) : 104;
+    // r7 三屏统一：标题/布防/战斗同一预留、同一棋盘尺寸与方格比例，不横向拉伸
+    const bottomReserve = this.portrait ? 202 : 104;
     const colsAcross = this.portrait ? ROWS : COLS;
     const rowsDown = this.portrait ? COLS : ROWS;
     this.cell = Math.floor(Math.min(w / colsAcross, (h - topReserve - bottomReserve) / rowsDown));
@@ -339,7 +339,8 @@ export class GameScene extends Phaser.Scene {
     this.ox = Math.round((w - this.cell * colsAcross) / 2);
     const vSpace = h - topReserve - bottomReserve - this.cell * rowsDown;
     this.oy = Math.round(topReserve + vSpace * (this.portrait ? 0.52 : 0.5)); // r4 手机棋盘下移贴 dock，底部空耗收起
-    this.boardC.setPosition(this.ox, this.oy);
+    this.boardC.setPosition(this.ox, this.oy + this.focusShiftY);
+    document.documentElement.style.setProperty('--board-w', `${this.cell * colsAcross}px`); // r7 桌面控件收拢到棋盘列宽
     this.gateStateKey = '';
     this.drawStatic(true);
     this.drawRangePreview();
@@ -372,10 +373,10 @@ export class GameScene extends Phaser.Scene {
     const bw = (this.portrait ? ROWS : COLS) * this.cell;
     const bh = (this.portrait ? COLS : ROWS) * this.cell;
     // 全屏背景：深色钢板 + 两侧祥云纹 + 横梁 + 挂灯，填满棋盘外留白
-    const bg = this.add.tileSprite(-this.ox + w / 2, -this.oy + h / 2, w, h, 'floor-plate')
+    const bg = this.add.tileSprite(-this.ox + w / 2, -this.oy + h / 2, w, h + 360, 'floor-plate')
       .setTileScale(0.85).setTint(0x5c7268).setAlpha(1);
     this.staticC.add(bg);
-    const shade = this.add.rectangle(-this.ox + w / 2, -this.oy + h / 2, w, h, 0x100b07, 0.2);
+    const shade = this.add.rectangle(-this.ox + w / 2, -this.oy + h / 2, w, h + 360, 0x100b07, 0.2);
     this.staticC.add(shade);
     // 两侧祥云纹水印（替大齿轮）：金线云卷低透明，不抢棋盘
     const cloudSpots: [number, number, number, number][] = [
@@ -827,7 +828,7 @@ export class GameScene extends Phaser.Scene {
   startRun(config: RunConfig, seed: number): void {
     this.runToken++;
     this.boardInputGuardUntil = performance.now() + 450;
-    this.waveWasDeep.clear(); this.desperateClears = 0; this.prevDeep = false;
+    this.desperateClears = 0; this.prevDeep = false;
     this.comebackUntil = 0; this.coreFracNow = 1;
     (window as unknown as { __gfDesperateClears?: number }).__gfDesperateClears = 0;
     this.killTimes = []; this.lastStreakTier = 0; this.runKills = 0;
@@ -892,6 +893,20 @@ export class GameScene extends Phaser.Scene {
 
   showRange(col: number, row: number, range: number | null): void {
     this.rangePreview = range === null ? null : { col, row, range };
+    // r7 塔牌面：选中塔若会被底部牌面遮住，棋盘上移让塔本体+射程圈露在牌面上方
+    const hasTower = range !== null && !!this.sim?.state.towers.some((tw) => tw.col === col && tw.row === row);
+    let target = 0;
+    if (hasTower) {
+      const towerY = this.oy + this.py(col, row);
+      const wantY = this.scale.height * (this.portrait ? 0.36 : 0.42);
+      target = Math.max(-this.cell * 3.2, Math.min(0, wantY - towerY));
+    }
+    if (Math.abs(target - this.focusShiftY) > 1) {
+      this.tweens.add({
+        targets: this, focusShiftY: target, duration: 240, ease: 'Cubic.easeOut',
+        onUpdate: () => this.boardC.setPosition(this.ox, this.oy + this.focusShiftY),
+      });
+    }
     this.drawRangePreview();
   }
   showSelection(col: number | null, row?: number): void {
@@ -905,8 +920,8 @@ export class GameScene extends Phaser.Scene {
     const { col, row, range } = this.rangePreview;
     if (range > 0) {
       const cx4 = this.px(col, row), cy4 = this.py(col, row), rr = range * this.cell;
-      this.rangeG.fillStyle(0xffd75d, 0.1).fillCircle(cx4, cy4, rr);
-      this.rangeG.lineStyle(2.5, 0xffd75d, 0.85);
+      this.rangeG.fillStyle(0xffd75d, 0.13).fillCircle(cx4, cy4, rr);
+      this.rangeG.lineStyle(4, 0xffd75d, 0.95);
       for (let i = 0; i < 40; i += 2) {
         const a1 = (i / 40) * Math.PI * 2, a2 = ((i + 1) / 40) * Math.PI * 2;
         this.rangeG.lineBetween(cx4 + Math.cos(a1) * rr, cy4 + Math.sin(a1) * rr, cx4 + Math.cos(a2) * rr, cy4 + Math.sin(a2) * rr);
@@ -950,7 +965,7 @@ export class GameScene extends Phaser.Scene {
     for (const v of this.enemyViews.values()) v.c.destroy();
     for (const v of this.projViews.values()) { v.img.destroy(); v.halo.destroy(); v.shadow?.destroy(); v.reticle?.destroy(); }
     this.towerViews.clear(); this.enemyViews.clear(); this.projViews.clear();
-    this.selectedCell = null; this.rangePreview = null;
+    this.selectedCell = null; this.rangePreview = null; this.focusShiftY = 0;
     this.drawRangePreview(); this.drawSelection();
   }
 
@@ -1074,7 +1089,7 @@ export class GameScene extends Phaser.Scene {
     let want = Math.max(1, Math.round(n * this.fxScale));
     if (want > budget) { this.clampedBursts++; want = budget; }
     if (want <= 0) return;
-    em.explode(want, this.ox + x, this.oy + y);
+    em.explode(want, this.ox + x, this.oy + this.focusShiftY + y);
     if (alive + want > this.peakAlive) this.peakAlive = alive + want;
   }
 
@@ -1122,7 +1137,7 @@ export class GameScene extends Phaser.Scene {
     }
     f.text.setText(text).setColor(color).setStroke('#2a1503', size >= 30 ? 8 : size >= 22 ? 6 : 4)
       .setFontSize(Math.max(12, size * (this.cell / 64)))
-      .setPosition(this.ox + x, this.oy + y).setAlpha(1).setVisible(true)
+      .setPosition(this.ox + x, this.oy + this.focusShiftY + y).setAlpha(1).setVisible(true)
       .setScale(1 + (opts.pop ?? 0));
     f.until = now + (opts.life ?? 850);
     f.vy = size >= 30 ? -78 : -58;
@@ -1225,7 +1240,7 @@ export class GameScene extends Phaser.Scene {
   private coinFly(x: number, y: number): void {
     if (this.coinCount >= 10) return; // 连杀时金币雨封顶，赏金飘字照常
     this.coinCount++;
-    const coin = this.add.image(this.ox + x, this.oy + y, 'icon-coin').setDisplaySize(22, 22)
+    const coin = this.add.image(this.ox + x, this.oy + this.focusShiftY + y, 'icon-coin').setDisplaySize(22, 22)
       .setDisplaySize(26, 26).setDepth(65);
     this.screenC.add(coin);
     const target = this.hooks.getGoldScreenPos();
@@ -1416,7 +1431,6 @@ export class GameScene extends Phaser.Scene {
     const { deep, critical, frac, nearest } = this.readPressure(state);
     this.coreFracNow = frac;
     const combat = state.phase === 'combat';
-    if (combat && deep) this.waveWasDeep.add(state.wave);
     // 深压进入边沿：警报+报字（节流，持续深压不刷屏）
     if (combat && deep && !this.prevDeep && time - this.lastAlarmAt > 6000) {
       this.lastAlarmAt = time;
@@ -1488,7 +1502,6 @@ export class GameScene extends Phaser.Scene {
     this.lastComebackFxAt = now;
     if (!this.sim) return;
     const state = this.sim.state;
-    if (desperate || this.readPressure(state).deep) this.waveWasDeep.add(state.wave);
     this.comebackUntil = now + 4200;
     this.slowmoUntil = Math.max(this.slowmoUntil, now + (desperate ? 680 : 520));
     const color = kind === 'resonance' ? 0xffd75d : 0xff9a5e;
@@ -1519,7 +1532,6 @@ export class GameScene extends Phaser.Scene {
   private desperateClearFx(wave: number): void {
     this.desperateClears++;
     (window as unknown as { __gfDesperateClears?: number }).__gfDesperateClears = this.desperateClears;
-    this.waveWasDeep.delete(wave);
     const now = performance.now();
     this.slowmoUntil = Math.max(this.slowmoUntil, now + 560);
     this.cameras.main.flash(140, 255, 230, 150, false);
@@ -1721,7 +1733,8 @@ export class GameScene extends Phaser.Scene {
             this.lastStreakTier = streakTier;
             const n = this.killTimes.length;
             const bwS = (this.portrait ? ROWS : COLS) * this.cell;
-            this.floater(bwS / 2, this.cell * 0.9,
+            const bhS = (this.portrait ? COLS : ROWS) * this.cell;
+            this.floater(bwS / 2, bhS * 0.4, // r7 避开顶部横幅/顶栏
               getLanguage() === 'zh' ? `${n} 连杀!` : `${n} KILL STREAK!`,
               '#ffd75d', 30 + Math.min(10, streakTier * 3), { life: 1250, pop: 0.55, prio: true });
             this.burst('star', x, y, 12 + streakTier * 4, true);
@@ -1897,7 +1910,7 @@ export class GameScene extends Phaser.Scene {
         case 'waveCleared': {
           // 清波演出分级：普通波核心星火+光环；Boss 波（10/14）全屏星雨+闪光
           this.audio.playSfx('waveClear');
-          if (this.waveWasDeep.has(ev.wave)) this.desperateClearFx(ev.wave);
+          // r7：清波本身不算反杀——只认 sim desperateComeback（有塔+本段斩获≥3），无塔全漏不报不计
           this.killTimes = []; this.lastStreakTier = 0;
           const cx = this.px(this.coreCell[0], this.coreCell[1]);
           const cy = this.py(this.coreCell[0], this.coreCell[1]);
@@ -2346,7 +2359,7 @@ export class GameScene extends Phaser.Scene {
         const sprite = this.add.sprite(0, this.cell * 0.34, asset).setOrigin(0.5, 1);
         const animKey = `${asset}-walk`;
         if (this.anims.exists(animKey)) { sprite.play(animKey); sprite.anims.setProgress((e.id % 4) / 4); }
-        const tintV = [0xffffff, 0xffe2c4, 0xd8e6ff, 0xffd2c2, 0xfff3d6][Math.abs(e.id * 37) % 5];
+        const tintV = [0xffffff, 0xfff0d8, 0xe8f2ff, 0xffe4d4, 0xfff8e2][Math.abs(e.id * 37) % 5]; // r7 提亮
         sprite.setTint(tintV);
         const shadow = this.add.sprite(this.cell * 0.1, this.cell * 0.4, asset)
           .setOrigin(0.5, 1).setTintFill(0x0d0602).setAlpha(0.2);
@@ -2391,8 +2404,8 @@ export class GameScene extends Phaser.Scene {
       // 密集微缩: 邻居越多体型越小一档(平滑过渡), 团里个体轮廓分得开; Boss/精锐不缩
       const crowdTarget = bossKind || e.elite ? 1 : sepT.near >= 4 ? 0.86 : sepT.near >= 2 ? 0.92 : 1;
       v.crowdScale += (crowdTarget - v.crowdScale) * (1 - Math.exp(-deltaMs / 180));
-      const baseSize = Math.min(bossKind ? this.cell * 3.4 : this.cell * 1.42,
-        ENEMIES[e.kind].size * (this.cell / 64) * (bossKind ? 1.14 : 1.0) * (e.elite ? 1.18 : 1) * v.scaleV * v.crowdScale); // r5 精锐放大 1.34->1.18 并封顶，治异常大怪
+      const baseSize = Math.min(bossKind ? this.cell * 3.4 : this.cell * 1.58,
+        ENEMIES[e.kind].size * (this.cell / 64) * 1.16 * (bossKind ? 1.14 : 1.0) * (e.elite ? 1.18 : 1) * v.scaleV * v.crowdScale); // r7 敌人放大16%提可读性
       // 步态与行走动画同周期(普通 8fps×4帧=500ms, Boss 5fps×4帧=800ms), 脚步与压扁对齐不滑步
       const walkPeriod = bossKind ? 800 : 500;
       const walkPh = (time / walkPeriod) * Math.PI * 2 + (e.id % 4) * Math.PI / 2;
@@ -2455,8 +2468,8 @@ export class GameScene extends Phaser.Scene {
       v.bar.clear();
       if (e.hp < e.hpMax || e.shield > 0) {
         const pop = nowMs < v.barPopUntil ? 1.15 : 1;
-        const wBar = Math.max(24, baseSize * 0.6) * pop;
-        const hBar = 4.5 * pop;
+        const wBar = Math.max(30, baseSize * 0.72) * pop;
+        const hBar = 7 * pop; // r7 血条加粗
         const yBar = this.cell * 0.34 - baseSize - this.cell * 0.07; // 细条贴头顶, 随容器偏移走
         v.bar.fillStyle(0x0d0803, 0.92).fillRoundedRect(-wBar / 2 - 1, yBar - 1, wBar + 2, hBar + 2, 3);
         v.bar.fillStyle(0x14100c, 0.82).fillRoundedRect(-wBar / 2, yBar, wBar, hBar, 3);

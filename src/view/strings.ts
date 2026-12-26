@@ -79,16 +79,25 @@ const en = {
   selectRelic: 'Tap to equip for next run',
   equipped: 'Equipped',
   noRelic: 'No relic equipped',
-  howtoBody: `Guard the Heartgear at bottom right. Hold all 20 waves.
-• Tap an empty pad to build; tap a tower to upgrade. At level 3, pick one specialization for good.
-• Call a wave early for bonus gold, or keep gold for interest: 2 per 100, up to 10 each wave.
-• Gate Jia costs 190g to open first time, Gate Yi 280g. Open gates pay more bounty, but enemies shortcut. Closing is free.
-• Furnace Overload makes every tower fire 2.5x as fast for 10s. Play a Resonance card yourself: +80% damage for 12s and a brief field slow. You can hold 2 cards.
-• Your first specialization costs a quarter price and grants a Resonance card. Clearing waves 10 and 16 grants another.
-• Spend spare gold: tower Overcharge from 30g, all-tower Overcharge from 45g; prices rise each stack.
-• Workshop: Wager 90g (next wave tougher, bounty x1.55); Plating from 190g (core max +4, heal +3); Overload branch 160g, pick one.
-• Ascend a specialized tower to level 5 for 560g, at most 2 per run. Its rule changes too.
-• Wave 1 starts by itself after 15s; the timer pauses while you build.`,
+  howtoBody: `Guard the Heartgear. Hold 20 waves.
+• Tap a pad to build; tap a tower
+to upgrade. Level 3: pick a spec.
+• Call waves early for bonus gold.
+Saved gold earns interest.
+• Gates cost 190g / 280g to open.
+More bounty, enemies shortcut.
+• Overload: fire 150% faster, 10s.
+Resonance card: +80% damage, 12s.
+• First spec costs 25% price
+and grants a Resonance card.
+• Tower Overcharge from 30g,
+all-tower from 45g. Prices rise.
+• Workshop: wager 90g, plating 190g,
+overload branch 160g.
+• Ascend a spec tower for 560g,
+at most 2 per run.
+• Wave 1 auto-starts after 15s.
+Timer pauses while building.`,
   pauseTitle: 'Paused',
   speedBtn: '{n}×',
   storySkip: 'Tap to continue',
@@ -280,15 +289,26 @@ const zh: Record<ViewKey, string> = {
   equipped: '已佩带',
   noRelic: '未佩带遗物',
   howtoBody: `守住右下机关枢，撑满20波。
-• 点空位建塔，点塔进阶。\n3级选绝学，选定不改。
-• 提前召唤得赏金。\n留金生利：每100金+2，最多+10。
-• 甲门190金，乙门280金。\n赏金更多，怪抄近道。关门免费。
-• 炉火催发：出手快150%，10秒。\n共鸣牌：杀伤+80%，12秒，怪慢35%。存2张。
-• 第1座绝学只收25%价，还送共鸣牌。清完第10、16波也送牌。
-• 单塔催发30金起，全塔催发45金起，越买越贵。
-• 工坊押注90金：下一波怪更硬，赏金+55%。护甲190金起：机关枢上限+4、回3点。催发岔路160金，2选1。
-• 绝学塔花560金升格5级，每局至多2座，打法也会变。
-• 第1波15秒后自动召唤。建塔时计时停住。`,
+• 点空位建塔，点塔进阶。
+3级选绝学，选定不改。
+• 提前召唤得赏金。
+留金生利：100金+2，至多+10。
+• 甲门190金，乙门280金。
+赏金更多，怪抄近道。关门免费。
+• 炉火催发：快150%，10秒。
+共鸣牌：杀伤+80%，12秒。
+怪慢35%，存2张。
+• 第1座绝学只收25%价，
+还送共鸣牌。清完10、16波也送。
+• 单塔催发30金起，
+全塔催发45金起，越买越贵。
+• 工坊押注90金：怪更硬，
+赏金+55%。护甲190金起：
+上限+4、回3点。岔路160金。
+• 绝学塔560金升格5级，
+每局至多2座，打法也会变。
+• 第1波15秒后自动召唤。
+建塔时计时停住。`,
   pauseTitle: '暂歇中',
   speedBtn: '{n}×',
   storySkip: '点按续看',
@@ -336,16 +356,16 @@ const zh: Record<ViewKey, string> = {
   workshopBtn: '工坊',
   workshopTitle: '工坊 · 富余金币花在这里',
   platingName: '机关枢护甲',
-  platingDesc: '上限+4，眼下回3点。190金起，最多8层。',
+  platingDesc: '上限+4，眼下回3点。\n190金起，最多8层。',
   platingBought: '机关枢护甲装好！机关枢 {n}/{n2}',
   branchDurationName: '催发岔路：长燃',
-  branchDurationDesc: '炉火催发10秒延至16秒。选定不改。',
+  branchDurationDesc: '炉火催发10秒延至16秒。\n选定不改。',
   branchRapidName: '催发岔路：速转',
-  branchRapidDesc: '催发回气90秒减至45秒。选定不改。',
+  branchRapidDesc: '催发回气90秒减至45秒。\n选定不改。',
   branchChosen: '催发岔路已定型！',
   branchDone: '岔路已定',
   wagerName: '赏金押注',
-  wagerDesc: '押90金：下波怪气血+22%，赏金+55%。',
+  wagerDesc: '押90金：下波怪气血+22%，\n赏金+55%。',
   wagerPlacedMsg: '已押注第 {n} 波，90金：怪更硬，赏金多55%！',
   wagerActive: '本波已押注',
   resonanceArmedChip: '共鸣牌在手——点我打出（12秒）',
@@ -383,7 +403,7 @@ const zh: Record<ViewKey, string> = {
   codexProgress: '{a}/{b} 塔',
   codexNext: '还有{n}样没启封 · 下一个：{name}（再打{r}局）',
   codexAll: '塔已全部启封',
-  towerPath: '进境：1级→2级→3级→绝学 {a} / {b} → 升格5级（560金）',
+  towerPath: '进境：1级→2级→3级→绝学 {a} / {b}\n升格5级 · 560金',
   buildSheetGoldNote: '金币还能进阶：点已建的塔可进阶、择绝学、再升格到5级',
   unlockShowcase: '新启封！',
   sinkHint: '金币有富余——升格1座绝学塔（560金），或进工坊：押注90金、护甲190金起、催发岔路160金。',

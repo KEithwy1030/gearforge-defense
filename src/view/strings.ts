@@ -2,7 +2,7 @@
 import { getLanguage } from '../i18n';
 
 const en = {
-  loadingAssets: 'Loading the forge… {n}%',
+  loadingAssets: 'Preparing… {n}%',
   tapPadHint: '★ Build on a glowing pad (Mortar + Crossbow), then hit Call Wave — wave 1 auto-starts in 15s (timer pauses while the build panel is open)!',
   buildHere: 'Build here',
   notEnoughGold: 'Not enough gold',
@@ -211,7 +211,7 @@ Timer pauses while building.`,
 export type ViewKey = keyof typeof en;
 
 const zh: Record<ViewKey, string> = {
-  loadingAssets: '工坊备战中 · 已备{n}%',
+  loadingAssets: '备战中 · 已备{n}%',
   tapPadHint: '在发光位建塔（霹雳炮加连弩），再点召唤开波。第1波15秒后自动召唤，建塔牌面打开时计时暂歇。',
   buildHere: '在此营造',
   notEnoughGold: '金币不够',
@@ -259,7 +259,7 @@ const zh: Record<ViewKey, string> = {
   bossHp: '首领',
   leakMsg: '机关枢受了 {n} 点杀伤！',
   reviveTitle: '机关枢要停了！',
-  reviveBody: '续命1次：机关枢回8点，场上傀儡荡平，再补100金。看完广告或分享给朋友后生效；取消则不续命。',
+  reviveBody: '续命1次：机关枢回8点，场上傀儡荡平，再补100金。看完广告或分享给朋友后生效；取消分享，不续命。',
   reviveBtn: '看广告或分享续命',
   declineBtn: '作罢',
   revivedMsg: '工坊重新轰鸣！',
@@ -273,10 +273,10 @@ const zh: Record<ViewKey, string> = {
   gateSealedMsg: '捷径塌方——这扇门本局封死了',
   airdropUsed: '补给本局已用完',
   airdropGot: '补给150金送达！',
-  doubleBtn: '领双枢·本局机关枢翻倍',
-  doubledMsg: '本局机关枢已翻倍到账！',
-  coresEarned: '获得机关枢：{n}',
-  cores: '机关枢',
+  doubleBtn: '领双枢币·本局枢币翻倍',
+  doubledMsg: '本局枢币已翻倍到账！',
+  coresEarned: '获得枢币：{n}',
+  cores: '枢币',
   nextUnlock: '下一件启封：{name}，再打 {n} 局',
   newUnlock: '已启封：{name}！',
   codex: '图鉴与新得',
@@ -295,11 +295,17 @@ const zh: Record<ViewKey, string> = {
 留金生利：100金+2，至多+10。
 • 甲门190金，乙门280金。
 赏金更多，怪抄近道。关门免费。
-• 炉火催发：快150%，10秒。
-共鸣牌：杀伤+80%，12秒。
-怪慢35%，存2张。
+• 绝技牌随时放：炉火催发快150%，
+持续10秒；绝学是塔3级选的专精；
+共鸣牌是绝学送的翻盘牌，
+杀伤+80%，持续12秒、怪慢35%，
+存2张；催发是花金币给塔增伤加速。
 • 第1座绝学只收25%价，
 还送共鸣牌。清完10、16波也送。
+• 枢币是局外钱：收局得枢币，
+在图鉴枢币铺子提前启封；
+机关枢是右下核心，气血
+归零就输，两者别混。
 • 单塔催发30金起，
 全塔催发45金起，越买越贵。
 • 工坊押注90金：怪更硬，
@@ -345,11 +351,11 @@ const zh: Record<ViewKey, string> = {
   secondTowerHint: '金币够了——在另一个发光位建第2座塔！',
   resonanceChip: '共鸣 {n}秒 · 杀伤涨80%',
   specResonanceNote: '第1座绝学只收25%价，还发共鸣牌！第5、6波成1座绝学，被压时自己打牌！',
-  shareTitle: '分享得150金补给',
+  shareTitle: '分享得补给150金',
   shareBody: '把游戏分享给朋友，回来领150金补给。取消分享，不发金。',
   shareNow: '分享给朋友',
   shareCopy: '抄下分享帖',
-  shareClaim: '已分享，领150金',
+  shareClaim: '已分享，领补给150金',
   shareCancel: '暂不',
   firstKillHint: '不错。第 2 波前进阶或建第2座塔。',
   cryoHint: '疾行傀儡来了！冰符塔能拖慢它们。',
@@ -359,7 +365,7 @@ const zh: Record<ViewKey, string> = {
   platingDesc: '上限+4，眼下回3点。\n190金起，最多8层。',
   platingBought: '机关枢护甲装好！机关枢 {n}/{n2}',
   branchDurationName: '催发岔路：长燃',
-  branchDurationDesc: '炉火催发10秒延至16秒。\n选定不改。',
+  branchDurationDesc: '催发时长10秒→16秒。\n选定不改。',
   branchRapidName: '催发岔路：速转',
   branchRapidDesc: '催发回气90秒减至45秒。\n选定不改。',
   branchChosen: '催发岔路已定型！',
@@ -369,7 +375,7 @@ const zh: Record<ViewKey, string> = {
   wagerPlacedMsg: '已押注第 {n} 波，90金：怪更硬，赏金多55%！',
   wagerActive: '本波已押注',
   resonanceArmedChip: '共鸣牌在手——点我打出（12秒）',
-  resonanceArmed: '共鸣牌到手！自己点牌：全塔杀伤涨80%、12秒，怪先慢35%。被压时再打！',
+  resonanceArmed: '共鸣牌到手！自己点牌：全塔杀伤涨80%，持续12秒，怪先慢35%。被压时再打！',
   firstRunHint: '首局：前3波怪潮加密、机关枢+5、开局多40金、第1座绝学25%价、炉火催发转得快——往怪堆里开！第1波15秒后自动召唤。',
   firstRunSupplyMsg: '首局补给 +{n} 金！',
   dockBuild: '建塔',
@@ -395,10 +401,10 @@ const zh: Record<ViewKey, string> = {
   coachGoUpgrade: '去进阶',
   coachSkip: '略过',
   coachSkillTitle: '绝技已备了！',
-  coachSkillBody: '炉火催发：出手快150%，持续10秒。往怪堆里开，斩敌加快回气。',
+  coachSkillBody: '炉火催发是绝技牌：出手快150%，持续10秒。往怪堆里开，斩敌加快回气。',
   coachGoSkill: '开催发',
   coachSpecTitle: '绝学启封！',
-  coachSpecBody: '{name}已到3级，绝学2选1。第1座还发共鸣牌：杀伤+80%，12秒。',
+  coachSpecBody: '{name}已到3级，绝学2选1。第1座还发共鸣牌：杀伤+80%，持续12秒。',
   coachGoSpec: '去择绝学',
   codexProgress: '{a}/{b} 塔',
   codexNext: '还有{n}样没启封 · 下一个：{name}（再打{r}局）',
@@ -418,6 +424,20 @@ const zh: Record<ViewKey, string> = {
   overchargeMax: '催发已满层',
   statEvolutions: '升格次数',
 };
+
+
+/** r9 跳行清零：关键短语整词成行，禁在词组中间断行（toast/提示/须知共用）。 */
+const KEEP_PHRASES = [
+  '持续10秒', '持续12秒', '取消分享', '不续命', '召唤第 1 波', '召唤第1波', '枢币铺子',
+  '一键花300金', '补给150金', '续命补100金', '再补100金', '领双枢币', '共鸣牌', '绝技牌',
+  '绝境反杀', '下一件启封', '金币能买什么', '提前启封', '免费启封', '打满', '提前买',
+  '进工坊', '机关枢', '枢币', '守住', '漏敌',
+];
+export function keepPhrasesHtml(text: string): string {
+  let s = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  for (const ph of KEEP_PHRASES) s = s.split(ph).join(`<span class="keep">${ph}</span>`);
+  return s;
+}
 
 export function v(key: ViewKey, vars?: Record<string, string | number>): string {
   if (key === 'speedBtn' && getLanguage() === 'zh') {

@@ -6,7 +6,7 @@ import {
   eventCard, evolutionDisplay, isBuildable, isGateCell, towerDisplay,
   type EnemyKind, type PlayerAction, type SimEvent, type SimState, type TowerKind,
 } from '../view/contract';
-import { v } from '../view/strings';
+import { keepPhrasesHtml, v } from '../view/strings';
 import type { AudioEngine } from './audio';
 import {
   CORE_PLATING_CAP, DEFAULT_BALANCE, GLOBAL_OVERCHARGE_CAP, HEARTGEAR_OVERCLOCK_COST, MAPS, OVERCHARGE_CAP,
@@ -48,7 +48,7 @@ export interface HudDeps {
     equippedRelic2: string | null; relicSlot2Unlocked: boolean;
     onEquipRelic2(id: string | null): void;
     achievementCoresClaimed: string[];
-    /** 机关枢铺子购买（main 扣机关枢/写存档/自转佩带或选图）；ok=false 时 msg 是原因。 */
+    /** 枢币铺子购买（main 扣枢币/写存档/自转佩带或选图）；ok=false 时 msg 是原因。 */
     onBuyUnlock(id: string): { ok: boolean; msg: string };
     onBuyRelicSlot2(): { ok: boolean; msg: string };
   };
@@ -108,6 +108,7 @@ export class Hud {
   private autoCollapseHintShown = false;
   private coachShown = new Set<string>();
   private pendingHint: { text: string; ms: number } | null = null; // 浮条排队：教程卡在场时提示/精锐浮条后到
+  private leaksThisWave = 0; // r9 本波漏敌数：漏敌波不报守住
   private introShownRun = new Set<string>(); // 本局已演过（买不起时不循环刷屏，买得起再演）
   private coachDone: Record<string, boolean> = (() => {
     try { return JSON.parse(localStorage.getItem('gearforge-defense:coach') || '{}'); }
@@ -568,6 +569,60 @@ export class Hud {
         #global-oc-btn,#workshop-btn,#resonance-btn{height:66px}
         .gate-btn{width:70px;height:58px;font-size:14px}
       }
+
+      /* ===== r9 盲判改单 ===== */
+      .keep{white-space:nowrap;word-break:keep-all}
+      /* 跳行清零：正文合理断行，词组不拆、孤字不成行 */
+      #hint-bar,#toast,#coach-body,#coach-title,.dock-btn .dk-main,.dock-btn .dk-sub,
+      .spend-pill .sp-main,.spend-pill .sp-sub,#wave-banner,#story-banner,.codex-row .ds,
+      .codex-row .nm,#settlement-body,.gf-next,.howto-row>span:last-child,.build-card .ds,
+      .build-card .nm,#build-note,.event-card .gain,.event-card .cost,#revive-body,#share-body{
+        word-break:keep-all;overflow-wrap:break-word;line-break:strict;text-wrap:pretty}
+      #next-wave-btn{white-space:nowrap;word-break:keep-all}
+      /* 浮条治理：牌面打开金币条/图鉴钮让开；提示在场剧情条排队；toast 避提示 */
+      #hud.sheet-open #gold-canbuy,#hud.sheet-open #codex-hud-btn{opacity:0;pointer-events:none}
+      body:has(#hint-bar.on) #story-banner{display:none!important}
+      body:has(#hint-bar.on) #toast{bottom:calc(302px + env(safe-area-inset-bottom))}
+      #toast{z-index:60;max-height:none;overflow:visible}
+      #toast.toast-top{top:calc(64px + env(safe-area-inset-top));bottom:auto;left:50%;right:auto;
+        transform:translateX(-50%);width:max-content;max-width:min(92vw,440px);text-align:center}
+      /* 关闭钮补 ×：CSS 画叉，不靠字体字形（防空白圆） */
+      #hint-close,#coach-x{font-size:0!important;color:transparent;position:absolute}
+      #hint-close::before,#hint-close::after,#coach-x::before,#coach-x::after{content:'';
+        position:absolute;left:50%;top:50%;width:13px;height:2.2px;border-radius:2px;background:var(--ink)}
+      #hint-close::before,#coach-x::before{transform:translate(-50%,-50%) rotate(45deg)}
+      #hint-close::after,#coach-x::after{transform:translate(-50%,-50%) rotate(-45deg)}
+      #coach-card{width:min(320px,72vw)}
+      /* 卡面辨识：武器条移开图身、独立成行大而可见，徽章不压名价 */
+      .weapon-strip{display:flex;align-items:center;justify-content:center;gap:5px;
+        margin:3px auto 2px;padding:2px 6px;border-radius:999px;width:max-content;max-width:100%;
+        background:radial-gradient(circle at 38% 32%,#4a3319,#241708);border:1.5px solid #d9a441}
+      .weapon-strip svg{width:46px;height:30px;flex:0 0 auto}
+      .weapon-strip b{font-size:11px;color:#ffe9b0;line-height:1;white-space:nowrap}
+      .build-card[data-kind="cryo"] .weapon-strip{background:radial-gradient(circle at 38% 32%,#1d4a66,#0e2438);border-color:#9fd8ff}
+      .build-card[data-kind="tesla"] .weapon-strip{background:radial-gradient(circle at 38% 32%,#5a3a7a,#2c1a44);border-color:#ffd75d}
+      .build-card[data-kind="mortar"] .weapon-strip{background:radial-gradient(circle at 38% 32%,#4a4a52,#1c1c22);border-color:#e8c476}
+      .build-card .tower-thumb{margin:0 auto}
+      /* 滚动粘性标题实底不切半行 */
+      .sheet{scroll-padding-top:64px}
+      .sheet-head{z-index:8;background:linear-gradient(180deg,#3d2a12,#2b1d0b)!important;
+        box-shadow:0 10px 16px rgba(0,0,0,.65)}
+      #codex-body,#howto-body,#settlement-body{scroll-padding-bottom:44px}
+      @media (max-width:560px){
+        .weapon-strip svg{width:38px;height:25px}
+        .weapon-strip{padding:1px 5px;gap:3px}
+        #gold-canbuy.collapsed{right:auto;width:max-content;max-width:72vw}
+        #toast.toast-top{top:calc(58px + env(safe-area-inset-top))}
+        body:has(#hint-bar.on) #toast{bottom:calc(302px + env(safe-area-inset-bottom))}
+        body:has(#hint-bar.on) #toast.toast-top{bottom:auto}
+      }
+      @media (min-width:900px){
+        .weapon-strip svg{width:56px;height:36px}
+        /* 桌面操作区收拢到棋盘列宽：顶栏钮/金币条/图鉴钮不散落全屏 */
+        #gold-canbuy{left:calc(50% - var(--board-w,1040px)/2 + 12px)}
+        #codex-hud-btn{left:calc(50% - var(--board-w,1040px)/2 + 12px)}
+        #airdrop-btn{left:calc(50% - var(--board-w,1040px)/2 + 12px)}
+      }
     `;
     document.head.appendChild(style);
     // 压力红晕 + 机关枢危急牌（表现层自建 DOM，不改 index.html）
@@ -590,11 +645,14 @@ export class Hud {
       const fill = document.createElement('div'); fill.id = 'load-fill';
       track.appendChild(fill);
       const note = document.createElement('div'); note.id = 'load-note';
-      note.textContent = getLanguage() === 'zh' ? '可先点启局，备齐后自动开局' : 'Tap Start anytime — begins when loaded';
+      note.textContent = getLanguage() === 'zh' ? '备战中 · 棋盘就绪后可启局' : 'Preparing · start unlocks when the board is ready';
       startBtn.after(note); startBtn.after(track);
       const sync = () => {
         const m = /(\d+)%/.exec(startBtn.textContent || '');
-        if (m) fill.style.width = `${Math.max(8, Number(m[1]))}%`;
+        if (m) { // r9 进度可见：条+说明随百分比出现
+          track.style.display = ''; note.style.display = '';
+          fill.style.width = `${Math.max(8, Number(m[1]))}%`;
+        }
         else { fill.style.width = '100%'; track.style.display = 'none'; note.style.display = 'none'; }
       };
       new MutationObserver(sync).observe(startBtn, { childList: true, characterData: true, subtree: true });
@@ -912,7 +970,7 @@ export class Hud {
     this.coachKind = kind;
     this.coachShownAt = performance.now();
     $('coach-title').textContent = title;
-    $('coach-body').textContent = body;
+    $('coach-body').innerHTML = keepPhrasesHtml(body);
     $('coach-go').textContent = go;
     $('coach-skip').textContent = v('coachSkip');
     $('coach-card').classList.add('on');
@@ -973,7 +1031,7 @@ export class Hud {
   private codexProgressText(): string {
     const data = this.deps.codexData();
     const a = collectionCount(data.unlocks, data.achievements);
-    return t('collection', { a, b: META_CATALOG.length }); // 机关枢数在图鉴牌面/题字屏，常驻不重复
+    return t('collection', { a, b: META_CATALOG.length }); // 枢币数在图鉴牌面/题字屏，常驻不重复
   }
 
   private renderDiscoverability(s: SimState): void {
@@ -1048,7 +1106,7 @@ export class Hud {
           window.setTimeout(() => {
             chip.dataset.autoCollapsed = '1'; this.dockKey = '';
             const st = this.deps.getState(); if (st) this.renderState(st);
-          }, 7000);
+          }, 5000); // r9 首次展示 5 秒后收起小签，不长期压棋盘
         }
         const collapsed = (this.deps.completedRuns() >= 1 || chip.dataset.autoCollapsed === '1')
           && !chip.dataset.expanded;
@@ -1110,6 +1168,7 @@ export class Hud {
     this.quickKey = ''; this.specKey = ''; this.specTarget = null;
     this.evolveKey = ''; this.evolveTarget = null; this.pinnedEvolveId = null;
     this.dockKey = ''; this.coachShown.clear(); this.hideCoach(); this.pendingHint = null; this.introShownRun.clear();
+    this.leaksThisWave = 0;
     this.coachSuppressedWave = -1; this.autoCollapseHintShown = false;
     $('hud').classList.remove('combat-engaged');
     this.lastResCharges = -1; this.resPromptWave = -1; this.hideResCoach();
@@ -1260,32 +1319,26 @@ export class Hud {
       thumb.className = 'tower-thumb';
       thumb.style.cssText = `width:58px;height:58px;margin:0 auto;background:url(assets/${td.asset}.png) left center/auto 58px no-repeat;`;
       card.prepend(thumb);
-      const MARK: Record<string, string> = {
-        rivet: '<path d="M2.5 6.5h19" stroke="#d9a441" stroke-width="3"/><path d="M5 6.5v4M19 6.5v4M12 4v13" fill="none"/><path d="M8 13l4 4.5L16 13M12 17.5V22M9 20l3 2.5L15 20" fill="none" stroke="#ffe9b0"/>',
-        mortar: '<circle cx="10" cy="14" r="6.5" fill="#2c2c33" stroke="#e8c476" stroke-width="1.6"/><circle cx="7.8" cy="11.5" r="2" fill="#8a93a3" stroke="none"/><path d="M14.5 8.5L20 3.5M17.5 3h3v3" fill="none" stroke="#ffb36b"/><circle cx="19" cy="17" r="2.6" fill="#3a3f44" stroke="#e8c476"/>',
-        cryo: '<g stroke="#cfeeff" stroke-width="2"><path d="M12 2v20M3.5 7l17 10M20.5 7l-17 10"/><path d="M12 2L9 5M12 2l3 3M12 22l-3-3M12 22l3-3M3.5 7l4 .5M3.5 7l.5 4M20.5 17l-4-.5M20.5 17l-.5-4M20.5 7l-4 .5M20.5 7l-.5 4M3.5 17l4-.5M3.5 17l.5-4"/></g><circle cx="12" cy="12" r="2.2" fill="#eaf7ff" stroke="none"/>',
-        tesla: '<rect x="7.5" y="2.5" width="9" height="19" rx="1.5" fill="#f2c14e"/><path d="M13.2 5.5L10 12h2.8L11 18l4.6-7.5h-3z" fill="#c8402a" stroke="none"/>',
-        sniper: '<circle cx="12" cy="12" r="8.5" fill="none"/><circle cx="12" cy="12" r="4.5" fill="none"/><circle cx="12" cy="12" r="1.6" fill="#ff5a47" stroke="none"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" fill="none"/>',
-        furnace: '<path d="M7 10h10l3 7H4z" fill="#e8c476"/><ellipse cx="12" cy="10" rx="4" ry="2.2" fill="#fff3d6"/><path d="M4 20.5h16" fill="none"/>',
-        beacon: '<ellipse cx="12" cy="7" rx="8" ry="3" fill="#f6ecd7"/><path d="M4 7v9c0 1.7 3.6 3 8 3s8-1.3 8-3V7c0 1.7-3.6 3-8 3S4 8.7 4 7z" fill="#c8402a"/><path d="M5.5 2.5L10 6M18.5 2.5L14 6" fill="none"/>',
+      // r9 卡面辨识：武器条独立成行（图身下方、名价上方），徽章不压图不压字；
+      // 四塔靠武器轮廓分：连弩=横弩臂+三箭矢，霹雳炮=炮筒炮口+炮弹，冰符=六瓣雪花，雷符=竖符+闪电。
+      const WEAPON: Record<string, string> = {
+        rivet: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M4 9h40" stroke="#d9a441" stroke-width="5" stroke-linecap="round"/><path d="M8 9v7M40 9v7" stroke="#ffe9b0" stroke-width="3.4"/><path d="M24 4v20" stroke="#f6ecd7" stroke-width="3.4"/><path d="M17 17l7 7 7-7M24 24v6M18.5 27l5.5 4 5.5-4" fill="none" stroke="#ffd75d" stroke-width="3"/></svg>',
+        mortar: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M6 26L24 8l8 8L14 30z" fill="#3a3f44" stroke="#e8c476" stroke-width="2.4"/><ellipse cx="29" cy="12" rx="6" ry="8" transform="rotate(45 29 12)" fill="#0c0e12" stroke="#ffd75d" stroke-width="3.2"/><circle cx="41" cy="25" r="5.6" fill="#2c2c33" stroke="#e8c476" stroke-width="2.2"/><circle cx="39" cy="23" r="1.8" fill="#c8d2de"/></svg>',
+        cryo: '<svg viewBox="0 0 48 32" aria-hidden="true"><g stroke="#cfeeff" stroke-width="3.2" stroke-linecap="round"><path d="M24 2v28M9 9l30 14M39 9L9 23"/><path d="M24 2l-5 5M24 2l5 5M24 30l-5-5M24 30l5-5M9 9l7 1M9 9l1 7M39 23l-7-1M39 23l-1-7M39 9l-7 1M39 9l-1 7M9 23l7-1M9 23l1-7"/></g><circle cx="24" cy="16" r="3.4" fill="#eaf7ff"/></svg>',
+        tesla: '<svg viewBox="0 0 48 32" aria-hidden="true"><rect x="17" y="2" width="14" height="28" rx="2" fill="#f2c14e" stroke="#8a5a10" stroke-width="1.8"/><path d="M27 6L20 17h5l-3 9 8-12h-5z" fill="#c8402a"/></svg>',
+        sniper: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M14 4a15 15 0 0 1 0 24" fill="none" stroke="#d9a441" stroke-width="4"/><path d="M10 16h30" stroke="#f6ecd7" stroke-width="3.4"/><path d="M33 10l9 6-9 6z" fill="#ffd75d"/></svg>',
+        furnace: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M15 13h18l6 13H9z" fill="#e8c476" stroke="#8a5a10" stroke-width="2"/><ellipse cx="24" cy="13" rx="7.5" ry="3.6" fill="#fff3d6"/><path d="M7 30h34" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/></svg>',
+        beacon: '<svg viewBox="0 0 48 32" aria-hidden="true"><ellipse cx="24" cy="9" rx="15" ry="5" fill="#f6ecd7" stroke="#8a5a10" stroke-width="2"/><path d="M9 9v13c0 3 6.7 5 15 5s15-2 15-5V9c0 3-6.7 5-15 5S9 12 9 9z" fill="#c8402a" stroke="#7e2415" stroke-width="2"/><path d="M13 2l9 6M35 2l-9 6" stroke="#ffd75d" stroke-width="3" stroke-linecap="round"/></svg>',
       };
-      const mark = document.createElement('span');
-      mark.className = 'kind-mark';
       const ROLE: Record<string, [string, string]> = {
-        rivet: ['快', 'Fast'], mortar: ['群', 'Splash'], cryo: ['慢', 'Slow'], tesla: ['链', 'Chain'],
-        sniper: ['远', 'Far'], furnace: ['金', 'Gold'], beacon: ['辅', 'Buff'],
+        rivet: ['快射', 'Fast'], mortar: ['溅射', 'Splash'], cryo: ['拖慢', 'Slow'], tesla: ['连锁', 'Chain'],
+        sniper: ['远射', 'Far'], furnace: ['产金', 'Gold'], beacon: ['增益', 'Buff'],
       };
-      mark.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MARK[td.kind] ?? ''}</svg>`
+      const strip = document.createElement('span');
+      strip.className = 'weapon-strip';
+      strip.innerHTML = (WEAPON[td.kind] ?? '')
         + `<b>${ROLE[td.kind]?.[getLanguage() === 'zh' ? 0 : 1] ?? ''}</b>`;
-      card.appendChild(mark);
-      if (td.kind === 'rivet' || td.kind === 'mortar') {
-        const wm = document.createElement('span');
-        wm.className = 'weapon-mark';
-        wm.innerHTML = td.kind === 'rivet'
-          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h20" stroke="#d9a441" stroke-width="3.2" stroke-linecap="round"/><path d="M4.5 7v4.5M19.5 7v4.5" stroke="#ffe9b0" stroke-width="2"/><path d="M12 4.5v13" stroke="#f6ecd7" stroke-width="2.2"/><path d="M8.5 13.5L12 17l3.5-3.5M12 17.5V22M9 20l3 2.5L15 20" fill="none" stroke="#ffd75d" stroke-width="2"/></svg>'
-          : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l7-7 4 4-7 7z" fill="#3a3f44" stroke="#e8c476" stroke-width="1.6"/><ellipse cx="15" cy="10" rx="3.4" ry="4.4" transform="rotate(45 15 10)" fill="#14161c" stroke="#ffd75d" stroke-width="2"/><circle cx="19.5" cy="18.5" r="3" fill="#2c2c33" stroke="#e8c476" stroke-width="1.5"/><circle cx="18.4" cy="17.4" r="1" fill="#9aa5b5"/></svg>';
-        card.appendChild(wm);
-      }
+      thumb.after(strip);
       void runs;
       const showRange = () => this.deps.showRange(col, row, td.range[0] > 0 ? td.range[0] : null);
       card.addEventListener('pointerenter', showRange);
@@ -1296,8 +1349,8 @@ export class Hud {
           const left = Math.max(1, td.unlockRun - runs);
           const price = metaItem(`tower:${td.kind}`)?.price;
           this.deps.toast(getLanguage() === 'zh'
-            ? `${L(td.name)}未启封：再打满${left}局免费${price ? `，或图鉴铺子${price}机关枢提前买` : ''}`
-            : `${L(td.name)} locked: finish ${left} more run(s)${price ? `, or buy for ${price} cores in the Codex shop` : ''}`);
+            ? `${L(td.name)}未启封：再打满${left}局免费启封${price ? `，或枢币铺子${price}枢币提前买` : ''}`
+            : `${L(td.name)} locked: finish ${left} more run(s) to unlock free${price ? `, or buy for ${price} coins in the Coin Shop` : ''}`);
           return;
         }
         showRange();
@@ -1328,7 +1381,7 @@ export class Hud {
       wsNote = document.createElement('div'); wsNote.id = 'build-note';
       $('build-cards').before(wsNote);
     }
-    // 后期大额攒钱目标常驻可见：下一个大买 + 还差多少 + 剩余折机关枢
+    // 后期大额攒钱目标常驻可见：下一个大买 + 还差多少 + 剩余折枢币
     {
       const zh = getLanguage() === 'zh';
       const goals: { name: string; cost: number }[] = [
@@ -1339,7 +1392,7 @@ export class Hud {
           ? [{ name: zh ? '机关枢护甲' : 'Core Plating', cost: corePlatingCost(plating) }] : []),
         ...(branch === null
           ? [{ name: zh ? '催发岔路' : 'Overload Branch', cost: OVERLOAD_BRANCH_COST }] : []),
-        { name: zh ? '一键强化' : 'Quick Boost', cost: 300 },
+        { name: zh ? '一键花300金' : 'Quick Boost 300g', cost: 300 },
         ...(!s.heartgearOverclock
           ? [{ name: zh ? '机关枢·机关全开' : 'Heartgear Unleashed', cost: HEARTGEAR_OVERCLOCK_COST }] : []),
       ].sort((a, b) => a.cost - b.cost);
@@ -1682,7 +1735,7 @@ export class Hud {
         counts.single ? (zh ? `单塔催发×${counts.single}` : `Tower ×${counts.single}`) : '',
         counts.plating ? (zh ? `机关枢护甲×${counts.plating}` : `Plating ×${counts.plating}`) : '',
       ].filter(Boolean).join(' · ');
-      this.deps.toast(zh ? `一键花金：花了 ${Math.round(spent)} 金（${parts}）`
+      this.deps.toast(zh ? `一键花300金：花了 ${Math.round(spent)} 金（${parts}）`
         : `Quick Boost: spent ${Math.round(spent)}g (${parts})`);
     } else if (this.evolutionCandidate(before) && before.gold >= this.evolutionCandidate(before)!.cost * 0.55) {
       this.deps.toast(zh ? '金币留给升格：点金色升格钮'
@@ -1760,7 +1813,7 @@ export class Hud {
         if (show) {
           this.quickBtn.innerHTML =
             `<span class="sp-main"><span class="gf-ic gf-ic-hammer"></span>${esc(zh
-              ? `一键花 -${approx}金` : `Quick Boost -${approx}g`)}</span>`
+              ? `一键花300金 · 花${approx}金` : `Quick Boost · -${approx}g`)}</span>`
             + `<span class="sp-sub">${esc(plan
               ? (zh ? `先买${plan.label} · 连点花光` : `Next: ${plan.label}`)
               : (zh ? '金币留给绝学/升格' : 'Saved for spec/evolution'))}</span>`;
@@ -2145,6 +2198,7 @@ export class Hud {
     for (const ev of events) {
       switch (ev.type) {
         case 'waveStarted': {
+          this.leaksThisWave = 0;
           this.closeSheets();
           this.banner(ev.wave === 10 ? v('comebackWave') : v('waveIncoming', { n: ev.wave }));
           if (ev.interestPaid > 0) this.deps.toast(v('interestPaid', { n: ev.interestPaid }));
@@ -2152,8 +2206,12 @@ export class Hud {
           break;
         }
         case 'waveCleared': {
-          // r7：清波不自推导反杀（无塔全漏曾误报误计）；反杀横幅/计数只走 sim desperateComeback 事件
-          this.banner(v('waveCleared', { n: ev.wave, g: ev.clearBonus + ev.furnacePaid }));
+          // r7：清波不自推导反杀；r9：本波漏过敌就不报「守住」，如实报漏敌数
+          this.banner(this.leaksThisWave > 0
+            ? (getLanguage() === 'zh'
+              ? `第 ${ev.wave} 波打完 · 漏敌${this.leaksThisWave}只 · +${ev.clearBonus + ev.furnacePaid} 金`
+              : `Wave ${ev.wave} done · ${this.leaksThisWave} leaked · +${ev.clearBonus + ev.furnacePaid}g`)
+            : v('waveCleared', { n: ev.wave, g: ev.clearBonus + ev.furnacePaid }));
           if (ev.furnacePaid > 0) this.deps.toast(v('furnacePaid', { n: ev.furnacePaid }));
           if (ev.wave === 1 && this.hintStage <= 1) {
             this.hintStage = 2;
@@ -2166,11 +2224,13 @@ export class Hud {
           break;
         }
         case 'enemyLeaked': {
+          this.leaksThisWave++;
           const vig = $('leak-vignette');
           vig.classList.add('on');
           window.setTimeout(() => vig.classList.remove('on'), 300);
+          // r9：漏敌必报漏敌；0 点杀伤只说未受杀伤，不报「未伤分毫」误导成无事
           this.deps.toast(ev.coreDamage > 0 ? v('leakMsg', { n: ev.coreDamage })
-            : (getLanguage() === 'zh' ? '机关枢未伤分毫' : 'Core untouched'));
+            : (getLanguage() === 'zh' ? '漏敌1只 · 机关枢未受杀伤' : '1 leaked · core took no damage'));
           break;
         }
         case 'enemySpawned':
@@ -2279,8 +2339,7 @@ export class Hud {
     }
     $('hud').classList.add('hint-on'); // r6 教程提示与金币横幅二选一：提示在场横幅让开
     const el = $('hint-bar');
-    el.innerHTML = '';
-    el.appendChild(document.createTextNode(text));
+    el.innerHTML = keepPhrasesHtml(text); // r9 词组禁拆：召唤第1波等整词成行
     const x = document.createElement('button');
     x.id = 'hint-close'; x.textContent = '×';
     x.setAttribute('aria-label', getLanguage() === 'zh' ? '关闭提示' : 'Dismiss');
@@ -2492,7 +2551,7 @@ export class Hud {
         : `Collected ${collected}/${META_CATALOG.length} · ${META_CATALOG.length - collected} to go (feats in Feats tab)`);
       for (const m of missing) {
         row(itemImg(m.id), L(m.name), `${L(m.desc)}\n${L(m.how)}`,
-          m.price !== null ? (zh ? `${m.price}枢 · 去铺子` : `${m.price} · Shop`) : '—',
+          m.price !== null ? (zh ? `${m.price}枢币 · 去枢币铺子` : `${m.price} coins · Coin Shop`) : '—',
           true, m.price !== null ? () => { this.codexTab = 'shop'; this.renderCodex(); } : undefined,
           m.price === null, false);
       }
@@ -2558,8 +2617,8 @@ export class Hud {
       }
     } else {
       note(zh
-        ? `每项功名赏40机关枢，收局时发放`
-        : `Each feat pays +${ACHIEVEMENT_CORE_REWARD} cores at settlement`);
+        ? `每项功名赏40枢币，收局时发放（在枢币铺子花）`
+        : `Each feat pays +${ACHIEVEMENT_CORE_REWARD} forge coins at settlement (spend in Coin Shop)`);
       for (const a of ACHIEVEMENTS) {
         const done = data.achievements.includes(a.id);
         const claimed = data.achievementCoresClaimed.includes(a.id);

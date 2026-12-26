@@ -471,10 +471,11 @@ export class GameScene extends Phaser.Scene {
       const gateCx = this.px((c0 + c1) / 2, (r0 + r1) / 2);
       const gateCy = this.py((c0 + c1) / 2, (r0 + r1) / 2);
       // r5 门牌与锁错开：牌在左、锁在牌与齿轮之间留空，门字全露（竖屏）；横屏牌在上、锁在牌右
-      const labelX = this.portrait ? gateCx - this.cell * 1.28 : gateCx - this.cell * 0.82;
-      const labelY = this.portrait ? gateCy - this.cell * 0.88 : gateCy - this.cell * 1.04; // r6 门牌在塔层之上且左移上移
+      // r9 门牌缩小并偏移到走廊外侧，不压路径与怪
+      const labelX = this.portrait ? gateCx - this.cell * 1.02 : gateCx - this.cell * 0.7;
+      const labelY = this.portrait ? gateCy - this.cell * 0.74 : gateCy - this.cell * 0.94;
       if (!open) { // 锁图标：黄铜锁体+锁梁（不用 emoji），与门牌留一字空
-        const lx = labelX + this.cell * (this.portrait ? (getLanguage() === 'zh' ? 0.95 : 1.25) : 1.02);
+        const lx = labelX + this.cell * (this.portrait ? (getLanguage() === 'zh' ? 0.76 : 1.05) : 0.84);
         const ly = labelY;
         const lg = this.add.graphics();
         lg.lineStyle(Math.max(2, this.cell * 0.055), 0xffd75d, 1)
@@ -487,9 +488,9 @@ export class GameScene extends Phaser.Scene {
         getLanguage() === 'zh' ? (open ? `${g === 'A' ? '甲' : '乙'}门开` : `${g === 'A' ? '甲' : '乙'}门`)
           : (open ? `Gate ${g === 'A' ? 'Jia' : 'Yi'} open` : `Gate ${g === 'A' ? 'Jia' : 'Yi'}`), {
           fontFamily: '"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
-          fontSize: `${Math.max(16, this.cell * 0.38)}px`,
-          fontStyle: '900', color: open ? '#ffd75d' : '#fff3d6', stroke: '#14100c', strokeThickness: 5,
-          backgroundColor: 'rgba(20,12,6,.94)', padding: { x: 10, y: 5 },
+          fontSize: `${Math.max(13, this.cell * 0.3)}px`,
+          fontStyle: '900', color: open ? '#ffd75d' : '#fff3d6', stroke: '#14100c', strokeThickness: 4,
+          backgroundColor: 'rgba(20,12,6,.92)', padding: { x: 7, y: 3 },
         }).setOrigin(0.5);
       const frame = this.add.graphics();
       frame.lineStyle(2, 0xd9a441, 0.95)
@@ -497,7 +498,7 @@ export class GameScene extends Phaser.Scene {
           plaque.width, plaque.height, 6);
       this.gateC.add([plaque, frame]);
     });
-    const sparsePreview = this.preview && this.portrait; // r5 移动标题屏：预览棋盘减装饰与塔位格密度
+    const sparsePreview = this.preview; // r9 标题预览横竖屏都减塔位噪点与装饰
     const obstacleCells: [number, number][] = (!this.preview && this.sim?.state.obstacles?.length)
       ? this.sim.state.obstacles.map((o) => [o.col, o.row] as [number, number])
       : OBSTACLES;
@@ -507,7 +508,7 @@ export class GameScene extends Phaser.Scene {
     for (let c = 0; c < COLS; c++) {
       for (let r = 0; r < ROWS; r++) {
         if (!isBuildable(c, r) || obstacleSet.has(`${c},${r}`) || paths.has(`${c},${r}`)) continue;
-        if (sparsePreview && (c * 3 + r * 5) % 4 !== 0) continue; // 预览只留四分之一塔位格
+        if (sparsePreview && (c * 3 + r * 5) % 6 !== 0) continue; // r9 预览只留六分之一塔位格
         const dc = this.portrait ? r : c, dr = this.portrait ? c : r;
         const x0 = dc * this.cell, y0 = dr * this.cell, m = this.cell * 0.09, L = this.cell * 0.2;
         padG.fillStyle(0xffd75d, 0.13).fillRoundedRect(x0 + m, y0 + m, this.cell - m * 2, this.cell - m * 2, 7);
@@ -603,10 +604,10 @@ export class GameScene extends Phaser.Scene {
         .setBlendMode(Phaser.BlendModes.ADD));
     }
     // 障碍装饰：实物 + 地面阴影 + 灯位光晕，密度拉满
-    const decorAssets = ['decor-gears', 'decor-pipe', 'decor-crates', 'decor-lamp'];
+    const decorAssets = ['decor-gears', 'decor-crates', 'decor-gears', 'decor-lamp']; // r9 装饰炮筒不躺塔位误认
     const shadowG = this.add.graphics();
     obstacleCells.forEach(([c, r], i) => {
-      if (sparsePreview && i % 3 !== 3 % 3 && i % 4 !== 3) return; // 预览只留灯与少量装饰
+      if (sparsePreview && i % 4 !== 3) return; // r9 预览只留灯，装饰大减
       shadowG.fillStyle(0x000000, 0.32).fillEllipse(this.px(c, r), this.py(c, r) + this.cell * 0.36, this.cell * 0.8, this.cell * 0.25);
       const isPipe = decorAssets[i % 4] === 'decor-pipe';
       bake.add(this.add.image(this.px(c, r), this.py(c, r) + this.cell * 0.38, decorAssets[i % 4])
@@ -630,8 +631,7 @@ export class GameScene extends Phaser.Scene {
         .fillTriangle(ex, ey + i * this.cell / 6, ex, ey + (i + 1) * this.cell / 6, ex + this.cell * 0.16, ey + (i + 0.5) * this.cell / 6);
     }
     bake.add(stripeG);
-    bake.add(this.add.image(this.px(Math.max(0, entry.x), entry.y) - this.cell * 0.3, this.py(Math.max(0, entry.x), entry.y) + this.cell * 0.34, 'decor-pipe')
-      .setOrigin(0.5, 1).setDisplaySize(this.cell * 1.05, this.cell * 0.78).setTint(0xa88a72).setAlpha(0.85));
+    // r9 入口不再横躺装饰炮筒（误认塔/堵路感），只留警示条纹与红光
     bake.add(this.add.image(this.px(Math.max(0, entry.x), entry.y) - this.cell * 0.3, this.py(Math.max(0, entry.x), entry.y) - this.cell * 0.15, 'fx-glow')
       .setDisplaySize(this.cell * 2.2, this.cell * 2.2).setTint(0xff5a47).setAlpha(0.3)
       .setBlendMode(Phaser.BlendModes.ADD));
@@ -724,10 +724,12 @@ export class GameScene extends Phaser.Scene {
   /** 塔顶形状签：四塔轮廓靠形状分（双弩横臂/炮口圆/冰晶菱/雷符竖牌），不只靠颜色。 */
   private towerMark(kind: TowerKind): Phaser.GameObjects.Graphics {
     const g = this.add.graphics();
-    const u = this.cell / 42;
-    const y = -this.cell * 1.32;
-    g.fillStyle(0x241708, 0.88).fillCircle(0, y, 13 * u);
-    g.lineStyle(1.8 * u, 0xd9a441, 0.95).strokeCircle(0, y, 13 * u);
+    const u = this.cell / 36; // r9 武器签放大
+    const y = -this.cell * 1.34;
+    const x0 = -this.cell * 0.4; // r9 徽章移开图身，挂左上
+    g.fillStyle(0x241708, 0.9).fillCircle(x0, y, 13.5 * u);
+    g.lineStyle(2 * u, 0xd9a441, 0.95).strokeCircle(x0, y, 13.5 * u);
+    g.translateCanvas(x0, 0); // 后续形状坐标以签心为原点
     g.lineStyle(2.2 * u, 0xffe9b0, 1);
     if (kind === 'rivet') { // 弩臂横梁 + 三支箭矢
       g.lineStyle(3.2 * u, 0xd9a441, 1).lineBetween(-10 * u, y - 4 * u, 10 * u, y - 4 * u);

@@ -11,7 +11,7 @@ import {
   ACHIEVEMENTS, L, RUN_UNLOCKS, WIN_LINE,
   type RunConfig, type SimEvent, type SimState,
 } from './view/contract';
-import { v } from './view/strings';
+import { keepPhrasesHtml, v } from './view/strings';
 import { defaultRunConfig } from './view/adapter';
 import { deriveRunAvailability, evaluateUnlocks } from './sim';
 import {
@@ -53,17 +53,11 @@ let toastTimer = 0;
 let toastQueue: string[] = [];
 function toast(msg: string): void {
   const el = $('toast');
-  if (document.getElementById('hud')?.classList.contains('sheet-open')) {
-    toastQueue.push(msg); // 牌面打开时排队，不遮塔位/面板标题
-    window.setTimeout(() => {
-      if (!document.getElementById('hud')?.classList.contains('sheet-open') && toastQueue.length) {
-        const next = toastQueue.shift()!;
-        toast(next);
-      }
-    }, 900);
-    return;
-  }
-  el.textContent = msg;
+  // r9 锁定说明等 toast：牌面打开时改置顶居中（视口内、面板上方），不出面板不压卡、不排队吞掉
+  el.classList.toggle('toast-top',
+    !!document.getElementById('hud')?.classList.contains('sheet-open')
+    || !!document.querySelector('.overlay.on:not(#title-overlay)'));
+  el.innerHTML = keepPhrasesHtml(msg);
   el.classList.add('on');
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
@@ -111,7 +105,7 @@ function applyMapThresholds(): string[] {
   return granted;
 }
 
-/** 功名册机关枢奖励：未发放的（含老存档已达成）补发一次，返回本次数额。 */
+/** 功名册枢币奖励：未发放的（含老存档已达成）补发一次，返回本次数额。 */
 function claimAchievementCores(ids: string[]): number {
   let paid = 0;
   for (const id of ids) {
@@ -130,7 +124,7 @@ function claimAchievementCores(ids: string[]): number {
   if (granted.length || paid > 0) saveProfile(profile);
 }
 
-/** 机关枢铺子购买：扣机关枢→写 unlocks→遗物自转佩带空槽/舆图自转选中，下一局即用。 */
+/** 枢币铺子购买：扣枢币→写 unlocks→遗物自转佩带空槽/舆图自转选中，下一局即用。 */
 function buyUnlock(id: string): { ok: boolean; msg: string } {
   const item = metaItem(id);
   if (!item || item.price === null) return { ok: false, msg: t('locked') };
@@ -178,7 +172,7 @@ function refreshTexts(): void {
   const langLabel = getLanguage() === 'en' ? '中文' : 'English';
   $('settings-lang-btn').textContent = langLabel;
   // 首屏文字预算：题字屏只留游戏名+副标题+主钮+4 图标钮（无副文案）；
-  // 最佳/机关枢/收集进度进图鉴，局式/舆图/铭纹进局式牌面，铺子是图鉴页签。
+  // 最佳/枢币/收集进度进图鉴，局式/舆图/铭纹进局式牌面，枢币铺子是图鉴页签。
   {
     const collected = collectionCount(profile.unlocks, profile.achievements);
     const affordable = META_CATALOG.some((m) => m.price !== null
@@ -186,7 +180,7 @@ function refreshTexts(): void {
       || (!profile.relicSlot2Unlocked && profile.cores >= RELIC_SLOT2_PRICE);
     const codexBtn = $('codex-btn');
     codexBtn.setAttribute('aria-label',
-      `${v('codex')} ${t('collection', { a: collected, b: META_CATALOG.length })} · ${profile.cores}${getLanguage() === 'zh' ? '机关枢' : ' cores'}`);
+      `${v('codex')} ${t('collection', { a: collected, b: META_CATALOG.length })} · ${profile.cores}${getLanguage() === 'zh' ? '枢币' : ' coins'}`);
     codexBtn.title = codexBtn.getAttribute('aria-label') ?? '';
     codexBtn.querySelector('.dot')?.classList.toggle('on', affordable);
     for (const [id, label] of [['mode-btn', t('modeSelect')],
@@ -209,7 +203,7 @@ function refreshTexts(): void {
     const icons = ['hammer', 'coin', 'gate', 'flamebell', 'scroll', 'gears', 'dice', 'crystal', 'clock'];
     const row = (line: string, i: number) =>
       `<div class="howto-row"><span class="howto-ic howto-ic-${icons[i] ?? 'scroll'}" aria-hidden="true"></span>`
-      + `<span>${line}</span></div>`;
+      + `<span>${keepPhrasesHtml(line)}</span></div>`;
     const zhH = getLanguage() === 'zh';
     $('howto-body').innerHTML =
       `<div class="howto-hero"><span class="howto-ic" style="background-image:url(assets/core-heart.png)"></span><span>${hero}</span></div>`
@@ -268,7 +262,7 @@ function renderModeRow(): void {
     b.className = `mode-btn${selectedMode === m.id ? ' sel' : ''}${locked ? ' locked' : ''}`;
     const mItem = m.unlockId ? metaItem(m.unlockId) : undefined;
     b.innerHTML = `<span class="mode-main">${locked ? '<span class="gf-ic gf-ic-lock"></span>' : ''}${m.label}</span>`
-      + (locked && mItem?.price ? `<span class="mode-sub">${mItem.price}${getLanguage() === 'zh' ? '机关枢' : ' cores'}</span>` : '');
+      + (locked && mItem?.price ? `<span class="mode-sub">${mItem.price}${getLanguage() === 'zh' ? '枢币' : ' coins'}</span>` : '');
     if (locked) b.setAttribute('aria-disabled', 'true'); // r7 锁定可点：抖动+启封条件
     b.addEventListener('click', () => {
       audio.playSfx('ui');
@@ -296,7 +290,7 @@ function renderModeRow(): void {
     const item = m.unlockId ? metaItem(m.unlockId) : undefined;
     b.innerHTML = `<span class="mode-main">${locked
         ? '<span class="gf-ic gf-ic-lock"></span>' : '<span class="gf-ic gf-ic-map"></span>'}${m.label}</span>`
-      + (locked ? `<span class="mode-sub">${item?.price ?? ''}${getLanguage() === 'zh' ? '机关枢' : ' cores'}</span>` : '');
+      + (locked ? `<span class="mode-sub">${item?.price ?? ''}${getLanguage() === 'zh' ? '枢币' : ' coins'}</span>` : '');
     b.title = locked && item ? L(item.how) : m.label;
     b.addEventListener('click', () => {
       audio.playSfx('ui');
@@ -350,7 +344,7 @@ function dailySeed(): number {
 }
 
 function startRun(): void {
-  if (!scene.isLoaded) { pendingStart = true; toast(v('loadingAssets', { n: 0 })); return; }
+  if (!scene.isLoaded) { toast(v('loadingAssets', { n: 0 })); return; } // r9 备战中按钮置灰，不排队误开
   audio.unlock();
   audio.playSfx('wave');
   audio.setMusicIntensity(0.35);
@@ -449,7 +443,7 @@ function handleRunEnd(won: boolean, state: SimState): void {
   }
   const battleCores = wave * 3 + Math.floor(stats.kills / 5) + (won ? 50 : 0);
   const leftoverGold = Math.floor(state.gold);
-  const goldCores = leftoverCores(leftoverGold); // 剩余金币 10:1 折机关枢，上限 30
+  const goldCores = leftoverCores(leftoverGold); // 剩余金币 10:1 折枢币，上限 30
   coresEarnedThisRun = battleCores + goldCores;
   profile.cores += coresEarnedThisRun;
   const outcome = evaluateUnlocks(
@@ -550,8 +544,8 @@ function handleRunEnd(won: boolean, state: SimState): void {
     : t('restart');
   $('double-btn').style.display = '';
   $('double-btn').textContent = getLanguage() === 'zh'
-    ? `领双枢·再得${coresEarnedThisRun}机关枢`
-    : `Double cores · +${coresEarnedThisRun} more`;
+    ? `领双枢币·再得${coresEarnedThisRun}枢币`
+    : `Double coins · +${coresEarnedThisRun} more`;
   // 通关庆祝先播，收局牌面晚 1.5 秒（DESIGN 第 9 节）
   window.setTimeout(() => {
     $('settlement-overlay').classList.add('on');
@@ -644,7 +638,7 @@ function shareModal(shareText: string, kind: 'revive' | 'double' | 'airdrop' = '
     $('share-title').textContent = kind === 'revive'
       ? (zhShare ? '分享续命' : 'Share to revive')
       : kind === 'double'
-        ? (zhShare ? '分享领双枢' : 'Share to double cores')
+        ? (zhShare ? '分享领双枢币' : 'Share to double coins')
         : v('shareTitle');
     $('share-body').textContent = kind === 'revive'
       ? (zhShare
@@ -652,8 +646,8 @@ function shareModal(shareText: string, kind: 'revive' | 'double' | 'airdrop' = '
         : 'Share the game with a friend. On completion the core returns to 8, the field clears, and you gain 100 gold. Cancelling gives no revive.')
       : kind === 'double'
         ? (zhShare
-          ? `把游戏分享给朋友，分享完成后本局机关枢再得一份（共 ${coresEarnedThisRun} 个，等于翻倍）。取消分享，不发放。`
-          : `Share the game with a friend to gain another ${coresEarnedThisRun} forge cores (double). Cancelling gives nothing.`)
+          ? `把游戏分享给朋友，分享完成后本局枢币再得一份（共 ${coresEarnedThisRun} 枢币，等于翻倍）。取消分享，不发放。`
+          : `Share the game with a friend to gain another ${coresEarnedThisRun} forge coins (double). Cancelling gives nothing.`)
         : v('shareBody');
     nowBtn.textContent = v('shareNow');
     copyBtn.textContent = v('shareCopy');
@@ -804,6 +798,11 @@ $('pause-restart-btn').addEventListener('click', () => {
 });
 $('quit-btn').addEventListener('click', quitToTitle);
 $('pause-quit-btn').addEventListener('click', quitToTitle);
+$('pause-close-btn').addEventListener('click', () => {
+  scene.setPaused(false);
+  $('pause-overlay').classList.remove('on');
+  audio.playSfx('ui');
+});
 $('resume-btn').addEventListener('click', () => {
   scene.setPaused(false);
   $('pause-overlay').classList.remove('on');
@@ -861,13 +860,17 @@ game.scene.add('game', scene, true, {
   hooks: {
     onLoadProgress: (p: number) => {
       const btn = $('start-btn') as HTMLButtonElement;
-      btn.disabled = false; // 首屏可点：点击排队，加载完自转开局
+      btn.disabled = true; // r9 棋盘就绪前置灰，文案备战中+真实进度
       btn.textContent = v('loadingAssets', { n: Math.round(p * 100) });
+      document.querySelectorAll<HTMLButtonElement>('#title-overlay .icon-btn')
+        .forEach((b) => { b.disabled = true; });
     },
     onLoaded: () => {
       const btn = $('start-btn') as HTMLButtonElement;
       btn.disabled = false;
       btn.textContent = t('start');
+      document.querySelectorAll<HTMLButtonElement>('#title-overlay .icon-btn')
+        .forEach((b) => { b.disabled = false; });
       audio.setMusicIntensity(0.22);
       (window as unknown as { __loadMs: number }).__loadMs = Math.round(performance.now());
       if (pendingStart) { pendingStart = false; startRun(); }

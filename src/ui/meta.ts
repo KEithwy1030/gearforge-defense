@@ -1,4 +1,4 @@
-// 局外经济目录（复玩轮+绝境轮扩容）：35 项收集的唯一 UI 口径——名称/说明/免费启封条件/机关枢提前价。
+// 局外经济目录（复玩轮+绝境轮扩容）：35 项收集的唯一 UI 口径——名称/说明/免费启封条件/枢币提前价。
 // sim 的 UNLOCK_CATALOG 决定 id 集合；本表只管展示与铺子定价，购买=把 id 写进存档 unlocks，
 // deriveRunAvailability / 局式 / 舆图判定都读同一份 unlocks，所以买完下一局立刻能用。
 import {
@@ -14,12 +14,12 @@ export interface MetaItem {
   name: BiText;
   desc: BiText; // 买了/启封了变什么（启封即用说明）
   how: BiText; // 免费启封条件
-  price: number | null; // 机关枢提前价；null = 不可买（功名册只能打出来）
+  price: number | null; // 枢币提前价；null = 不可买（功名册只能打出来）
 }
 
 export const RELIC_SLOT2_PRICE = 400;
 export const ACHIEVEMENT_CORE_REWARD = 40;
-/** 剩余金币折机关枢：10 金 = 1 机关枢，单局上限 30。 */
+/** 剩余金币折枢币：10 金 = 1 枢币，单局上限 30。 */
 export const LEFTOVER_GOLD_PER_CORE = 10;
 export const LEFTOVER_CORE_CAP = 30;
 export function leftoverCores(gold: number): number {
@@ -31,8 +31,8 @@ const relic = (id: string) => RELICS.find((r) => r.id === id)!;
 const event = (id: string) => EVENT_CARDS.find((e) => e.id === id)!;
 const ach = (id: string) => ACHIEVEMENTS.find((a) => a.id === id)!;
 const afterRuns = (n: number): BiText => ({
-  en: `Free after finishing ${n} run(s) — or buy early with cores`,
-  zh: `打满${n}局免费\n也可提前买`,
+  en: `Free after finishing ${n} run(s) — or buy early in the Coin Shop`,
+  zh: `打满${n}局免费\n或枢币铺子提前买`,
 });
 
 function towerItem(kind: 'sniper' | 'furnace' | 'beacon', price: number): MetaItem {

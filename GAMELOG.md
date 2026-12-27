@@ -196,3 +196,10 @@
 - 卡高压缩：图鉴/工坊卡图标行高压缩，调理按钮等宽网格、收起钮正常高，工坊卡等宽两列/桌面三列。
 - 验证：npm run build 过（dist/index 67.35kB、JS 1525.13kB/gzip 421.21kB，仅 chunk 警告）；npm run test:sim 自测全部达标（首局通关29.5%、认真胜率54.0%，与改前一致，数值玩法未动）；Playwright 手机390×844 DSF2+桌面1280×800 截图49张 shots/fix-k34r11-*.png（scripts/fix-k34r11-shots.mjs，终版关键屏由 fix-k34r11-mini.mjs 重拍），亲眼看加载/标题/局式分区/图鉴铺子收藏塔敌人遗物功名/须知展开滚底/调理/布防无倒计时/乙门/点塔影开牌面/建塔四塔/塔牌面射程/战斗血条/波2波3波4底栏/金币条/教学卡/工坊/续命/收局短账/桌面图鉴底栏/英文，0 pageerror。游戏名未改，不自报盲判过关，等独立盲判复打；CrazyGames 单文件包未重打。
 - 部署：Cloudflare SUCCESS（56文件）https://kaimo-gearforge-defense.pages.dev/?lang=zh ，线上 index/JS/两字体与 dist 逐字节一致（sha256 核对），新词炉火疾驰/全塔淬火/单塔淬锋/不倒计时在；GitHub main bb0f5f94f0、gh-pages 384cbd4275，https://keithwy1030.github.io/gearforge-defense/ 验活56文件逐字节一致（GAMELOG 补部署行后复推）。
+
+## 2026-12-27 K34 盲判改单第十二轮（r12：r11b P0+P1 溢出/遮挡/减层，数值玩法未动）
+- P0 K28：图鉴收藏/铺子按钮去宽度上限、短文案带单位（120枢币/差120枢币/买400枢币），三位数完整露出（实测 scrollWidth≤clientWidth）；收局枢币行缩短格式+字号随宽收缩，大数字一行完整（战中168+余金1234折30+功名120=共318枢币，scrollW=clientW=331）；机缘2选1手机整宽两卡、得失手动断行（下波怪/气血多15%、一扇捷径门/永久封死），提示在机缘卡在场时排队隐藏、选完补显，不遮卡；甲乙门锁按门牌实际宽度放右外侧+深底衬，手机/桌面全露；新到提示与甲乙门筹码同行（提示左、门筹码右，实测不重叠），教程卡排队在前、提示后到；绝技已备教程卡6秒自动消失（其余10秒，消失后20秒不重弹同类）、改紧凑横排贴筹码行上方；续命/分享标题改正文字体，黄油体「分享」分字劈开消除。
+- P1 K27：波1战斗筹码（建塔/进阶）与单张绝技卡合并同一底行，空置层取消（实测 dock y779 h60、绝技 x308 同行不重叠，提示/教程在其上方一行同显）；图鉴25件去重复文案（删每行「或枢币铺子提前买」，按钮已写价），行高压缩至61px、图标40px。
+- 小注：加载底图镜像无缝+模糊压暗（bg-ground-seamless.webp）去接缝；备战/主按钮圆角统一14px（HUD注入前亦一致）；进阶须知重断句（绝技/绝学/共鸣/淬火分句、枢币与机关枢分行）；差60带单位枢币；收局「漏过去的是：」半角冒号改全角。游戏名未改，改前备份 assets-raw/pre-fix-k34r12/。
+- 验证：npm run build 过（dist/index 67.43kB、JS 1529.92kB/gzip 422.57kB）；npm run test:sim 自测全部达标（首局通关29.5%、认真胜率54.0%，与改前一致）；Playwright 手机390×844 DSF2+桌面1280×800 截图21张 shots/fix-k34r12-*.png（scripts/fix-k34r12-shots.mjs），亲眼看加载/图鉴铺子·收藏/进阶须知/布防门锁/波1合并底栏/波2提示与门筹码同行/机缘卡/续命/分享标题/收局大数字/桌面图鉴·机缘·底栏，0 pageerror。
+- 部署：GitHub main 3fa686ec20、gh-pages 0c9287bf78，https://keithwy1030.github.io/gearforge-defense/ 验活57文件逐字节一致（GAMELOG 追加后复推）。Cloudflare 本轮部署被 API 429 限流拒绝（code 971），线上 https://kaimo-gearforge-defense.pages.dev/?lang=zh 仍为 r11 版，待限流解除后重跑 deploy-cf.mjs gearforge-defense。不自报盲判过关，等独立盲判复打；CrazyGames 单文件包未重打。

@@ -193,7 +193,7 @@ function refreshTexts(): void {
     $('mode-label').textContent = zhLbl ? '局式' : 'Mode';
     $('codex-label').textContent = zhLbl ? '图鉴' : 'Codex';
     $('howto-label').textContent = zhLbl ? '须知' : 'How to';
-    $('settings-label').textContent = zhLbl ? '调理' : 'Settings';
+    $('settings-label').innerHTML = zhLbl ? '调理<small>设置</small>' : 'Settings';
   }
   { // r7 须知：按条目切分（条内手动断行保留、词组不拆），每行配语义图标，前4条直显、其余折叠
     const raw = v('howtoBody');
@@ -636,17 +636,17 @@ function shareModal(shareText: string, kind: 'revive' | 'double' | 'airdrop' = '
     const cancelBtn = $('share-cancel-btn') as HTMLButtonElement;
     const zhShare = getLanguage() === 'zh';
     $('share-title').textContent = kind === 'revive'
-      ? (zhShare ? '分享续命' : 'Share to revive')
+      ? (zhShare ? '请人援手 · 分享续命' : 'Share to revive')
       : kind === 'double'
         ? (zhShare ? '分享领双枢币' : 'Share to double coins')
         : v('shareTitle');
     $('share-body').textContent = kind === 'revive'
       ? (zhShare
-        ? '把游戏分享给朋友，分享完成后机关枢回8点、场上傀儡荡平、再补100金。取消分享，不续命。'
+        ? '请人援手：把游戏分享给朋友，分享完成后机关枢回8点、场上傀儡荡平、再补100金。取消分享，不续命。'
         : 'Share the game with a friend. On completion the core returns to 8, the field clears, and you gain 100 gold. Cancelling gives no revive.')
       : kind === 'double'
         ? (zhShare
-          ? `把游戏分享给朋友，分享完成后本局枢币再得一份（共 ${coresEarnedThisRun} 枢币，等于翻倍）。取消分享，不发放。`
+          ? `请人援手：把游戏分享给朋友，分享完成后本局枢币再得一份（共 ${coresEarnedThisRun} 枢币，等于翻倍）。取消分享，不发放。`
           : `Share the game with a friend to gain another ${coresEarnedThisRun} forge coins (double). Cancelling gives nothing.`)
         : v('shareBody');
     nowBtn.textContent = v('shareNow');

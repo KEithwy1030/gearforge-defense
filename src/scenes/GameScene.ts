@@ -329,16 +329,16 @@ export class GameScene extends Phaser.Scene {
   private layout(): void {
     const w = this.scale.width, h = this.scale.height;
     this.portrait = h > w;
-    const topReserve = this.portrait ? 52 : 60;
+    const topReserve = this.portrait ? 104 : 54; // r10 顶栏两行(金币药丸移出棋盘)
     // r7 三屏统一：标题/布防/战斗同一预留、同一棋盘尺寸与方格比例，不横向拉伸
-    const bottomReserve = this.portrait ? 202 : 104;
+    const bottomReserve = this.portrait ? 120 : 82; // r10 底部预算≤15%:筹码行+召唤/绝技行
     const colsAcross = this.portrait ? ROWS : COLS;
     const rowsDown = this.portrait ? COLS : ROWS;
     this.cell = Math.floor(Math.min(w / colsAcross, (h - topReserve - bottomReserve) / rowsDown));
     this.cell = Math.max(24, this.cell);
     this.ox = Math.round((w - this.cell * colsAcross) / 2);
     const vSpace = h - topReserve - bottomReserve - this.cell * rowsDown;
-    this.oy = Math.round(topReserve + vSpace * (this.portrait ? 0.52 : 0.5)); // r4 手机棋盘下移贴 dock，底部空耗收起
+    this.oy = Math.round(topReserve + vSpace * (this.portrait ? 0.9 : 0.5)); // r10 手机棋盘贴底部筹码行
     this.boardC.setPosition(this.ox, this.oy + this.focusShiftY);
     document.documentElement.style.setProperty('--board-w', `${this.cell * colsAcross}px`); // r7 桌面控件收拢到棋盘列宽
     this.gateStateKey = '';
@@ -380,13 +380,13 @@ export class GameScene extends Phaser.Scene {
     this.staticC.add(shade);
     // 两侧祥云纹水印（替大齿轮）：金线云卷低透明，不抢棋盘
     const cloudSpots: [number, number, number, number][] = [
-      [-this.ox + w * 0.05, -this.oy + h * 0.3, 105, 1], [-this.ox + w * 0.95, -this.oy + h * 0.62, 120, -1],
-      [-this.ox + w * 0.09, -this.oy + h * 0.82, 88, -1], [-this.ox + w * 0.92, -this.oy + h * 0.16, 82, 1],
+      [-this.ox + w * 0.035, -this.oy + h * 0.3, 62, 1], [-this.ox + w * 0.965, -this.oy + h * 0.62, 70, -1],
+      [-this.ox + w * 0.05, -this.oy + h * 0.82, 52, -1], [-this.ox + w * 0.955, -this.oy + h * 0.16, 48, 1],
     ];
     for (const [gx, gy, gs, flip] of cloudSpots) {
       const cg = this.add.graphics();
       for (const [ox2, oy2, r0] of [[0, 0, gs], [gs * 0.95, gs * 0.34, gs * 0.58], [-gs * 0.9, gs * 0.42, gs * 0.46]] as const) {
-        cg.lineStyle(Math.max(2.5, gs * 0.045), 0xd9a441, 0.2);
+        cg.lineStyle(Math.max(2, gs * 0.04), 0xd9a441, 0.13);
         let prev: [number, number] | null = null;
         for (let i = 0; i <= 72; i++) {
           const ang = (i / 72) * Math.PI * 4.4;
@@ -401,13 +401,13 @@ export class GameScene extends Phaser.Scene {
     }
     // 顶部横梁管道 + 挂灯光晕
     for (const fy of [0.045, 0.955]) {
-      const pipe = this.add.tileSprite(-this.ox + w / 2, -this.oy + h * fy, w, 34, 'decor-pipe')
-        .setTileScale(0.42, 0.42).setTint(0x8a7a52).setAlpha(0.35);
+      const pipe = this.add.tileSprite(-this.ox + w / 2, -this.oy + h * fy, w, 22, 'decor-pipe')
+        .setTileScale(0.42, 0.42).setTint(0x8a7a52).setAlpha(0.2);
       this.staticC.add(pipe);
     }
     for (let i = 0; i < 5; i++) {
       const lx = -this.ox + w * (0.12 + i * 0.19), ly = -this.oy + h * 0.07;
-      const lamp = this.add.image(lx, ly, 'decor-lamp').setDisplaySize(54, 54).setAlpha(0.95);
+      const lamp = this.add.image(lx, ly, 'decor-lamp').setDisplaySize(40, 40).setAlpha(0.9);
       const glow = this.add.image(lx, ly + 8, 'fx-glow').setDisplaySize(190, 190)
         .setTint(0xffb36b).setAlpha(0.17).setBlendMode(Phaser.BlendModes.ADD);
       this.staticC.add([glow, lamp]); this.lampGlows.push(glow);
@@ -613,7 +613,7 @@ export class GameScene extends Phaser.Scene {
       bake.add(this.add.image(this.px(c, r), this.py(c, r) + this.cell * 0.38, decorAssets[i % 4])
         .setOrigin(0.5, 1)
         .setDisplaySize(this.cell * (isPipe ? 0.92 : 1.12), this.cell * (isPipe ? 0.66 : 1.12))
-        .setTint(isPipe ? 0xa89070 : 0xe6d0a8).setAlpha(isPipe ? 0.85 : 1));
+        .setTint(isPipe ? 0xa89070 : decorAssets[i % 4] === 'decor-crates' ? 0xbfae94 : 0xe6d0a8).setAlpha(isPipe ? 0.85 : 1));
       if (i % 4 === 3) {
         bake.add(this.add.image(this.px(c, r), this.py(c, r) - this.cell * 0.25, 'fx-glow')
           .setDisplaySize(this.cell * 2.6, this.cell * 2.6).setTint(0xffb36b).setAlpha(0.32)

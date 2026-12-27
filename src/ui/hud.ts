@@ -1033,6 +1033,125 @@ export class Hud {
         /* 3 提示条不盖底栏：底边贴筹码行上沿，关后 dock/门筹码完整露出（visibility 已恢复） */
         #hint-bar{bottom:calc(72px + env(safe-area-inset-bottom))!important}
       }
+      /* ===== r14 盲判改单（数值玩法未动） ===== */
+      /* 1 战斗底栏五卡定宽均分：flex 1 1 0 + min-width 0，内容再长也不撑宽/溢出，
+         共鸣牌右缘永远在屏内；回气小牌收进卡内不被 overflow 裁。 */
+      #bottom-bar{box-sizing:border-box!important;max-width:100vw!important}
+      #skill-btns{display:flex!important;min-width:0!important}
+      .skill-btn{flex:1 1 0!important;min-width:0!important;width:auto!important;
+        overflow:hidden!important}
+      .skill-btn>span{max-width:100%!important}
+      .skill-btn .cd{top:2px!important;right:2px!important}
+      #resonance-btn{margin-right:0!important}
+      #resonance-sub{display:block!important;white-space:normal!important;
+        font-size:8.5px!important;line-height:1.15!important;letter-spacing:-.4px;
+        word-break:keep-all!important}
+      .gate-btn{overflow:hidden!important}
+      /* 波次/漏敌状态定宽：波数进位、敌数增减、金币位数变化都不改顶栏宽度 */
+      #hud-wave{display:inline-block;min-width:84px;text-align:center}
+      #hud-enemies{display:inline-block;min-width:50px;text-align:left}
+      #hud-gold-wrap{display:inline-block;min-width:66px}
+      @media (min-width:561px){
+        #skill-btns{flex:0 0 345px!important;width:345px!important;gap:5px!important}
+        /* 桌面五卡同高 66px：共鸣牌图标+名+张数+副字两行全进卡内不裁底 */
+        .skill-btn{max-width:none!important;height:66px!important;
+          display:flex!important;flex-direction:column;align-items:center;
+          justify-content:center;gap:0;padding:2px 1px!important}
+        .skill-btn .gf-ic-flame-lg,.skill-btn .gf-ic-talisman,.ws-btn-icon,
+        .res-btn-icon,#global-oc-btn .gf-ic-drum{width:15px!important;
+          height:15px!important;margin:0 auto!important}
+        .skill-btn span{font-size:9.5px!important;line-height:1.12!important}
+        .gate-btn{height:66px!important}
+        /* 快花/共鸣提示牌右缘收进屏内：棋盘宽超过视口时 right 计算为负会裁字 */
+        #spend-rail{right:max(12px,calc(50% - var(--board-w,1040px)/2 + 12px))!important;
+          max-width:min(360px,44vw)!important}
+        #spend-rail .spend-pill{max-width:100%!important;box-sizing:border-box!important}
+        #hud[data-stage="2"] #skill-btns{flex:0 0 76px!important;width:76px!important}
+        #hud[data-stage="2a"] #skill-btns{flex:0 0 138px!important;width:138px!important}
+        #hud[data-stage="2b"] #skill-btns{flex:0 0 276px!important;width:276px!important}
+      }
+      @media (max-width:560px){
+        #skill-btns{gap:4px!important;justify-content:flex-end!important}
+        .skill-btn{max-width:76px!important}
+        .skill-btn span{font-size:9px!important}
+        #skill-overload-name,#global-oc-name,#skill-arc-name,#workshop-name,#resonance-name{
+          font-size:clamp(8.5px,2.5vw,10px)!important;white-space:normal!important}
+        /* 布防召唤钮各阶段同宽，波次/倒计时/赏金文案变化不挤五卡 */
+        #hud[data-stage="2a"] #next-wave-btn,#hud[data-stage="2b"] #next-wave-btn,
+        #hud[data-stage="3a"] #next-wave-btn,#hud[data-stage="3b"] #next-wave-btn,
+        #hud[data-stage="4a"] #next-wave-btn,#hud[data-stage="3"] #next-wave-btn:not(.hidden){
+          flex:0 0 132px!important;min-width:132px!important;max-width:132px!important;
+          font-size:14px!important;padding:4px 4px!important;overflow:hidden!important}
+        #hud-wave{min-width:70px}
+        #hud-enemies{min-width:42px}
+        #hud-gold-wrap{min-width:56px}
+        .hud-bar{gap:5px!important;padding:6px 7px!important}
+      }
+      /* 3 机缘2选1/绝技提示：半透明 + 上移/收窄，露出右下机关枢 */
+      .event-card{background:linear-gradient(180deg,rgba(58,40,18,.82),rgba(36,23,8,.82))!important;
+        backdrop-filter:blur(2px)}
+      #coach-card{background:linear-gradient(180deg,rgba(58,40,18,.86),rgba(36,23,8,.86))!important;
+        backdrop-filter:blur(2px)}
+      @media (max-width:560px){
+        #event-overlay{padding:0 6px calc(234px + env(safe-area-inset-bottom))!important;
+          justify-content:flex-end!important}
+        #event-cards{max-height:34dvh!important}
+        #coach-card{left:6px!important;right:auto!important;
+          width:min(268px,calc(100vw - 122px))!important;max-width:268px!important}
+        #spend-rail{right:112px!important}
+        #spend-rail .spend-pill{min-width:0!important;width:100%!important}
+        #spend-rail .sp-sub{white-space:normal!important}
+        #hud:has(#coach-card.on) #spend-rail{visibility:hidden!important}
+      }
+      /* 4 图鉴塔页双列大卡填满屏；顶部固定区缩高；调理面板收高 */
+      #codex-overlay .panel{gap:5px!important;padding:10px 12px!important}
+      #codex-title{font-size:22px!important;line-height:1.25!important;padding:2px 12px!important}
+      #codex-cores{font-size:12.5px!important;line-height:1.3!important}
+      .codex-tabs{gap:5px!important}
+      .codex-tab{min-height:34px!important;padding:5px 1px!important}
+      #codex-close-btn{min-height:44px!important;padding:8px 36px!important;font-size:17px!important}
+      #codex-body[data-tab="towers"]{display:grid!important;
+        grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start;
+        padding-bottom:12px!important}
+      #codex-body[data-tab="towers"] .codex-row{display:flex!important;flex-direction:column;
+        align-items:center;text-align:center;gap:4px;padding:10px!important;
+        margin:0!important;min-height:212px}
+      #codex-body[data-tab="towers"] .codex-thumb{width:54px!important;height:54px!important;
+        flex:0 0 54px!important}
+      #codex-body[data-tab="towers"] .codex-thumb-img{background-size:auto 54px!important;
+        background-position:left center!important}
+      #codex-body[data-tab="towers"] .shop-buy{min-height:38px!important;padding:5px 9px!important}
+      #codex-body[data-tab="towers"] .nm{font-size:16px!important}
+      #codex-body[data-tab="towers"] .ds{font-size:12px!important;line-height:1.38!important}
+      #codex-body[data-tab="towers"] .shop-buy{margin-top:auto!important}
+      @media (min-width:900px){
+        #codex-body[data-tab="towers"] .codex-row{min-height:224px;padding:16px 14px!important}
+        #codex-body[data-tab="towers"] .codex-thumb{width:72px!important;height:72px!important;
+          flex-basis:72px!important}
+        #codex-body[data-tab="towers"] .codex-thumb-img{background-size:auto 72px!important}
+        #codex-body[data-tab="towers"] .nm{font-size:17px!important}
+      }
+      #settings-overlay .panel{gap:6px!important;padding:12px 16px!important;
+        width:min(360px,94vw)!important;height:fit-content!important}
+      #settings-overlay h2{font-size:24px!important}
+      #settings-overlay .setting-row{min-height:40px!important}
+      #settings-overlay .ghost-btn{min-height:40px!important;padding:6px 18px!important}
+      #settings-close-btn{min-height:44px!important;padding:8px 36px!important;font-size:18px!important}
+      /* 5 提示条 × 热区 ≥40px 且不与底栏重叠；金币条整条可点、一次直开 */
+      #hint-bar{padding-right:50px!important;min-height:46px}
+      #hint-close{width:42px!important;height:42px!important;min-height:42px!important;
+        right:2px!important;top:50%!important;transform:translateY(-50%)!important}
+      #coach-x{width:40px!important;height:40px!important;min-height:40px!important;
+        right:4px!important;top:4px!important}
+      #coach-card{padding-right:50px!important}
+      #gold-explain-x{width:40px!important;height:40px!important;min-height:40px!important}
+      #gold-canbuy{min-height:44px!important;touch-action:manipulation}
+      /* 提示条在场时金币条照常可点（旧版 opacity0+pointer-events:none，一次点击落空） */
+      #hud.hint-on #gold-canbuy{opacity:.95!important;pointer-events:auto!important}
+      @media (max-width:560px){
+        #hint-bar{bottom:calc(78px + env(safe-area-inset-bottom))!important;max-height:56px!important}
+        #gold-canbuy{height:auto!important}
+      }
     `;
     document.head.appendChild(style);
     // 压力红晕 + 机关枢危急牌（表现层自建 DOM，不改 index.html）
@@ -1319,13 +1438,21 @@ export class Hud {
       });
     };
     explain.addEventListener('pointerdown', (e) => e.stopPropagation());
-    chip.addEventListener('click', (ev) => {
+    // r14 一次点击直开面板：用 pointerdown 而非 click——战斗中金币变化会重写条内
+    // DOM，click 可能被吞（点一下没反应、要点第二下）；按下即开，并守卫棋盘防穿透。
+    chip.addEventListener('pointerdown', (ev) => {
+      ev.stopPropagation(); ev.preventDefault();
+      const now = performance.now();
+      if (now - Number(chip.dataset.lastTap || 0) < 350) return; // 同一次点按双发去重，不开后立刻关
+      chip.dataset.lastTap = String(now);
+      (window as unknown as { __gfDomGuardUntil?: number }).__gfDomGuardUntil = performance.now() + 600;
       this.deps.audio.unlock();
-      if ((ev.target as HTMLElement).closest('.gb-go')) { this.workshopBtn?.click(); return; }
+      if ((ev.target as HTMLElement).closest('.gb-go')) { explain.classList.remove('on'); this.workshopBtn?.click(); return; }
       if (explain.classList.contains('on')) { explain.classList.remove('on'); return; }
       renderExplain();
       explain.classList.add('on');
     });
+    chip.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); });
     hud.appendChild(chip);
     hud.appendChild(explain);
     const codexBtn = document.createElement('button'); codexBtn.id = 'codex-hud-btn';
@@ -1562,8 +1689,10 @@ export class Hud {
           : buys.length
             ? v('goldCanBuy', { list: buys.slice(0, 3).join(' · ') })
             : (zh ? `金币能买：攒${buildCost}金建塔` : `Gold buys: save ${buildCost}g`);
-        chip.innerHTML = `<span class="gb-text">${esc(label)}</span>`
+        // r14 文案没变不重写 DOM：条内节点稳定，点按不被重渲染吞掉
+        const chipHtml = `<span class="gb-text">${esc(label)}</span>`
           + `<span class="gb-go">${zh ? '进工坊' : 'Workshop'} ›</span>`;
+        if (chip.dataset.html !== chipHtml) { chip.dataset.html = chipHtml; chip.innerHTML = chipHtml; }
         (chip as HTMLElement).style.display = phase ? '' : 'none';
       }
       const codexBtn = document.getElementById('codex-hud-btn');
@@ -2466,10 +2595,10 @@ export class Hud {
       if (stage === '2a') this.introHint('gates', '新到：甲乙门带锁=还没开，花190/280金开门多赏金，怪抄近道', 'New: locked gates are closed — pay 190/280g to open for more bounty; foes shortcut');
       else if (stage === '2b') this.introHint('workshop', this.deps.arcUnlocked()
         ? '新到：雷符点哪打哪，工坊花富余金币'
-        : '新到：雷符带锁还没启封，打满3局启封（或枢币铺子90枢币提前买）；工坊花富余金币',
+        : '新到：雷符前3波可试锋，点哪打哪；第4波起要启封（打满3局或枢币铺子90枢币）；工坊花富余金币',
         this.deps.arcUnlocked()
           ? 'New: Lightning strikes anywhere; Workshop spends surplus gold'
-          : 'New: Lightning is locked — finish 3 runs to unlock (or 90 coins in the Coin Shop); Workshop spends surplus gold');
+          : 'New: Lightning trial in waves 1-3 — tap a spot to strike; from wave 4 it needs unlocking (finish 3 runs or 90 coins); Workshop spends surplus gold');
       else if (stage === '3a') this.introHint('resonance', '新到：共鸣牌被压时打', 'New: play Resonance when pressed');
       else if (stage === '3b') this.introHint('supply', '新到：补给150金·余2回=每局2次，点它看广告或分享得150金', 'New: Supply 150g ×2 — twice per run, watch an ad or share for 150 gold');
       else if (stage === '4a') this.introHint('codex', '新到：图鉴可查塔、敌人与启封', 'New: Codex lists towers, enemies and unlocks');
@@ -2908,6 +3037,7 @@ export class Hud {
       tabWrap.appendChild(b);
     }
     const body = $('codex-body');
+    body.dataset.tab = this.codexTab; // r14 塔页双列大卡靠 data-tab 切布局
     const prevScroll = body.scrollTop;
     body.innerHTML = '';
     body.scrollTop = keepScroll ? prevScroll : 0;

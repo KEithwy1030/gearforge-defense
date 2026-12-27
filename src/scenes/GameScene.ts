@@ -2094,11 +2094,19 @@ export class GameScene extends Phaser.Scene {
         this.towerViews.set(t.id, v);
       }
       v.c.setPosition(this.px(t.col, t.row), this.py(t.col, t.row));
+      // r14 边缘列塔身/图标向内收：最左/最右显示列整体内移 0.3 格并缩一号，
+      // 塔身与塔顶签都不出屏（竖屏显示列=row，横屏=col）。
+      const dispCol = this.portrait ? t.row : t.col;
+      const colsAcross = this.portrait ? ROWS : COLS;
+      const edgeShift = dispCol <= 0 ? this.cell * 0.3
+        : dispCol >= colsAcross - 1 ? -this.cell * 0.3 : 0;
+      if (this.tweens.isTweening(v.rig)) v.rig.setX(edgeShift);
+      v.pips.setX(edgeShift);
       const haloPulse = 1 + Math.sin(time / 520 + t.id * 1.9) * 0.07;
       v.baseGlow.setDisplaySize(this.cell * 1.85 * haloPulse, this.cell * 1.05 * haloPulse)
-        .setY(this.cell * 0.36)
+        .setX(edgeShift * 0.6).setY(this.cell * 0.36)
         .setAlpha(0.15 + Math.sin(time / 520 + t.id * 1.9) * 0.04 + ((state.overloadLeft ?? 0) > 0 ? 0.12 : 0));
-      const size = this.cell * 1.44 * (t.level >= 5 ? 1.16 : 1); // 升格外观：塔身变大一圈
+      const size = this.cell * 1.44 * (t.level >= 5 ? 1.16 : 1) * (edgeShift !== 0 ? 0.88 : 1); // 升格变大；边缘列缩一号不出屏
       const ASPECT: Record<string, [number, number]> = {
         rivet: [0.9, 1.06], mortar: [1.14, 0.9], cryo: [0.86, 1.14], tesla: [1.02, 1.02],
         sniper: [0.92, 1.1], furnace: [1.08, 0.96], beacon: [0.94, 1.08],
@@ -2184,7 +2192,7 @@ export class GameScene extends Phaser.Scene {
             if (v.specTag.text !== want) v.specTag.setText(want);
           }
           v.specTag?.setVisible(true)
-            .setPosition(0, -this.cell * 1.62 + Math.sin(time / 340 + t.id) * 3)
+            .setPosition(edgeShift, -this.cell * 1.62 + Math.sin(time / 340 + t.id) * 3)
             .setScale(Math.max(0.72, this.cell / 64));
           if (Math.random() < 0.12) {
             this.burst('star', v.c.x + (Math.random() - 0.5) * this.cell * 0.5,
@@ -2259,7 +2267,7 @@ export class GameScene extends Phaser.Scene {
       );
       if (!this.tweens.isTweening(v.rig)) {
         v.rig.setPosition(
-          -v.aimX * recoilK * fx.kick * this.cell + v.aimX * ck * this.cell * 0.045,
+          edgeShift - v.aimX * recoilK * fx.kick * this.cell + v.aimX * ck * this.cell * 0.045,
           this.cell * 0.34 - v.aimY * recoilK * fx.kick * this.cell * 0.6
             + v.aimY * ck * this.cell * 0.03 - ck * this.cell * 0.02,
         );

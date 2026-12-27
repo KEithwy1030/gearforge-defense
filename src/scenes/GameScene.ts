@@ -433,19 +433,63 @@ export class GameScene extends Phaser.Scene {
     }
     // 棋盘静态层烘焙：钢板地面棋盘格 + 轨道路径（按走向旋转）+ 黄铜角标营造位 + 装饰密度
     const bake = this.add.container(0, 0);
-    const boardBg = this.add.rectangle(bw / 2, bh / 2, bw + 14, bh + 14, 0x22312e, 1)
-      .setStrokeStyle(3, 0xd9a441, 0.85);
-    bake.add(boardBg);
+    // k34r16 棋盘外圈：石板外沿+木框双层过渡，不再一条金线硬切背景
+    const slab = this.add.rectangle(bw / 2, bh / 2, bw + 30, bh + 30, 0x3d4a42, 1)
+      .setStrokeStyle(2, 0x8a7a52, 0.8);
+    const woodFrame = this.add.rectangle(bw / 2, bh / 2, bw + 18, bh + 18, 0x4a2c14, 1)
+      .setStrokeStyle(3, 0x7a4a16, 1);
+    const boardBg = this.add.rectangle(bw / 2, bh / 2, bw + 8, bh + 8, 0x2c4038, 1)
+      .setStrokeStyle(2, 0xd9a441, 0.75);
+    bake.add([slab, woodFrame, boardBg]);
+    const frameWood = this.add.graphics();
+    frameWood.lineStyle(1.4, 0x2a1a0c, 0.55);
+    for (let i = 1; i < 16; i++) {
+      const fx = (bw + 18) * i / 16 - 9;
+      frameWood.lineBetween(fx, -9, fx, 0).lineBetween(fx, bh, fx, bh + 9);
+    }
+    for (let i = 1; i < 11; i++) {
+      const fy = (bh + 18) * i / 11 - 9;
+      frameWood.lineBetween(-9, fy, 0, fy).lineBetween(bw, fy, bw + 9, fy);
+    }
+    frameWood.fillStyle(0xd9a441, 0.9);
+    for (const [cx3, cy3] of [[-5, -5], [bw + 5, -5], [-5, bh + 5], [bw + 5, bh + 5]] as const) {
+      frameWood.fillCircle(cx3, cy3, 3.2);
+    }
+    bake.add(frameWood);
     const paths = pathCells(this.currentMap);
-    for (let c = 0; c < COLS; c++) {
-      for (let r = 0; r < ROWS; r++) {
-        const x = this.px(c, r), y = this.py(c, r);
-        const plate = this.add.image(x, y, 'floor-plate')
-          .setDisplaySize(this.cell, this.cell)
-          .setTint((c + r) % 2 === 0 ? 0x677f72 : 0x52685d);
-        bake.add(plate);
+    // r16 去棋盘格：地砖按 2.6 格大块平铺统一色，不再逐格交替；院落分区跨格铺色块
+    const ground = this.add.tileSprite(bw / 2, bh / 2, bw, bh, 'floor-plate')
+      .setTileScale((this.cell * 3.9) / 256, (this.cell * 3.9) / 256).setTint(0x5d7268);
+    bake.add(ground);
+    bake.add(this.add.rectangle(bw / 2, bh / 2, bw, bh, 0x2c4038, 0.34)); // 压平地砖接缝，地面成片不成格
+    const courtG = this.add.graphics();
+    // 内院（中段两路之间）青瓷色块、外院暖灰色块，边缘圆角跨格成片
+    const court = (c0: number, r0: number, c1: number, r1: number, color: number, alpha: number) => {
+      const x0 = this.portrait ? r0 * this.cell : c0 * this.cell;
+      const y0 = this.portrait ? c0 * this.cell : r0 * this.cell;
+      const w2 = (this.portrait ? r1 - r0 : c1 - c0) * this.cell;
+      const h2 = (this.portrait ? c1 - c0 : r1 - r0) * this.cell;
+      courtG.fillStyle(color, alpha).fillRoundedRect(x0, y0, w2, h2, this.cell * 0.5);
+      courtG.lineStyle(2, 0xd9a441, alpha * 0.55).strokeRoundedRect(x0, y0, w2, h2, this.cell * 0.5);
+    };
+    court(3.6, 1.7, 10.4, 4.3, 0x2e4a42, 0.5);
+    court(2.6, 4.7, 11.4, 7.3, 0x4a3b26, 0.42);
+    court(10.6, 0.3, 13.9, 3.6, 0x3d3222, 0.4);
+    // 内院太极 faint + 祥云弧：地景纹样不是格子
+    const tx = this.px(6.5, 2.95), ty = this.py(6.5, 2.95), tr = this.cell * 0.85;
+    courtG.lineStyle(2, 0xe8bc5e, 0.2).strokeCircle(tx, ty, tr);
+    courtG.fillStyle(0xe8bc5e, 0.1).fillCircle(tx, ty - tr / 2, tr / 2);
+    courtG.fillStyle(0x1c2b26, 0.22).fillCircle(tx, ty + tr / 2, tr / 2);
+    courtG.fillStyle(0xe8bc5e, 0.16).fillCircle(tx, ty + tr / 2, tr * 0.13);
+    courtG.fillStyle(0x1c2b26, 0.3).fillCircle(tx, ty - tr / 2, tr * 0.13);
+    for (const [cc, rr] of [[1.5, 5.5], [12.2, 5.2], [1.8, 2.8]] as const) {
+      const cx3 = this.px(cc, rr), cy3 = this.py(cc, rr);
+      for (let k2 = 0; k2 < 3; k2++) {
+        courtG.lineStyle(2, 0xe8bc5e, 0.16 - k2 * 0.04)
+          .beginPath().arc(cx3, cy3, this.cell * (0.32 + k2 * 0.2), Math.PI * 0.15, Math.PI * 1.25).strokePath();
       }
     }
+    bake.add(courtG);
     // 暖光池（烘焙）：三团，治内圈空暗
     const glowG = this.add.graphics();
     glowG.fillStyle(0xffb36b, 0.15).fillEllipse(this.px(6.5, 2.5), this.py(6.5, 2.5), this.cell * 9, this.cell * 3);
@@ -469,10 +513,8 @@ export class GameScene extends Phaser.Scene {
     for (const key2 of paths) {
       const [c, r] = key2.split(',').map(Number);
       const dc = this.portrait ? r : c, dr = this.portrait ? c : r;
-      pathShade.fillStyle(0x180f07, 0.42)
-        .fillRect(dc * this.cell + 2, dr * this.cell + 2, this.cell - 4, this.cell - 4);
-      pathShade.lineStyle(1.5, 0x000000, 0.35)
-        .strokeRect(dc * this.cell + 2, dr * this.cell + 2, this.cell - 4, this.cell - 4);
+      pathShade.fillStyle(0x180f07, 0.4)
+        .fillRect(dc * this.cell, dr * this.cell, this.cell, this.cell); // r16 整格连片不描边，石板路成一条
     }
     bake.add(pathShade);
     (['A', 'B'] as const).filter((g) => MAPS[this.currentMap].gates[g]).forEach((g) => {
@@ -484,41 +526,77 @@ export class GameScene extends Phaser.Scene {
           .setTint(open ? 0xe8c476 : 0x6a5844).setAlpha(open ? 1 : 0.8));
       }
       const c0 = corr[0].x, r0 = corr[0].y, c1 = corr[corr.length - 1].x, r1 = corr[corr.length - 1].y;
-      bake.add(this.add.image(this.px((c0 + c1) / 2, (r0 + r1) / 2), this.py((c0 + c1) / 2, (r0 + r1) / 2), 'decor-gears')
-        .setDisplaySize(this.cell * 0.74, this.cell * 0.74)
-        .setAlpha(open ? 0.3 : 0.92).setTint(open ? 0xffd75d : 0xffffff));
+      // r16 机关门：红漆木门双扇+铜环（开门后敞开变淡），不再齿轮堵门
+      const doorG = this.add.graphics();
+      const dcx = this.px((c0 + c1) / 2, (r0 + r1) / 2), dcy = this.py((c0 + c1) / 2, (r0 + r1) / 2);
+      const dw = this.cell * 0.86, dh = this.cell * 0.98;
+      doorG.fillStyle(0x2a1a0c, 0.9).fillRoundedRect(dcx - dw / 2 - 3, dcy - dh / 2 - 3, dw + 6, dh + 6, 6);
+      if (!open) {
+        doorG.fillStyle(0x8e2f1c, 1).fillRect(dcx - dw / 2, dcy - dh / 2, dw / 2 - 1.5, dh);
+        doorG.fillStyle(0x7c2817, 1).fillRect(dcx + 1.5, dcy - dh / 2, dw / 2 - 1.5, dh);
+        doorG.lineStyle(2, 0xd9a441, 0.9).strokeRect(dcx - dw / 2, dcy - dh / 2, dw, dh);
+        doorG.fillStyle(0xd9a441, 1);
+        for (const sx of [-1, 1]) for (let k2 = 0; k2 < 3; k2++) {
+          doorG.fillCircle(dcx + sx * dw * 0.24, dcy - dh * 0.3 + k2 * dh * 0.3, Math.max(2, this.cell * 0.045));
+        }
+        doorG.lineStyle(Math.max(2, this.cell * 0.05), 0xffd75d, 1)
+          .strokeCircle(dcx - dw * 0.13, dcy, this.cell * 0.11)
+          .strokeCircle(dcx + dw * 0.13, dcy, this.cell * 0.11);
+      } else {
+        doorG.fillStyle(0x8e2f1c, 0.55).fillRect(dcx - dw / 2, dcy - dh / 2, dw * 0.16, dh);
+        doorG.fillStyle(0x8e2f1c, 0.55).fillRect(dcx + dw / 2 - dw * 0.16, dcy - dh / 2, dw * 0.16, dh);
+        doorG.lineStyle(2, 0xd9a441, 0.7).strokeRect(dcx - dw / 2, dcy - dh / 2, dw, dh);
+      }
+      bake.add(doorG);
       const gateCx = this.px((c0 + c1) / 2, (r0 + r1) / 2);
       const gateCy = this.py((c0 + c1) / 2, (r0 + r1) / 2);
       // r5 门牌与锁错开：牌在左、锁在牌与齿轮之间留空，门字全露（竖屏）；横屏牌在上、锁在牌右
       // r9 门牌缩小并偏移到走廊外侧，不压路径与怪
-      const labelX = this.portrait ? gateCx - this.cell * 1.02 : gateCx - this.cell * 0.7;
-      const labelY = this.portrait ? gateCy - this.cell * 0.74 : gateCy - this.cell * 0.94;
+      // k34r16 门牌缩小并移出路径：牌在走廊外侧空地，不压怪道
+      const labelX = this.portrait ? gateCx - this.cell * 1.42 : gateCx - this.cell * 1.05;
+      const labelY = this.portrait ? gateCy - this.cell * 1.12 : gateCy - this.cell * 1.16;
       const plaque = this.add.text(labelX, labelY,
-        getLanguage() === 'zh' ? (open ? `${g === 'A' ? '甲' : '乙'}门开` : `${g === 'A' ? '甲' : '乙'}门`)
+        getLanguage() === 'zh' ? (open ? `${g === 'A' ? '甲' : '乙'}门开` : `${g === 'A' ? '甲' : '乙'}门·未开`)
           : (open ? `Gate ${g === 'A' ? 'Jia' : 'Yi'} open` : `Gate ${g === 'A' ? 'Jia' : 'Yi'}`), {
           // r13 乙字正向可读：门牌衬线子集+放大细描边，乙下钩分明不读成反 2（实测无翻转）
           fontFamily: '"GateSerif","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
-          fontSize: `${Math.max(19, this.cell * 0.46)}px`,
-          fontStyle: '900', color: open ? '#ffd75d' : '#fff3d6', stroke: '#14100c', strokeThickness: 1,
-          backgroundColor: 'rgba(20,12,6,.94)', padding: { x: 11, y: 6 },
+          fontSize: `${Math.max(13.5, this.cell * 0.32)}px`,
+          fontStyle: '900', color: open ? '#ffd75d' : '#fff3d6', stroke: '#2a1a0c', strokeThickness: 1,
+          backgroundColor: 'rgba(92,58,28,.96)', padding: { x: 7, y: 2 }, // k34r16 木牌石碑底，消黑牌
         }).setOrigin(0.5);
       const frame = this.add.graphics();
+      // 石碑外框+描金内框双线+木纹横线
+      frame.fillStyle(0x4c4438, 0.95).fillRoundedRect(labelX - plaque.width / 2 - 4, labelY - plaque.height / 2 - 4,
+        plaque.width + 8, plaque.height + 8, 8);
       frame.lineStyle(2, 0xd9a441, 0.95)
+        .strokeRoundedRect(labelX - plaque.width / 2 - 4, labelY - plaque.height / 2 - 4,
+          plaque.width + 8, plaque.height + 8, 8);
+      frame.lineStyle(1, 0xffe9b0, 0.5)
         .strokeRoundedRect(labelX - plaque.width / 2, labelY - plaque.height / 2,
           plaque.width, plaque.height, 6);
-      this.gateC.add([plaque, frame]);
-      if (!open) { // r12 锁图标按门牌实际宽度放右外侧+深底衬，全露不被门牌半遮
-        const lx = labelX + plaque.width / 2 + this.cell * 0.24;
-        const ly = labelY;
+      frame.lineStyle(1, 0x2a1a0c, 0.4);
+      for (let i = 1; i <= 2; i++) {
+        const gy = labelY - plaque.height / 2 + plaque.height * i / 3;
+        frame.lineBetween(labelX - plaque.width / 2 + 3, gy, labelX + plaque.width / 2 - 3, gy);
+      }
+      this.gateC.add([frame, plaque]);
+      if (!open) {
+        // k34r16 锁放大一眼是锁：粗金锁梁+朱砂锁身+深色钥匙孔，挂门牌右外侧
+        const lx = labelX + plaque.width / 2 + this.cell * 0.3;
+        const ly = labelY + this.cell * 0.04;
+        const lw = Math.max(20, this.cell * 0.42), lh = Math.max(17, this.cell * 0.34);
         const lg = this.add.graphics();
-        lg.fillStyle(0x140c06, 0.94)
-          .fillRoundedRect(lx - this.cell * 0.21, ly - this.cell * 0.27, this.cell * 0.42, this.cell * 0.54, 6);
-        lg.lineStyle(1.5, 0xd9a441, 0.95)
-          .strokeRoundedRect(lx - this.cell * 0.21, ly - this.cell * 0.27, this.cell * 0.42, this.cell * 0.54, 6);
-        lg.lineStyle(Math.max(2, this.cell * 0.055), 0xffd75d, 1)
-          .strokeRoundedRect(lx - this.cell * 0.09, ly - this.cell * 0.2, this.cell * 0.18, this.cell * 0.2, 5);
-        lg.fillStyle(0xd9a441, 1).fillRoundedRect(lx - this.cell * 0.14, ly - this.cell * 0.05, this.cell * 0.28, this.cell * 0.24, 4);
-        lg.fillStyle(0x2a1a08, 1).fillCircle(lx, ly + this.cell * 0.06, Math.max(2, this.cell * 0.045));
+        lg.fillStyle(0x2a1a0c, 0.55).fillEllipse(lx, ly + lh * 0.72, lw * 1.15, lh * 0.4);
+        lg.lineStyle(Math.max(4, this.cell * 0.09), 0xffd75d, 1)
+          .beginPath().arc(lx, ly - lh * 0.32, lw * 0.3, Math.PI, 0, false).strokePath();
+        lg.lineStyle(Math.max(4, this.cell * 0.09), 0x8a5a10, 1)
+          .lineBetween(lx - lw * 0.3, ly - lh * 0.32, lx - lw * 0.3, ly - lh * 0.05)
+          .lineBetween(lx + lw * 0.3, ly - lh * 0.32, lx + lw * 0.3, ly - lh * 0.05);
+        lg.fillStyle(0xa63a26, 1).fillRoundedRect(lx - lw / 2, ly - lh * 0.12, lw, lh, 5);
+        lg.lineStyle(2, 0xffd75d, 1).strokeRoundedRect(lx - lw / 2, ly - lh * 0.12, lw, lh, 5);
+        lg.fillStyle(0x241708, 1).fillCircle(lx, ly + lh * 0.3, Math.max(3, this.cell * 0.07));
+        lg.fillRect(lx - Math.max(1.6, this.cell * 0.035), ly + lh * 0.3,
+          Math.max(3.2, this.cell * 0.07), lh * 0.34);
         this.gateC.add(lg);
       }
     });
@@ -534,20 +612,21 @@ export class GameScene extends Phaser.Scene {
         if (!isBuildable(c, r) || obstacleSet.has(`${c},${r}`) || paths.has(`${c},${r}`)) continue;
         if (sparsePreview && (c * 3 + r * 5) % 6 !== 0) continue; // r9 预览只留六分之一塔位格
         const dc = this.portrait ? r : c, dr = this.portrait ? c : r;
-        const x0 = dc * this.cell, y0 = dr * this.cell, m = this.cell * 0.09, L = this.cell * 0.2;
-        padG.fillStyle(0x2e4038, 0.55).fillRoundedRect(x0 + m, y0 + m, this.cell - m * 2, this.cell - m * 2, 7);
-        padG.lineStyle(1.4, 0xd9a441, 0.34).strokeRoundedRect(x0 + m, y0 + m, this.cell - m * 2, this.cell - m * 2, 7);
+        const x0 = dc * this.cell, y0 = dr * this.cell, m = this.cell * 0.14, L = this.cell * 0.12;
         const scx = x0 + this.cell / 2, scy = y0 + this.cell / 2;
+        // r16 塔基石台：椭圆石盘+内圈，不画方框网格
+        padG.fillStyle(0x24352e, 0.26).fillEllipse(scx, scy + this.cell * 0.16, this.cell * 0.78, this.cell * 0.42);
+        padG.lineStyle(1.2, 0xd9a441, 0.15).strokeEllipse(scx, scy + this.cell * 0.16, this.cell * 0.78, this.cell * 0.42);
         padG.fillStyle(0x241708, 0.14).fillEllipse(scx, scy + this.cell * 0.2, this.cell * 0.52, this.cell * 0.22);
         
-        padG.lineStyle(Math.max(2.2, this.cell * 0.055), 0xe8bc5e, 0.95);
+        padG.lineStyle(Math.max(1.6, this.cell * 0.04), 0xe8bc5e, 0.4); // r16 角标降噪，不再满屏金框
         for (const [cx2, cy2, sx, sy] of [[x0 + m, y0 + m, 1, 1], [x0 + this.cell - m, y0 + m, -1, 1], [x0 + m, y0 + this.cell - m, 1, -1], [x0 + this.cell - m, y0 + this.cell - m, -1, -1]] as const) {
           padG.lineBetween(cx2, cy2, cx2 + sx * L, cy2);
           padG.lineBetween(cx2, cy2, cx2, cy2 + sy * L);
         }
-        if (isHeatCell(c, r)) {
-          padG.fillStyle(0xff7a3c, 0.09).fillRoundedRect(x0 + 3, y0 + 3, this.cell - 6, this.cell - 6, 8);
-          padG.lineStyle(2, 0xff9a5e, 0.8).strokeRoundedRect(x0 + 3, y0 + 3, this.cell - 6, this.cell - 6, 8);
+        if (isHeatCell(c, r)) { // r16 旺火地改暖光椭圆，不再橙方框成排
+          padG.fillStyle(0xff7a3c, 0.08).fillEllipse(scx, scy + this.cell * 0.14, this.cell * 0.92, this.cell * 0.52);
+          padG.lineStyle(1.4, 0xff9a5e, 0.28).strokeEllipse(scx, scy + this.cell * 0.14, this.cell * 0.92, this.cell * 0.52);
         }
       }
     }
@@ -564,8 +643,9 @@ export class GameScene extends Phaser.Scene {
         const cx2 = this.px(fx2, fy2), cy2 = this.py(fx2, fy2);
         let dx2 = Math.sign(b.x - a.x), dy2 = Math.sign(b.y - a.y);
         if (this.portrait) { const tmp = dx2; dx2 = dy2; dy2 = tmp; }
-        const L2 = this.cell * 0.16, W2 = this.cell * 0.13;
-        arrowG.fillStyle(0xffd75d, 0.72).fillTriangle(
+        if (k2 % 3 !== 1) continue; // r16 方向标每3格一枚，不再满路金箭头
+        const L2 = this.cell * 0.13, W2 = this.cell * 0.1;
+        arrowG.fillStyle(0xe8d9b0, 0.4).fillTriangle(
           cx2 + dx2 * L2, cy2 + dy2 * L2,
           cx2 - dx2 * L2 - dy2 * W2, cy2 - dy2 * L2 + dx2 * W2,
           cx2 - dx2 * L2 + dy2 * W2, cy2 - dy2 * L2 - dx2 * W2);
@@ -584,12 +664,10 @@ export class GameScene extends Phaser.Scene {
         for (const [ox2, oy2] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]] as const) {
           wmG.fillCircle(x + ox2 * this.cell, y + oy2 * this.cell, Math.max(1.6, this.cell * 0.032));
         }
-        if (hash === 0) { // 齿轮水印
-          wmG.lineStyle(2, 0xe8bc5e, 0.13).strokeCircle(x, y, this.cell * 0.31);
-          wmG.lineStyle(2, 0xe8bc5e, 0.1).strokeCircle(x, y, this.cell * 0.18);
-          for (let k2 = 0; k2 < 8; k2++) {
-            const ang = k2 * Math.PI / 4 + (c + r) * 0.2;
-            wmG.fillStyle(0xe8bc5e, 0.13).fillCircle(x + Math.cos(ang) * this.cell * 0.31, y + Math.sin(ang) * this.cell * 0.31, 2.4);
+        if (hash === 0) { // r16 祥云纹水印替齿轮
+          for (let k2 = 0; k2 < 3; k2++) {
+            wmG.lineStyle(2, 0xe8bc5e, 0.14 - k2 * 0.035)
+              .beginPath().arc(x, y, this.cell * (0.16 + k2 * 0.13), Math.PI * 0.1, Math.PI * 1.3).strokePath();
           }
         } else if (hash === 1) { // 管线槽
           wmG.lineStyle(Math.max(2, this.cell * 0.05), 0x8a6a44, 0.18)
@@ -622,11 +700,17 @@ export class GameScene extends Phaser.Scene {
         .setBlendMode(Phaser.BlendModes.ADD));
     }
     // 障碍装饰：实物 + 地面阴影 + 灯位光晕，密度拉满
-    const decorAssets = ['decor-gears', 'decor-crates', 'decor-gears', 'decor-lamp']; // r9 装饰炮筒不躺塔位误认
+    const decorAssets = ['decor-crates', 'decor-lamp', 'decor-crates', 'decor-lamp']; // r16 障碍只留木箱宫灯，去齿轮
     const shadowG = this.add.graphics();
     obstacleCells.forEach(([c, r], i) => {
       if (sparsePreview && i % 4 !== 3) return; // r9 预览只留灯，装饰大减
       shadowG.fillStyle(0x000000, 0.32).fillEllipse(this.px(c, r), this.py(c, r) + this.cell * 0.36, this.cell * 0.8, this.cell * 0.25);
+      // k34r16 装饰只在不可建格，石座+叉记明示此格不可建
+      shadowG.fillStyle(0x3d4a42, 0.75).fillEllipse(this.px(c, r), this.py(c, r) + this.cell * 0.34, this.cell * 0.92, this.cell * 0.34);
+      shadowG.lineStyle(1.6, 0xe8bc5e, 0.4).strokeEllipse(this.px(c, r), this.py(c, r) + this.cell * 0.34, this.cell * 0.92, this.cell * 0.34);
+      shadowG.lineStyle(2, 0xc8402a, 0.5)
+        .lineBetween(this.px(c, r) - this.cell * 0.16, this.py(c, r) + this.cell * 0.27, this.px(c, r) + this.cell * 0.16, this.py(c, r) + this.cell * 0.41)
+        .lineBetween(this.px(c, r) + this.cell * 0.16, this.py(c, r) + this.cell * 0.27, this.px(c, r) - this.cell * 0.16, this.py(c, r) + this.cell * 0.41);
       const isPipe = decorAssets[i % 4] === 'decor-pipe';
       bake.add(this.add.image(this.px(c, r), this.py(c, r) + this.cell * 0.38, decorAssets[i % 4])
         .setOrigin(0.5, 1)
@@ -712,13 +796,13 @@ export class GameScene extends Phaser.Scene {
         }
         this.staticC.add(g); this.ghostRings.push(g);
         const glow = this.add.image(x, y, 'fx-glow').setDisplaySize(this.cell * 2.1, this.cell * 2.1)
-          .setTint(0xffc85e).setAlpha(primary ? 0.55 : 0.16).setBlendMode(Phaser.BlendModes.ADD);
+          .setTint(0xffc85e).setAlpha(primary ? 0.78 : 0.3).setBlendMode(Phaser.BlendModes.ADD);
         this.staticC.add(glow);
         ((window as unknown as { __gfGhostSpots?: unknown[] }).__gfGhostSpots ??= [])
           .push({ col: c, row: r, x: this.ox + x, y: this.oy + this.focusShiftY + y - this.cell * 0.32 });
         const ghost = this.add.sprite(x, y + this.cell * 0.36, towerDisplay(kind).asset)
-          .setOrigin(0.5, 1).setDisplaySize(this.cell * 1.3, this.cell * 1.3)
-          .setTint(0xffd75d).setAlpha(primary ? 0.58 : 0.42);
+          .setOrigin(0.5, 1).setDisplaySize(this.cell * 1.34, this.cell * 1.34)
+          .setTint(0xffe9b0).setAlpha(primary ? 0.82 : 0.62); // k34r16 发光塔影更亮
         this.staticC.add(ghost);
         // 弹跳箭头（主推荐位）
         const arrow = this.add.graphics();
@@ -730,7 +814,7 @@ export class GameScene extends Phaser.Scene {
         this.staticC.add(arrow);
         
         this.tweens.add({ targets: [g, glow], alpha: primary ? 0.72 : 0.45, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        this.tweens.add({ targets: ghost, alpha: primary ? 0.42 : 0.3, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: ghost, alpha: primary ? 0.6 : 0.44, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         this.tweens.add({ targets: arrow, y: this.cell * 0.16, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         primary = false;
       }
@@ -762,7 +846,7 @@ export class GameScene extends Phaser.Scene {
       g.lineStyle(1.6 * u, 0xe8c476, 1).strokeCircle(6.5 * u, y + 6 * u, 4.2 * u);
       g.fillStyle(0x9aa5b5, 1).fillCircle(5 * u, y + 4.4 * u, 1.4 * u);
     } else if (kind === 'cryo') { // 六瓣雪花
-      g.lineStyle(2.2 * u, 0xcfeeff, 1);
+      g.lineStyle(2.2 * u, 0xe8bc5e, 1); // k34r16 雪花描金同配方
       for (let i = 0; i < 6; i++) {
         const a = (Math.PI / 3) * i;
         const ex = Math.cos(a) * 10 * u, ey = y + Math.sin(a) * 10 * u;
@@ -770,7 +854,7 @@ export class GameScene extends Phaser.Scene {
         g.lineBetween(ex, ey, ex - Math.cos(a - 0.6) * 4 * u, ey - Math.sin(a - 0.6) * 4 * u);
         g.lineBetween(ex, ey, ex - Math.cos(a + 0.6) * 4 * u, ey - Math.sin(a + 0.6) * 4 * u);
       }
-      g.fillStyle(0xeaf7ff, 1).fillCircle(0, y, 2.2 * u);
+      g.fillStyle(0xc8402a, 1).fillCircle(0, y, 2.2 * u);
     } else if (kind === 'tesla') { // 黄符 + 红闪电
       g.fillStyle(0xf2c14e, 1).fillRoundedRect(-5 * u, y - 10.5 * u, 10 * u, 21 * u, 2 * u);
       g.fillStyle(0xc8402a, 1).fillPoints([
@@ -798,14 +882,14 @@ export class GameScene extends Phaser.Scene {
   // ---------- 预览（标题屏战场） ----------
   private buildPreview(): void {
     const spots: [TowerKind, number, number][] = this.portrait
-      ? [['mortar', 9, 3], ['rivet', 4, 6], ['mortar', 11, 6]]
+      ? [['mortar', 9, 3], ['rivet', 4, 6], ['mortar', 11, 5]] // k34r16 预览塔上移，不被主钮切
       : [['rivet', 5, 2], ['mortar', 9, 3], ['mortar', 4, 6], ['rivet', 11, 6], ['rivet', 2, 5], ['mortar', 8, 5]];
     for (const [kind, c, r] of spots) {
       const s = this.add.sprite(this.px(c, r), this.py(c, r) + this.cell * 0.34, towerDisplay(kind).asset)
         .setOrigin(0.5, 1);
       const ASP: Record<string, [number, number]> = { rivet: [0.9, 1.06], mortar: [1.14, 0.9], cryo: [0.86, 1.14] };
       const [aw3, ah3] = ASP[kind] ?? [1, 1];
-      s.setDisplaySize(this.cell * 1.45 * aw3, this.cell * 1.45 * ah3);
+      s.setDisplaySize(this.cell * (this.portrait ? 1.28 : 1.4) * aw3, this.cell * (this.portrait ? 1.28 : 1.4) * ah3);
       s.setData('cell', [c, r]);
       s.setData('asp', [aw3, ah3]);
       this.towerC.add(s);
@@ -836,7 +920,7 @@ export class GameScene extends Phaser.Scene {
       const [c, r] = s.getData('cell') as [number, number];
       const [aw3, ah3] = (s.getData('asp') as [number, number]) ?? [1, 1];
       s.setPosition(this.px(c, r), this.py(c, r) + this.cell * 0.34)
-        .setDisplaySize(this.cell * 1.45 * aw3, this.cell * 1.45 * ah3);
+        .setDisplaySize(this.cell * (this.portrait ? 1.28 : 1.4) * aw3, this.cell * (this.portrait ? 1.28 : 1.4) * ah3);
     }
     for (const m of this.previewMarks) {
       const [c, r] = m.getData('cell') as [number, number];
@@ -1055,7 +1139,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updatePreview(time: number, deltaMs: number): void {
-    const wps: [number, number][] = [[-1, 1], [10, 1], [10, 4], [3, 4], [3, 7], [13, 7]];
+    const wps: [number, number][] = [[-0.3, 1], [10, 1], [10, 4], [3, 4], [3, 7], [13, 7]]; // k34r16 左缘敌不切
     const segs: number[] = [];
     let total = 0;
     for (let i = 1; i < wps.length; i++) {
@@ -1077,11 +1161,11 @@ export class GameScene extends Phaser.Scene {
         d -= segs[i];
       }
       const size = ENEMIES[e.kind].size * (this.cell / 64) * (0.92 + (this.previewEnemies.indexOf(e) % 3) * 0.05);
-      e.sprite.setPosition(this.px(x, y), this.py(x, y) + this.cell * 0.34 + Math.sin(time / 180 + e.t * 40) * 2)
+      e.sprite.setPosition(Math.max(this.cell * 0.52, this.px(x, y)), this.py(x, y) + this.cell * 0.34 + Math.sin(time / 180 + e.t * 40) * 2)
         .setDisplaySize(size, size);
     }
     this.previewTowers.forEach((s, i) => {
-      const base = this.cell * 1.45;
+      const base = this.cell * (this.portrait ? 1.28 : 1.4);
       const period = 1500 + (i % 3) * 420; // 各塔错开的开火周期
       const u = ((time + i * 613) % period) / period;
       const chargeU = 0.82; // 周期末段蓄力, u 跨过 1 的瞬间开火
@@ -2093,6 +2177,7 @@ export class GameScene extends Phaser.Scene {
           .setOrigin(0.5, 1).setTintFill(0x140b04).setAlpha(0.34);
         const sprite = this.add.sprite(0, 0, tTex).setOrigin(0.5, 1);
         if (t.kind === 'furnace') sprite.setTint(0xffb36b);
+        if (t.kind === 'cryo') sprite.setTint(0xe6e0d2); // k34r16 冰塔降饱和
         const muzzle = this.add.image(0, -this.cell * 0.72, 'fx-muzzle')
           .setAlpha(0).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
         rig.add([glow, shadow, sprite, muzzle]);
@@ -2173,6 +2258,7 @@ export class GameScene extends Phaser.Scene {
         }
         if (t.level >= 5) v.sprite.setTint(0xffe9a8); // 升格更亮的金
         else if (t.level === 4) v.sprite.setTint(0xffd76e);
+        else if (t.kind === 'cryo') v.sprite.setTint(0xe6e0d2);
       }
       // 绝学/升格可达光柱：3级够绝学价（首座四分之一价、遗物⑦免费，与 sim/HUD 同口径）
       // 或 4级够升格价且名额未满时，塔身金色光柱+标签。纯视觉，不改 sim。
@@ -2454,7 +2540,7 @@ export class GameScene extends Phaser.Scene {
       const sepK = 1 - Math.exp(-deltaMs / 90); // 平滑跟随: 邻居进出不跳位, 密集团不拖尾
       v.sepX += (sepT.x - v.sepX) * sepK;
       v.sepY += (sepT.y - v.sepY) * sepK;
-      const tx = this.px(e.x, e.y) + v.sepX;
+      const tx = Math.max(this.cell * 0.52, this.px(e.x, e.y) + v.sepX); // k34r16 桌面左缘敌身不切（只钳显示）
       const ty = this.py(e.x, e.y) + v.sepY;
       v.c.x += (tx - v.c.x) * lerpK;
       v.c.y += (ty - v.c.y) * lerpK;

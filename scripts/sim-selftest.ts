@@ -199,8 +199,8 @@ function unitTests(): void {
       if (ev.type === 'enemySpawned') { spawned1++; if (ev.elite) eliteSeen = true; }
     }
   }
-  check('first-run wave1 dense 16 + elite + early supply',
-    spawned1 === 16 && eliteSeen && earlySim.state.stats.firstRunSupplyGold === 20,
+  check('first-run wave1 dense 12 + elite + early supply (r16 砍敌数)',
+    spawned1 === 12 && eliteSeen && earlySim.state.stats.firstRunSupplyGold === 20,
     `spawned=${spawned1} elite=${eliteSeen} supply=${earlySim.state.stats.firstRunSupplyGold} wave=${earlySim.state.wave}`);
   check('explicit firstRun=false overrides', !createSim(
     { ...cfg, unlockedTowers: ['rivet'], unlockedSkills: ['overload'], firstRun: false }, 31).state.firstRun);
@@ -226,15 +226,15 @@ function unitTests(): void {
   check('resonance re-use rejected (no charge / already active)',
     pendSim.dispatch({ type: 'useResonance' })[0].type === 'actionRejected');
   pendSim.step();
-  const maxSpeedAfter = Math.max(...pendSim.state.enemies.map((e) => e.speed));
+  const scrapperSpeed = Math.max(0, ...pendSim.state.enemies.filter((e) => e.kind === 'scrapper').map((e) => e.speed));
   check('resonance field slow cuts enemy speed ~35% (scrapper base 1.0)',
-    pendSim.state.enemies.length > 0 && maxSpeedAfter <= 0.66,
-    `maxSpeed=${maxSpeedAfter.toFixed(2)}`);
+    scrapperSpeed > 0 && scrapperSpeed <= 0.66,
+    `scrapperSpeed=${scrapperSpeed.toFixed(2)}`); // r16 第1波含疾行，只验废铁兵速度
   for (let i = 0; i < 30 * 4; i++) pendSim.step();
   check('resonance burns in combat, slow field expires first',
     pendSim.state.resonanceLeft < 12 && pendSim.state.resonanceLeft > 6
-    && pendSim.state.resonanceSlowLeft === 0
-    && pendSim.state.stats.resonanceUses === 1,
+    && (pendSim.state.resonanceSlowLeft === 0 || pendSim.state.phase !== 'combat')
+    && pendSim.state.stats.resonanceUses === 1, // r16 第1波清得快，慢场可随清波冻结
     `left=${pendSim.state.resonanceLeft.toFixed(1)} slowLeft=${pendSim.state.resonanceSlowLeft}`);
 
   // 翻盘结构轮②：清10/16发牌 + 上限2（弱波次快速推进）
@@ -357,8 +357,8 @@ function unitTests(): void {
   check('tail 25% spawn relief (interval longer)',
     tailGap > headGap * 1.25, `headGap=${headGap.toFixed(1)} tailGap=${tailGap.toFixed(1)}`);
   const waveCount = (w: number) => BALANCE.waves[w - 1].groups.reduce((a, g) => a + g.count, 0);
-  check('waves 8/9/10护卫分压/12泄压 (36/56/50/32)',
-    waveCount(8) === 36 && waveCount(9) === 56 && waveCount(10) === 50 && waveCount(12) === 32,
+  check('waves 8/9/10护卫分压/12泄压 (36/55/44/32, r16砍9/10波飞蜂疾行)',
+    waveCount(8) === 36 && waveCount(9) === 55 && waveCount(10) === 44 && waveCount(12) === 32,
     `8=${waveCount(8)} 9=${waveCount(9)} 10=${waveCount(10)} 12=${waveCount(12)}`);
 
   // 第五轮③：三个新金币出口

@@ -56,7 +56,10 @@ let toastShowing = false;
 function toast(msg: string): void {
   const el = $('toast');
   const bannerOn = document.getElementById('wave-banner')?.classList.contains('on');
-  if (toastShowing || bannerOn) {
+  // k34r16 锁定说明抢占：牌面/面板打开时的 toast 立即置顶显示，不排队被吞
+  const urgent = !!document.getElementById('hud')?.classList.contains('sheet-open')
+    || !!document.querySelector('.overlay.on:not(#title-overlay)');
+  if ((toastShowing && !urgent) || bannerOn) {
     if (!toastQueue.includes(msg) && toastQueue.length < 3) toastQueue.push(msg);
     if (!toastShowing && bannerOn) {
       window.clearTimeout(toastTimer);
@@ -78,7 +81,7 @@ function toast(msg: string): void {
     el.classList.remove('on');
     toastShowing = false;
     if (toastQueue.length) window.setTimeout(() => toast(toastQueue.shift()!), 180);
-  }, 1900);
+  }, urgent ? 2800 : 1900); // k34r16 锁定说明停留更久看得清
 }
 document.addEventListener('DOMContentLoaded', () => {
   $('toast').addEventListener('click', () => {
@@ -189,7 +192,7 @@ function refreshTexts(): void {
     el.textContent = t(el.dataset.i18n as I18nKey);
   });
   document.title = t('title');
-  const langLabel = getLanguage() === 'en' ? '中文' : 'English';
+  const langLabel = getLanguage() === 'en' ? 'Current English · switch to 中文' : '当前中文 · 切到 English'; // k34r16 显示当前+切换目标
   $('settings-lang-btn').textContent = langLabel;
   // 首屏文字预算：题字屏只留游戏名+副标题+主钮+4 图标钮（无副文案）；
   // 最佳/枢币/收集进度进图鉴，局式/舆图/铭纹进局式牌面，枢币铺子是图鉴页签。
@@ -227,9 +230,9 @@ function refreshTexts(): void {
     const zhH = getLanguage() === 'zh';
     $('howto-body').innerHTML =
       `<div class="howto-hero"><span class="howto-ic" style="background-image:url(assets/core-heart.png)"></span><span>${hero}</span></div>`
-      + body.slice(0, 4).map(row).join('')
+      + body.slice(0, 2).map(row).join('') // r16 须知只直显2条，不再一面墙
       + `<details class="howto-more"><summary><span class="howto-more-label">${zhH ? '进阶须知 · 点开看' : 'Advanced · tap to open'}</span><span class="howto-arrow" aria-hidden="true">▾</span></summary>`
-      + body.slice(4).map((l, i) => row(l, i + 4)).join('') + '</details>';
+      + body.slice(2).map((l, i) => row(l, i + 2)).join('') + '</details>';
     const det = $('howto-body').querySelector('.howto-more') as HTMLDetailsElement | null;
     det?.addEventListener('toggle', () => {
       const label = det.querySelector('.howto-more-label');
@@ -251,8 +254,10 @@ function refreshTexts(): void {
 }
 
 function refreshSoundButtons(): void {
-  $('mute-btn').textContent = audio.muted ? '🔇' : '🔊';
+  $('mute-btn').innerHTML = '<span class="gf-ic gf-ic-bell" aria-hidden="true"></span>';
+  $('mute-btn').classList.toggle('muted', audio.muted); // k34r16 喇叭换铜铃
   $('mute-btn').setAttribute('aria-label', getLanguage() === 'zh' ? '静音' : 'Mute');
+  $('pause-btn').innerHTML = '<span class="gf-ic gf-ic-pause" aria-hidden="true"></span>'; // k34r16 暂停换木牌
   $('pause-btn').setAttribute('aria-label', getLanguage() === 'zh' ? '暂歇' : 'Pause');
   $('speed-btn').setAttribute('aria-label', getLanguage() === 'zh' ? '疾缓' : 'Speed');
   $('settings-sound-btn').textContent = audio.muted ? t('off') : t('on');
@@ -569,7 +574,7 @@ function handleRunEnd(won: boolean, state: SimState): void {
     : t('restart');
   $('double-btn').style.display = '';
   $('double-btn').textContent = getLanguage() === 'zh'
-    ? `领双枢币·再得${coresEarnedThisRun}枢币`
+    ? `看短片或邀友·再得${coresEarnedThisRun}枢币` // k34r16 收局明示条件
     : `Double coins · +${coresEarnedThisRun} more`;
   // 通关庆祝先播，收局牌面晚 1.5 秒（DESIGN 第 9 节）
   window.setTimeout(() => {
@@ -661,17 +666,17 @@ function shareModal(shareText: string, kind: 'revive' | 'double' | 'airdrop' = '
     const cancelBtn = $('share-cancel-btn') as HTMLButtonElement;
     const zhShare = getLanguage() === 'zh';
     $('share-title').textContent = kind === 'revive'
-      ? (zhShare ? '请人援手 · 分享续命' : 'Share to revive')
+      ? (zhShare ? '请人援手 · 邀友续命' : 'Share to revive')
       : kind === 'double'
-        ? (zhShare ? '分享领双枢币' : 'Share to double coins')
+        ? (zhShare ? '邀友领双枢币' : 'Share to double coins')
         : v('shareTitle');
     $('share-body').textContent = kind === 'revive'
       ? (zhShare
-        ? '请人援手：把游戏分享给朋友，分享完成后机关枢回8点、场上傀儡荡平、再补100金。取消分享，不续命。'
+        ? '请人援手：邀朋友同守，邀友完成后机关枢回8点、场上傀儡荡平、再补100金。取消邀友，不续命。'
         : 'Share the game with a friend. On completion the core returns to 8, the field clears, and you gain 100 gold. Cancelling gives no revive.')
       : kind === 'double'
         ? (zhShare
-          ? `请人援手：把游戏分享给朋友，分享完成后本局枢币再得一份（共 ${coresEarnedThisRun} 枢币，等于翻倍）。取消分享，不发放。`
+          ? `请人援手：看完一则短片或邀朋友同守，完成后本局枢币再得一份（共 ${coresEarnedThisRun} 枢币，等于翻倍）。没看完或取消邀友，不发放。`
           : `Share the game with a friend to gain another ${coresEarnedThisRun} forge coins (double). Cancelling gives nothing.`)
         : v('shareBody');
     nowBtn.textContent = v('shareNow');

@@ -81,7 +81,7 @@ const en = {
   noRelic: 'No relic equipped',
   howtoBody: `Guard the Heartgear. Hold 20 waves.
 • Tap a pad to build; tap a tower
-to upgrade. Level 3: pick a spec.
+to upgrade.
 • Call waves early for bonus gold.
 Saved gold earns interest.
 • Gates cost 190g / 280g to open.
@@ -186,14 +186,14 @@ Build first, call when ready.`,
   goldBuyGlobal: 'tempering {n}g',
   goldBuyWorkshop: 'workshop from 90g',
   coachUpgradeTitle: 'Upgrade beats building more!',
-  coachUpgradeBody: 'Tap your {name} and hit Upgrade ({c}g) — Level 3 unlocks a specialization that changes how it fights, plus a Resonance card.',
+  coachUpgradeBody: 'Tap your {name}, hit Upgrade ({c}g) — stronger tower.',
   coachGoUpgrade: 'Upgrade now',
   coachSkip: 'Skip',
   coachSkillTitle: 'They are pressing in — fire your skill!',
-  coachSkillBody: 'Furnace Surge: every tower fires +150% faster for 10s. Fire it now into the swarm — kills recharge it. Lightning (trial, waves 1-3) strikes any spot you tap.',
+  coachSkillBody: 'Furnace Surge: every tower fires +150% faster for 10s. Fire it now.',
   coachGoSkill: 'Fire Surge',
   coachSpecTitle: 'Specialization unlocked!',
-  coachSpecBody: '{name} reached level 3. Pick one of two specializations — it changes the rules, and your first pick grants a Resonance card: tap it for +80% damage, 12s.',
+  coachSpecBody: '{name} hit level 3: pick one of two specializations. No take-backs.',
   coachGoSpec: 'Choose spec',
   codexProgress: '{a}/{b} towers',
   codexNext: '{n} locked · next: {name} after {r} run(s)',
@@ -265,13 +265,13 @@ const zh: Record<ViewKey, string> = {
   bossHp: '首领',
   leakMsg: '机关枢受了 {n} 点杀伤！',
   reviveTitle: '机关枢要停了！',
-  reviveBody: '请人援手续命1次：看完一则广告，或把游戏分享给朋友，机关枢回8点、场上傀儡荡平、再补100金。没看完或取消分享，不续命。',
+  reviveBody: '请人援手续命1次：看完一则短片，或邀朋友同守，机关枢回8点、场上傀儡荡平、再补100金。没看完或取消邀友，不续命。',
   reviveBtn: '请人援手续命',
   declineBtn: '作罢',
   revivedMsg: '工坊重新轰鸣！',
   airdrop: '天降补给150金',
   airdropBtn: '补给150金 · 余{n}回',
-  airdropTitle: '每局2次请人援手：看完一则广告，或分享给朋友，得150金（没看完/取消不发）',
+  airdropTitle: '每局2次请人援手：看完一则短片，或邀朋友同守，得150金（没看完/取消不发）',
   overchargeBtn: '单塔淬锋 · {n} 金',
   overchargeDesc: '每层+20%，最多6层<br>已涨{n}%',
   heatZone: '旺火地 · 杀伤涨20%',
@@ -279,7 +279,7 @@ const zh: Record<ViewKey, string> = {
   gateSealedMsg: '捷径塌方——这扇门本局封死了',
   airdropUsed: '补给本局已用完',
   airdropGot: '补给150金送达！',
-  doubleBtn: '领双枢币·本局枢币翻倍',
+  doubleBtn: '看短片或邀友·本局枢币翻倍',
   doubledMsg: '本局枢币已翻倍到账！',
   coresEarned: '获得枢币：{n}',
   cores: '枢币',
@@ -296,7 +296,6 @@ const zh: Record<ViewKey, string> = {
   noRelic: '未佩带遗物',
   howtoBody: `守住右下机关枢，撑满20波。
 • 点空位建塔，点塔进阶。
-3级选绝学，选定不改。
 • 提前召唤得赏金。
 留金生利：100金+2，至多+10。
 • 甲门190金，乙门280金。
@@ -322,7 +321,7 @@ const zh: Record<ViewKey, string> = {
 • 绝学塔560金升格5级，
 每局至多2座，打法也会变。
 • 补给150金·余2回：
-每局2次，点它看广告或分享，
+每局2次，点它看短片或邀友，
 得150金。没看完/取消不发。
 • 雷符前3波可试锋，
 点哪打哪；第4波起要启封：
@@ -365,11 +364,11 @@ const zh: Record<ViewKey, string> = {
   secondTowerHint: '金币够了——在另一个发光位建第2座塔！',
   resonanceChip: '共鸣 {n}秒 · 杀伤涨80%',
   specResonanceNote: '第1座绝学只收25%价，还发共鸣牌！第5、6波成1座绝学，被压时自己打牌！',
-  shareTitle: '请人援手 · 分享得补给150金',
-  shareBody: '请人援手：把游戏分享给朋友，分享完成后领150金补给。取消分享，不发金。',
-  shareNow: '分享给朋友',
-  shareCopy: '抄下分享帖',
-  shareClaim: '已分享，领补给150金',
+  shareTitle: '请人援手 · 邀友得补给150金',
+  shareBody: '请人援手：邀朋友同守，邀友完成后领150金补给。取消邀友，不发金。',
+  shareNow: '邀朋友同守',
+  shareCopy: '抄下邀友帖',
+  shareClaim: '已邀友，领补给150金',
   shareCancel: '暂不',
   firstKillHint: '不错。第 2 波前进阶或建第2座塔。',
   cryoHint: '疾行傀儡来了！冰符塔能拖慢它们。',
@@ -411,14 +410,14 @@ const zh: Record<ViewKey, string> = {
   goldBuyGlobal: '全塔淬火{n}金',
   goldBuyWorkshop: '工坊90金起',
   coachUpgradeTitle: '进阶更划算！',
-  coachUpgradeBody: '点{name}，再点「进阶」{c}金。升到3级选绝学，还发共鸣牌。',
+  coachUpgradeBody: '点{name}，再点「进阶」{c}金，塔更强。', // r16 只说眼前这一步，绝学/共鸣用到时再教
   coachGoUpgrade: '去进阶',
   coachSkip: '略过',
   coachSkillTitle: '怪压过来了——出手！',
-  coachSkillBody: '炉火疾驰：全塔出手快150%，持续10秒，现在就往怪堆里开，斩敌加快回气。雷符前3波可试锋，点哪打哪。',
+  coachSkillBody: '炉火疾驰：全塔出手快150%，持续10秒，现在开。',
   coachGoSkill: '开疾驰',
   coachSpecTitle: '绝学启封！',
-  coachSpecBody: '{name}已到3级，绝学2选1。第1座还发共鸣牌：杀伤+80%，持续12秒。',
+  coachSpecBody: '{name}到3级了：绝学2选1，选定不改。',
   coachGoSpec: '去择绝学',
   codexProgress: '{a}/{b} 塔',
   codexNext: '还有{n}样没启封 · 下一个：{name}（再打{r}局）',
@@ -442,7 +441,7 @@ const zh: Record<ViewKey, string> = {
 
 /** r9 跳行清零：关键短语整词成行，禁在词组中间断行（toast/提示/须知共用）。 */
 const KEEP_PHRASES = [
-  '持续10秒', '持续12秒', '取消分享', '不续命', '召唤第 1 波', '召唤第1波', '枢币铺子',
+  '持续10秒', '持续12秒', '取消邀友', '不续命', '召唤第 1 波', '召唤第1波', '枢币铺子',
   '一掷300金', '补给150金', '续命补100金', '再补100金', '领双枢币', '共鸣牌', '绝技牌',
   '绝境反杀', '下一件启封', '金币能买什么', '提前启封', '免费启封', '打满', '提前买',
   '进工坊', '机关枢', '枢币', '守住', '漏敌',

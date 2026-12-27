@@ -587,6 +587,7 @@ export class Hud {
       #hud.sheet-open #gold-canbuy,#hud.sheet-open #codex-hud-btn{opacity:0;pointer-events:none}
       body:has(#hint-bar.on) #story-banner{display:none!important}
       body:has(#hint-bar.on) #toast{bottom:calc(302px + env(safe-area-inset-bottom))}
+      body:has(#coach-card.on) #toast{bottom:calc(320px + env(safe-area-inset-bottom))} /* r16 toast 不压教练卡 */
       #toast{z-index:60;max-height:none;overflow:visible}
       #toast.toast-top{top:calc(64px + env(safe-area-inset-top));bottom:auto;left:50%;right:auto;
         transform:translateX(-50%);width:max-content;max-width:min(92vw,440px);text-align:center}
@@ -1291,6 +1292,109 @@ export class Hud {
       }
       .locked-card .tower-thumb{filter:brightness(1.38) saturate(1.12)
         drop-shadow(0 3px 5px rgba(0,0,0,.6))!important}
+
+      /* ===== k34r16 盲判r15改单：遮挡/材质/紧凑 ===== */
+      /* P0 可成小签不压建塔·金起：dock 去角标，ready 只亮边 */
+      .dock-btn .dot{display:none!important}
+      .dock-btn.ready{border-color:#ffe9b0!important;box-shadow:0 0 0 1px rgba(255,233,176,.65),0 3px 0 #4a2c0c,0 8px 18px rgba(0,0,0,.45)!important}
+      /* P0 提示与教学排队不叠：教练在场提示让位（JS 同步排队补显） */
+      body:has(#coach-card.on) #hint-bar{visibility:hidden!important}
+      /* k34r16 提示/教练已抬到筹码行上方，建塔·金起与甲乙门不再被藏/被压 */
+      #hud:has(#hint-bar.on) #spend-dock,#hud:has(#hint-bar.on) #gate-btns,
+      #hud:has(#coach-card.on) #spend-dock,#hud:has(#coach-card.on) #gate-btns{visibility:visible!important}
+      #toast.on{opacity:1!important;visibility:visible!important;transition:none!important}
+      body:has(#coach-card.on) #story-banner{display:none!important}
+      /* P0 炉火疾驰不被进阶卡压：教练卡抬到筹码/门行上方并收窄，底栏整排露出 */
+      #coach-card{bottom:calc(128px + env(safe-area-inset-bottom))!important;width:min(320px,72vw)!important;z-index:24!important}
+      @media (max-width:560px){
+        #coach-card{left:6px!important;bottom:calc(122px + env(safe-area-inset-bottom))!important;
+          width:min(300px,74vw)!important;padding:8px 12px 7px!important}
+        #hint-bar{bottom:calc(118px + env(safe-area-inset-bottom))!important}
+      }
+      /* P0 锁定提示面板内/上方可见：置顶木牌小条，压过一切面板 */
+      #toast{z-index:130!important}
+      #toast.toast-top{position:fixed!important;top:calc(10px + env(safe-area-inset-top))!important;bottom:auto!important;
+        left:50%!important;right:auto!important;transform:translateX(-50%)!important;
+        width:max-content!important;max-width:min(94vw,460px)!important;text-align:center!important;
+        background:repeating-linear-gradient(93deg,rgba(255,233,176,.07) 0 2px,transparent 2px 9px),
+          linear-gradient(180deg,#6b4423,#4a2c14 55%,#38200e)!important;
+        border:2px solid #d9a441!important;outline:1px solid rgba(255,233,176,.55);outline-offset:-5px;
+        border-radius:11px!important;padding:9px 16px!important;
+        box-shadow:0 4px 0 #241708,0 14px 34px rgba(0,0,0,.65)!important}
+      /* P0 图鉴上下渐隐+页脚不切卡：正文独立滚动区，收起钮在页脚流内 */
+      #codex-overlay .panel{display:flex!important;flex-direction:column!important;overflow:hidden!important}
+      #codex-body{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;
+        padding-top:10px!important;padding-bottom:16px!important;scroll-padding-top:10px;scroll-padding-bottom:16px;
+        -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 20px,#000 calc(100% - 20px),transparent 100%)!important;
+        mask-image:linear-gradient(180deg,transparent 0,#000 20px,#000 calc(100% - 20px),transparent 100%)!important}
+      #codex-close-btn{flex:0 0 auto!important;margin-top:10px!important;position:relative;z-index:2}
+      /* P0 标题预览塔不被主钮切：主钮收窄收高，底行紧凑 */
+      #title-overlay{padding-bottom:calc(12px + env(safe-area-inset-bottom))!important;gap:10px!important}
+      #start-btn{width:min(300px,76vw)!important;padding:13px 20px!important;font-size:21px!important}
+      /* P1 材质：木纹+宣纸+描金双线+厚度阴影，消纯黑平涂与单色金渐变 */
+      #next-wave-btn{
+        background:
+          repeating-linear-gradient(91deg,rgba(122,74,22,.16) 0 2px,transparent 2px 11px),
+          radial-gradient(120% 150% at 50% 0%,rgba(255,250,230,.95),rgba(246,236,215,.55) 42%,transparent 72%),
+          linear-gradient(180deg,#f0d9a4 0%,#e3bd72 46%,#c98f3e 78%,#a96f24 100%)!important;
+        border:2px solid #7a4a16!important;outline:1px solid rgba(255,243,214,.8);outline-offset:-6px;
+        box-shadow:0 5px 0 #5a3410,0 14px 28px rgba(0,0,0,.55),inset 0 2px 0 rgba(255,255,255,.65),inset 0 -8px 14px rgba(122,74,22,.35)!important;
+        color:#33230a!important}
+      #next-wave-btn:active{transform:translateY(3px);box-shadow:0 2px 0 #5a3410,0 8px 18px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.6)!important}
+      .hud-bar,.hud-btn{
+background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transparent 2px 10px),
+          linear-gradient(180deg,#4a3520,#33240f 60%,#241708)!important;
+        border:1.5px solid #c99a3f!important;outline:1px solid rgba(255,233,176,.4);outline-offset:-4px;
+        box-shadow:0 3px 0 rgba(20,12,4,.9),0 10px 22px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,243,214,.35)!important}
+      .hud-bar{border-radius:14px!important}
+      .skill-btn,.gate-btn,.dock-btn{
+        background:repeating-linear-gradient(94deg,rgba(255,233,176,.055) 0 2px,transparent 2px 9px),
+          radial-gradient(130% 120% at 50% 0%,rgba(246,236,215,.22),transparent 55%),
+          linear-gradient(180deg,#553a1e,#3a2812 58%,#2a1a0c)!important;
+        border:1.5px solid #c99a3f!important;outline:1px solid rgba(255,233,176,.38);outline-offset:-4px;
+        box-shadow:0 4px 0 #1c1006,0 10px 20px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,243,214,.3)!important}
+      .skill-btn.ready,.gate-btn.open{border-color:#ffe9b0!important}
+      /* P1 图标同配方：喇叭=铜铃/铜钱，暂停=木牌双纸条，工坊=牌楼木牌 */
+      #mute-btn .gf-ic,#pause-btn .gf-ic{display:block;width:24px;height:24px;margin:0 auto;background:center/contain no-repeat}
+      #mute-btn.muted .gf-ic{filter:saturate(.25) brightness(.72)}
+      #mute-btn.muted::after{content:'';position:absolute;left:8px;right:8px;top:50%;height:2.5px;
+        background:#e0553a;border-radius:2px;transform:rotate(-32deg);box-shadow:0 1px 3px rgba(0,0,0,.6)}
+      #mute-btn,#pause-btn{position:absolute}
+      .gf-ic-pause{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3.5' y='3' width='17' height='18' rx='2.5' fill='%235a3a14' stroke='%23d9a441' stroke-width='1.7'/%3E%3Crect x='5.6' y='5.1' width='12.8' height='13.8' rx='1.6' fill='none' stroke='%23ffe9b0' stroke-width='.8' opacity='.65'/%3E%3Crect x='8' y='7' width='3' height='10' rx='1' fill='%23f6ecd7' stroke='%23c99a3f'/%3E%3Crect x='13' y='7' width='3' height='10' rx='1' fill='%23f6ecd7' stroke='%23c99a3f'/%3E%3C/svg%3E")!important}
+      /* P1 冰塔降饱和（卡面/图鉴/塔牌面） */
+      .build-card[data-kind="cryo"] .tower-thumb,#codex-body .codex-row[data-kind="cryo"] .tower-thumb{
+        filter:saturate(.5) brightness(1.04) contrast(.96)!important}
+      /* P1 紧凑：波2底栏并行，甲乙门与建塔/进阶并入一行 */
+      @media (max-width:560px){
+        #bottom-bar{height:calc(60px + env(safe-area-inset-bottom))!important;padding-top:5px!important}
+        .skill-btn{height:50px!important}
+        #spend-dock{bottom:calc(66px + env(safe-area-inset-bottom))!important;right:158px!important}
+        #gate-btns{bottom:calc(100% + 6px)!important;right:6px!important;gap:4px!important}
+        .gate-btn{width:74px!important;height:42px!important;min-height:42px!important;font-size:12.5px!important;padding:1px 2px!important}
+        .gate-btn small{font-size:10px!important}
+        .dock-btn{min-height:42px!important;height:42px!important;padding:3px 8px!important}
+        .dock-btn .dk-main{font-size:13px!important;line-height:1.15!important}
+        .dock-btn .dk-sub{font-size:10px!important;line-height:1.15!important}
+        #gold-canbuy{font-size:10.5px!important;padding:3px 8px 3px 6px!important;gap:5px!important;min-height:32px!important}
+      }
+      #gold-canbuy .gb-coin{flex:0 0 auto;width:16px;height:16px;display:inline-block;
+        background:url(assets/icon-coin.png) center/contain no-repeat}
+      /* P1 图鉴塔卡压高+价格居中 */
+      #codex-body[data-tab="towers"] .codex-row{padding:9px 8px!important;gap:3px!important}
+      #codex-body[data-tab="towers"] .tower-thumb{width:54px!important;height:54px!important}
+      #codex-body[data-tab="towers"] .shop-buy{margin:5px auto 0!important;align-self:center!important;
+        min-width:92px!important;text-align:center!important;justify-content:center!important}
+      /* P1 局式补满网格：奇数末项横跨整行 */
+      #mode-row .mode-btn:nth-child(6),#mode-row .mode-btn:nth-child(10){grid-column:1/-1!important}
+      /* P1 桌面底部成组：底栏收进棋盘列宽居中 */
+      @media (min-width:561px){
+        #bottom-bar{left:50%!important;right:auto!important;transform:translateX(-50%);
+          width:min(var(--board-w,1040px),100vw)!important;justify-content:center!important;gap:8px!important}
+        #coach-card{bottom:calc(140px + env(safe-area-inset-bottom))!important}
+        #skill-btns{flex:0 0 auto!important}
+        .skill-btn{flex:0 0 66px!important;min-width:66px!important}
+        #hint-bar{bottom:calc(140px + env(safe-area-inset-bottom))!important}
+      }
     `;
     document.head.appendChild(style);
     // 压力红晕 + 机关枢危急牌（表现层自建 DOM，不改 index.html）
@@ -1384,7 +1488,7 @@ export class Hud {
     const wsBtn = document.createElement('button');
     wsBtn.id = 'workshop-btn';
     wsBtn.className = 'skill-btn';
-    wsBtn.innerHTML = '<span class="ws-btn-icon gf-ic gf-ic-hammer" style="width:26px;height:26px"></span>'
+    wsBtn.innerHTML = '<span class="ws-btn-icon gf-ic gf-ic-gate" style="width:26px;height:26px"></span>'
       + '<span id="workshop-name"></span><span id="workshop-sub" style="color:var(--brass-hi);font-weight:900"></span>';
     wsBtn.addEventListener('click', () => {
       this.deps.audio.unlock();
@@ -1438,7 +1542,7 @@ export class Hud {
     {
       const notes: [string, string][] = [
         ['skill-overload-btn', 'flame'], ['global-oc-btn', 'drum'],
-        ['skill-arc-btn', 'talisman'], ['workshop-btn', 'hammer'], ['resonance-btn', 'bell'],
+        ['skill-arc-btn', 'talisman'], ['workshop-btn', 'gate'], ['resonance-btn', 'bell'],
       ];
       for (const [id, icon] of notes) {
         const btn = document.getElementById(id);
@@ -1600,7 +1704,7 @@ export class Hud {
     const dock = document.createElement('div'); dock.id = 'spend-dock';
     const mk = (id: string, fn: () => void) => {
       const b = document.createElement('button'); b.id = id; b.className = 'dock-btn';
-      b.innerHTML = `<span class="dot">${getLanguage() === 'zh' ? '可成' : 'Ready'}</span><span class="dk-main"></span><span class="dk-sub"></span>`;
+      b.innerHTML = `<span class="dk-main"></span><span class="dk-sub"></span>`; // r16 去「可成」小签：与引导重复喊，ready 高亮已够
       b.addEventListener('click', () => { this.deps.audio.unlock(); fn(); });
       dock.appendChild(b); return b;
     };
@@ -1673,6 +1777,13 @@ export class Hud {
   private showCoach(kind: 'upgrade' | 'skill' | 'spec', title: string, body: string, go: string): void {
     if (document.getElementById('wave-banner')?.classList.contains('on')) return; // r15 横幅优先，教程排队后到
     if (this.coachKind === kind) return;
+    // k34r16 教学与提示排队不叠：教练上场，提示先收起排队、教练走后补显
+    if ($('hint-bar').classList.contains('on') && !this.pendingHint) {
+      const txt = $('hint-bar').textContent?.replace(/×\s*$/, '').trim();
+      if (txt) this.pendingHint = { text: txt, ms: 3200 };
+    }
+    this.hideHint();
+    this.markCoachDone(kind); // r16 显示即记已教：每类只说一次，说完消失不再跨波重复
     this.coachKind = kind;
     this.coachShownAt = performance.now();
     $('coach-title').textContent = title;
@@ -1831,7 +1942,7 @@ export class Hud {
             ? (desk ? buys.slice(0, 2).join(' · ') : v('goldCanBuy', { list: buys.slice(0, 3).join(' · ') }))
             : (zh ? `攒${buildCost}金建塔` : `Save ${buildCost}g`);
         // r14 文案没变不重写 DOM：条内节点稳定，点按不被重渲染吞掉
-        const chipHtml = `<span class="gb-text">${esc(label)}</span>`
+        const chipHtml = `<span class="gb-coin" aria-hidden="true"></span><span class="gb-text">${esc(label)}</span>`
           + `<span class="gb-go">${zh ? '进工坊' : 'Workshop'} ›</span>`;
         if (chip.dataset.html !== chipHtml) { chip.dataset.html = chipHtml; chip.innerHTML = chipHtml; }
         (chip as HTMLElement).style.display = phase ? '' : 'none';
@@ -2045,8 +2156,8 @@ export class Hud {
       const WEAPON: Record<string, string> = {
         rivet: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M4 9h40" stroke="#d9a441" stroke-width="5" stroke-linecap="round"/><path d="M8 9v7M40 9v7" stroke="#ffe9b0" stroke-width="3.4"/><path d="M24 4v20" stroke="#f6ecd7" stroke-width="3.4"/><path d="M17 17l7 7 7-7M24 24v6M18.5 27l5.5 4 5.5-4" fill="none" stroke="#ffd75d" stroke-width="3"/></svg>',
         mortar: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M5 27L25 7l7 7L13 30z" fill="#59616a" stroke="#e8c476" stroke-width="2.4"/><path d="M25 7l7 7M20 12l7 7" stroke="#ffd75d" stroke-width="3"/><ellipse cx="29" cy="11" rx="4.6" ry="6.4" transform="rotate(45 29 11)" fill="#8a5a10" stroke="#ffe9b0" stroke-width="2.6"/><circle cx="41" cy="25" r="5.2" fill="#59616a" stroke="#e8c476" stroke-width="2.2"/><path d="M38 22l6 6M44 22l-6 6" stroke="#ffd75d" stroke-width="1.6"/></svg>',
-        cryo: '<svg viewBox="0 0 48 32" aria-hidden="true"><rect x="17" y="2" width="14" height="28" rx="2" fill="#dff4ff" stroke="#7ac7ff" stroke-width="1.8"/><g stroke="#1d6f9f" stroke-width="2.6" stroke-linecap="round"><path d="M24 7v18M16 11l16 10M32 11L16 21"/></g><circle cx="24" cy="16" r="2.6" fill="#c8402a"/></svg>',
-        tesla: '<svg viewBox="0 0 48 32" aria-hidden="true"><rect x="17" y="2" width="14" height="28" rx="2" fill="#a63a26" stroke="#ffd75d" stroke-width="1.8"/><path d="M27 6L20 17h5l-3 9 8-12h-5z" fill="#ffd75d"/></svg>',
+        cryo: '<svg viewBox="0 0 48 32" aria-hidden="true"><rect x="17" y="2" width="14" height="28" rx="2" fill="#f6ecd7" stroke="#c99a3f" stroke-width="1.8"/><rect x="19.4" y="4.4" width="9.2" height="23.2" rx="1.4" fill="none" stroke="#d9a441" stroke-width=".8" opacity=".7"/><g stroke="#8a6a3a" stroke-width="2.4" stroke-linecap="round"><path d="M24 7v18M16.5 11.5l15 9M31.5 11.5l-15 9"/></g><circle cx="24" cy="16" r="2.6" fill="#c8402a" stroke="#ffe9b0" stroke-width=".8"/></svg>',
+        tesla: '<svg viewBox="0 0 48 32" aria-hidden="true"><rect x="17" y="2" width="14" height="28" rx="2" fill="#a63a26" stroke="#c99a3f" stroke-width="1.8"/><rect x="19.4" y="4.4" width="9.2" height="23.2" rx="1.4" fill="none" stroke="#ffe9b0" stroke-width=".8" opacity=".65"/><path d="M27 6L20 17h5l-3 9 8-12h-5z" fill="#ffd75d" stroke="#7a4a16" stroke-width=".8"/></svg>',
         sniper: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M10 9 L24 2 L38 9 L34 9 L34 12 L14 12 L14 9 Z" fill="#7e2a18" stroke="#ffd75d" stroke-width="1.6"/><path d="M16 12v14M32 12v14M12 28h24" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/><path d="M8 19h30" stroke="#f6ecd7" stroke-width="3.2"/><path d="M31 14l11 5-11 5z" fill="#ffd75d"/><path d="M14 14v10" stroke="#ffe9b0" stroke-width="3"/></svg>',
         furnace: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M10 9 L24 2 L38 9 L34 9 L34 12 L14 12 L14 9 Z" fill="#7e2a18" stroke="#ffd75d" stroke-width="1.6"/><path d="M16 12v14M32 12v14M12 28h24" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/><path d="M18 26l2-9h8l2 9z" fill="#3a2410" stroke="#e8c476" stroke-width="2"/><path d="M24 10c3 3 3 5 0 7c-3-2-3-4 0-7z" fill="#ff9a3c"/></svg>',
         beacon: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M10 9 L24 2 L38 9 L34 9 L34 12 L14 12 L14 9 Z" fill="#7e2a18" stroke="#ffd75d" stroke-width="1.6"/><path d="M16 12v14M32 12v14M12 28h24" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/><rect x="18" y="14" width="12" height="11" rx="3" fill="#c8402a" stroke="#ffd75d" stroke-width="2"/><path d="M24 12v-2M19 19h10" stroke="#ffe9b0" stroke-width="2.4"/></svg>',
@@ -2733,16 +2844,8 @@ export class Hud {
     if ($('hud').dataset.stage !== stage) {
       $('hud').dataset.stage = stage;
       // 第二波起系统钮分波次逐个引入，各带一句说明
-      if (stage === '2a') this.introHint('gates', '新到：甲乙门带锁=还没开，花190/280金开门多赏金，怪抄近道', 'New: locked gates are closed — pay 190/280g to open for more bounty; foes shortcut');
-      else if (stage === '2b') this.introHint('workshop', this.deps.arcUnlocked()
-        ? '新到：雷符点哪打哪，工坊花富余金币'
-        : '新到：雷符前3波可试锋，点哪打哪；第4波起要启封（打满3局或枢币铺子90枢币）；工坊花富余金币',
-        this.deps.arcUnlocked()
-          ? 'New: Lightning strikes anywhere; Workshop spends surplus gold'
-          : 'New: Lightning trial in waves 1-3 — tap a spot to strike; from wave 4 it needs unlocking (finish 3 runs or 90 coins); Workshop spends surplus gold');
-      else if (stage === '3a') this.introHint('resonance', '新到：共鸣牌被压时打', 'New: play Resonance when pressed');
-      else if (stage === '3b') this.introHint('supply', '新到：补给150金·余2回=每局2次，点它看广告或分享得150金', 'New: Supply 150g ×2 — twice per run, watch an ad or share for 150 gold');
-      else if (stage === '4a') this.introHint('codex', '新到：图鉴可查塔、敌人与启封', 'New: Codex lists towers, enemies and unlocks');
+      // r16 术语用到哪波才露哪波：只在第2波布防喊一句险情（必须动手），其余系统按钮自带标签不逐个教学
+      if (stage === '2a') this.introHint('wave2danger', '这一波有飞蜂和精锐疾行：补一座塔，或留着绝技出手', 'Flyers and elite runners this wave: build another tower, or save your skill');
     }
     this.renderPressure(s);
     this.autoCollapseDrawers(s);
@@ -2760,9 +2863,9 @@ export class Hud {
     if (this.workshopOpen && $('build-sheet').classList.contains('on')) {
       this.syncWorkshopDisabled(s);
     }
-    if (s.gold >= 300 && this.overflowHintWave !== s.wave
+    if (s.gold >= 300 && !this.coachDone['overflow']
       && (s.phase === 'prep' || s.phase === 'combat')) {
-      this.overflowHintWave = s.wave;
+      this.markCoachDone('overflow'); // r16 富余提示只说一次，不再每波重复
       const zhHint = getLanguage() === 'zh';
       this.showHint(window.innerWidth < 560
         ? (zhHint ? '金币富余：点下方「一掷300金」' : 'Surplus gold: tap Quick Boost below')

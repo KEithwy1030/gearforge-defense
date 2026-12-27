@@ -513,8 +513,8 @@ function handleRunEnd(won: boolean, state: SimState): void {
       <span>${v('statTime')}<b>${mins}:${String(secs).padStart(2, '0')}</b></span>
       <span>${getLanguage() === 'zh' ? '到达波次' : 'Wave reached'}<b>${wave}</b></span>
     </div>
-    ${leaked ? `<div>${v('leakedWhat')}: ${leaked}</div>` : ''}
-    <div class="cores-line">⚙ ${t('coresBreakdown', {
+    ${leaked ? `<div>${v('leakedWhat')}${getLanguage() === 'zh' ? '：' : ': '}${leaked}</div>` : ''}
+    <div class="cores-line">${t('coresBreakdown', {
       a: battleCores, g: leftoverGold, b: goldCores, cap: LEFTOVER_CORE_CAP,
       ach: achievementCores > 0 ? t('coresAchPart', { n: achievementCores }) : '',
       total: coresEarnedThisRun,

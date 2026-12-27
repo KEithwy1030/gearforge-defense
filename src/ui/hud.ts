@@ -107,7 +107,11 @@ export class Hud {
   private coachSuppressedWave = -1;
   private autoCollapseHintShown = false;
   private coachShown = new Set<string>();
-  private pendingHint: { text: string; ms: number } | null = null; // 浮条排队：教程卡在场时提示/精锐浮条后到
+  private pendingHint: { text: string; ms: number } | null = null;
+  private hintTimer = 0;
+  private coachTimer = 0;
+  private coachAutoHiddenKind: string | null = null;
+  private coachAutoHiddenUntil = 0; // 浮条排队：教程卡在场时提示/精锐浮条后到
   private leaksThisWave = 0; // r9 本波漏敌数：漏敌波不报守住
   private introShownRun = new Set<string>(); // 本局已演过（买不起时不循环刷屏，买得起再演）
   private coachDone: Record<string, boolean> = (() => {
@@ -932,6 +936,55 @@ export class Hud {
       #hud[data-stage="3a"] #airdrop-btn,#hud[data-stage="3a"] #codex-hud-btn,
       #hud[data-stage="3b"] #codex-hud-btn,
       #hud[data-stage="4a"] #airdrop-btn{display:none!important}
+
+      /* ===== r12 盲判改单（r11b：K28溢出/遮挡 + K27减层 + 图鉴压缩） ===== */
+      /* 图鉴按钮：去宽度上限，三位数+单位完整露出；行高压缩 */
+      .shop-buy{max-width:none!important;min-width:0!important;padding:7px 9px!important;font-size:12px!important}
+      .codex-row{grid-template-columns:40px minmax(0,1fr) auto!important;gap:8px!important;padding:5px 7px!important;margin-bottom:4px!important}
+      .codex-thumb{width:40px!important;height:40px!important;flex-basis:40px!important}
+      .codex-row .nm{font-size:14px!important;line-height:1.22!important}
+      .codex-row .ds{font-size:12px!important;line-height:1.32!important}
+      /* 收局枢币行：一行完整，字号随宽收缩不裁右缘 */
+      .cores-line{font-size:clamp(11px,3.4vw,15px)!important;letter-spacing:-.3px;overflow:visible!important;
+        width:100%;text-align:center}
+      /* 机缘2选1：手机整宽两卡，提示/教程不遮卡 */
+      #event-overlay{align-items:center!important}
+      #event-cards{width:min(720px,94vw)!important}
+      .event-card .gain,.event-card .cost{white-space:pre-line!important;line-height:1.42!important}
+      body:has(#event-overlay.on) #hint-bar,body:has(#event-overlay.on) #toast,
+      body:has(#event-overlay.on) #coach-card{visibility:hidden!important}
+      /* 续命/分享标题：黄油体「分」字形劈开，改正文字体 */
+      #revive-title,#share-title{font-family:var(--body)!important;font-weight:900!important;letter-spacing:.02em}
+      @media (max-width:560px){
+        .shop-buy{padding:6px 8px!important;font-size:11.5px!important;min-height:40px!important}
+        #event-overlay{padding:0 6px calc(76px + env(safe-area-inset-bottom))!important}
+        #event-cards{width:calc(100vw - 12px)!important;gap:8px!important;max-height:44dvh!important}
+        .event-card{padding:10px!important;min-height:0!important}
+        .event-card h3{font-size:17px!important;margin-bottom:7px!important}
+        .event-card .gain,.event-card .cost{font-size:13px!important}
+        /* 波1战斗减层：筹码（建塔/进阶）与单张绝技卡合并同一行，空置层取消 */
+        #hud[data-stage="2"] #spend-dock{left:6px!important;right:88px!important;width:auto!important;
+          bottom:calc(5px + env(safe-area-inset-bottom))!important}
+        #hud[data-stage="2"] .dock-btn{height:60px!important;min-height:60px!important}
+        #hud[data-stage="2"] #bottom-bar{justify-content:flex-end!important}
+        #hud[data-stage="2"] #skill-btns{flex:0 0 76px!important;justify-content:flex-end!important}
+        #hud[data-stage="2"] .skill-btn{flex:0 0 76px!important;max-width:76px!important}
+        /* 波1筹码已并入底行，提示/教程在其上方一行，两者同显不互盖 */
+        #hud[data-stage="2"]:has(#hint-bar.on) #spend-dock,
+        #hud[data-stage="2"]:has(#coach-card.on) #spend-dock{visibility:visible!important}
+        /* 提示与筹码同行：提示占左、甲乙门筹码留右，不再盖门筹码；无门阶段整行 */
+        #hint-bar{right:176px!important;max-height:44px!important}
+        #hud[data-stage="0"] #hint-bar,#hud[data-stage="1"] #hint-bar,
+        #hud[data-stage="2"] #hint-bar{right:6px!important}
+        #hud:has(#hint-bar.on) #gate-btns{visibility:visible!important}
+        /* 教程卡（绝技已备）贴筹码行上方紧凑排布，不盖左下筹码，逻辑层自动消失 */
+        #coach-card{bottom:calc(70px + env(safe-area-inset-bottom))!important;
+          padding:6px 38px 6px 11px!important}
+        #coach-title{display:inline!important;font-size:15px!important;margin:0 6px 0 0!important}
+        #coach-body{display:inline!important;font-size:11.5px!important;line-height:1.35!important;margin:0!important}
+        #coach-go{display:inline-block!important;margin:4px 8px 0 0!important;min-height:32px!important;padding:4px 16px!important}
+        #coach-skip{display:inline-block!important;min-height:32px!important;margin-top:4px!important}
+      }
     `;
     document.head.appendChild(style);
     // 压力红晕 + 机关枢危急牌（表现层自建 DOM，不改 index.html）
@@ -1263,6 +1316,7 @@ export class Hud {
     catch { /* 存不了不阻塞 */ }
   }
   private hideCoach(): void {
+    window.clearTimeout(this.coachTimer);
     this.coachKind = null;
     document.getElementById('coach-card')?.classList.remove('on');
     if (this.pendingHint) { const h = this.pendingHint; this.pendingHint = null; this.showHint(h.text, h.ms); }
@@ -1284,6 +1338,13 @@ export class Hud {
     $('coach-skip').textContent = v('coachSkip');
     $('coach-card').classList.add('on');
     this.deps.audio.playSfx('upgrade');
+    // r12 教程卡自动消失（绝技已备6秒/其余10秒），不常驻盖左下；消失后20秒内不重弹同类
+    window.clearTimeout(this.coachTimer);
+    this.coachTimer = window.setTimeout(() => {
+      this.coachAutoHiddenKind = kind;
+      this.coachAutoHiddenUntil = performance.now() + 20000;
+      this.hideCoach();
+    }, kind === 'skill' ? 6000 : 10000);
   }
 
   /** 本局某遗物是否生效（双槽）：优先 sim 快照 relicIds，兜底存档双槽佩带。 */
@@ -1445,21 +1506,23 @@ export class Hud {
     if (this.coachSuppressedWave === s.wave && s.phase === 'combat') return; // 深压收起后本波不再弹
     const sheetOpen = $('hud').classList.contains('sheet-open');
     if (sheetOpen || (s.phase !== 'prep' && s.phase !== 'combat')) return;
+    const coachSuppressed = (k: string) => this.coachAutoHiddenKind === k
+      && performance.now() < this.coachAutoHiddenUntil;
     const lv3 = s.towers.find((tw) => tw.level === 3);
-    if (lv3 && !this.coachDone.spec
+    if (lv3 && !coachSuppressed('spec') && !this.coachDone.spec
       && (s.gold >= this.specMinCost(s, lv3) || !this.coachShown.has('spec'))) {
       this.showCoach('spec', v('coachSpecTitle'),
         v('coachSpecBody', { name: L(towerDisplay(lv3.kind).name) }), v('coachGoSpec'));
       return;
     }
-    if (s.phase === 'prep' && s.wave >= 2 && up && !up.spec && s.gold >= up.cost
+    if (s.phase === 'prep' && s.wave >= 2 && up && !up.spec && !coachSuppressed('upgrade') && s.gold >= up.cost
       && !this.coachDone.upgrade) {
       this.showCoach('upgrade', v('coachUpgradeTitle'),
         v('coachUpgradeBody', { name: L(towerDisplay(up.tower.kind).name), c: up.cost }),
         v('coachGoUpgrade'));
       return;
     }
-    if (s.phase === 'combat' && s.wave <= 3 && s.enemies.length >= 3
+    if (s.phase === 'combat' && s.wave <= 3 && !coachSuppressed('skill') && s.enemies.length >= 3
       && s.skillCooldowns.overload <= 0 && !this.coachDone.skill) {
       this.showCoach('skill', v('coachSkillTitle'), v('coachSkillBody'), v('coachGoSkill'));
       return;
@@ -2655,7 +2718,8 @@ export class Hud {
 
   showHint(text: string, ms = 0): void {
     if ((this.coachKind && document.getElementById('coach-card')?.classList.contains('on'))
-      || $('hud').classList.contains('sheet-open')) {
+      || $('hud').classList.contains('sheet-open')
+      || document.getElementById('event-overlay')?.classList.contains('on')) {
       this.pendingHint = { text, ms }; return; // 教程卡/牌面优先，浮条排队不遮塔位与面板标题
     }
     $('hud').classList.add('hint-on'); // r6 教程提示与金币横幅二选一：提示在场横幅让开
@@ -2667,7 +2731,8 @@ export class Hud {
     x.addEventListener('click', () => this.hideHint());
     el.appendChild(x);
     el.classList.add('on');
-    if (ms > 0) window.setTimeout(() => this.hideHint(), ms);
+    window.clearTimeout(this.hintTimer);
+    if (ms > 0) this.hintTimer = window.setTimeout(() => this.hideHint(), ms);
   }
   hideHint(): void { $('hint-bar').classList.remove('on'); $('hud').classList.remove('hint-on'); }
 
@@ -2705,9 +2770,11 @@ export class Hud {
         this.deps.audio.playSfx('upgrade');
         $('event-overlay').classList.remove('on');
         this.deps.dispatch({ type: 'chooseEvent', eventId: id });
+        if (this.pendingHint) { const h = this.pendingHint; this.pendingHint = null; this.showHint(h.text, h.ms); }
       });
       wrap.appendChild(b);
     }
+    this.hideHint(); // r12 机缘卡在场提示不遮卡
     $('event-overlay').classList.add('on');
   }
 
@@ -2817,6 +2884,9 @@ export class Hud {
       }
       body.appendChild(div);
     };
+    // r12 去重复文案：铺子/收藏页按钮已写价与去向，说明里不再重复「或枢币铺子提前买」一行
+    const shortHow = (m: { how: { en: string; zh: string } }): string => L(m.how)
+      .replace(/\n或枢币铺子提前买$/, '').replace(/ — or buy early.*$/, '');
     const buyTag = (id: string, price: number | null):
       { tag: string; onTag?: () => void; disabled: boolean; ownedTag: boolean } => {
       if (owned.has(id)) return { tag: t('shopOwned'), disabled: true, ownedTag: true };
@@ -2860,7 +2930,7 @@ export class Hud {
       for (const m of META_CATALOG) {
         if (m.price === null || owned.has(m.id)) continue; // 功名册不卖；已入藏不复列
         const bt = buyTag(m.id, m.price);
-        row(itemImg(m.id), L(m.name), `${L(m.desc)}\n${L(m.how)}`,
+        row(itemImg(m.id), L(m.name), `${L(m.desc)}\n${shortHow(m)}`,
           bt.tag, true, bt.onTag, bt.disabled, bt.ownedTag);
       }
       if (!unownedBuyable) note(zh ? '能提前买的都已启封。' : 'Everything buyable is unlocked.');
@@ -2868,11 +2938,11 @@ export class Hud {
       // r6 去重：收藏只报进度 + 未收清单（功名归功名册页，购买归铺子页）
       const missing = META_CATALOG.filter((m) => !owned.has(m.id) && m.kind !== 'achievement');
       note(zh
-        ? `已收 ${collected}/${META_CATALOG.length} · 还差 ${META_CATALOG.length - collected} 件（功名见功名册页）`
+        ? `已收 ${collected}/${META_CATALOG.length} · 还差 ${META_CATALOG.length - collected} 件 · 点价去铺子（功名见功名册页）`
         : `Collected ${collected}/${META_CATALOG.length} · ${META_CATALOG.length - collected} to go (feats in Feats tab)`);
       for (const m of missing) {
-        row(itemImg(m.id), L(m.name), `${L(m.desc)}\n${L(m.how)}`,
-          m.price !== null ? (zh ? `${m.price} · 铺子` : `${m.price} · Shop`) : '—',
+        row(itemImg(m.id), L(m.name), `${L(m.desc)}\n${shortHow(m)}`,
+          m.price !== null ? (zh ? `${m.price}枢币` : `${m.price}c`) : '—',
           true, m.price !== null ? () => { this.codexTab = 'shop'; this.renderCodex(); } : undefined,
           m.price === null, false);
       }
@@ -2886,7 +2956,7 @@ export class Hud {
         row(td.asset, L(td.name),
           `${L(td.desc).replace('\n', getLanguage() === 'zh' ? '，' : ' ')}\n`
           + `${td.range[0] > 0 ? v('range', { n: fmtRange(td.range[0]) }) + ' · ' : ''}${L(td.specA)}/${L(td.specB)}`
-          + (isU ? '' : `\n${m ? L(m.how) : ''}`),
+          + (isU ? '' : `\n${m ? shortHow(m) : ''}`),
           isU ? `${td.costs[0]}${getLanguage() === 'zh' ? '金' : 'g'}` : bt!.tag, !isU, bt?.onTag, bt?.disabled ?? true, bt?.ownedTag);
       }
     } else if (this.codexTab === 'enemies') {
@@ -2905,7 +2975,7 @@ export class Hud {
         const m = metaItem(`relic:${r.id}`);
         if (!has) {
           const bt = buyTag(`relic:${r.id}`, m?.price ?? null);
-          row(itemImg(`relic:${r.id}`), L(r.name), `${L(r.desc)}\n${m ? L(m.how) : ''}`,
+          row(itemImg(`relic:${r.id}`), L(r.name), `${L(r.desc)}\n${m ? shortHow(m) : ''}`,
             bt.tag, true, bt.onTag, bt.disabled, bt.ownedTag);
           continue;
         }

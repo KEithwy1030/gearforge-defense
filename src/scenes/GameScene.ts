@@ -474,16 +474,6 @@ export class GameScene extends Phaser.Scene {
       // r9 门牌缩小并偏移到走廊外侧，不压路径与怪
       const labelX = this.portrait ? gateCx - this.cell * 1.02 : gateCx - this.cell * 0.7;
       const labelY = this.portrait ? gateCy - this.cell * 0.74 : gateCy - this.cell * 0.94;
-      if (!open) { // 锁图标：黄铜锁体+锁梁（不用 emoji），与门牌留一字空
-        const lx = labelX + this.cell * (this.portrait ? (getLanguage() === 'zh' ? 0.76 : 1.05) : 0.84);
-        const ly = labelY;
-        const lg = this.add.graphics();
-        lg.lineStyle(Math.max(2, this.cell * 0.055), 0xffd75d, 1)
-          .strokeRoundedRect(lx - this.cell * 0.09, ly - this.cell * 0.2, this.cell * 0.18, this.cell * 0.2, 5);
-        lg.fillStyle(0xd9a441, 1).fillRoundedRect(lx - this.cell * 0.14, ly - this.cell * 0.05, this.cell * 0.28, this.cell * 0.24, 4);
-        lg.fillStyle(0x2a1a08, 1).fillCircle(lx, ly + this.cell * 0.06, Math.max(2, this.cell * 0.045));
-        this.gateC.add(lg);
-      }
       const plaque = this.add.text(labelX, labelY,
         getLanguage() === 'zh' ? (open ? `${g === 'A' ? '甲' : '乙'}门开` : `${g === 'A' ? '甲' : '乙'}门`)
           : (open ? `Gate ${g === 'A' ? 'Jia' : 'Yi'} open` : `Gate ${g === 'A' ? 'Jia' : 'Yi'}`), {
@@ -497,6 +487,20 @@ export class GameScene extends Phaser.Scene {
         .strokeRoundedRect(labelX - plaque.width / 2, labelY - plaque.height / 2,
           plaque.width, plaque.height, 6);
       this.gateC.add([plaque, frame]);
+      if (!open) { // r12 锁图标按门牌实际宽度放右外侧+深底衬，全露不被门牌半遮
+        const lx = labelX + plaque.width / 2 + this.cell * 0.24;
+        const ly = labelY;
+        const lg = this.add.graphics();
+        lg.fillStyle(0x140c06, 0.94)
+          .fillRoundedRect(lx - this.cell * 0.21, ly - this.cell * 0.27, this.cell * 0.42, this.cell * 0.54, 6);
+        lg.lineStyle(1.5, 0xd9a441, 0.95)
+          .strokeRoundedRect(lx - this.cell * 0.21, ly - this.cell * 0.27, this.cell * 0.42, this.cell * 0.54, 6);
+        lg.lineStyle(Math.max(2, this.cell * 0.055), 0xffd75d, 1)
+          .strokeRoundedRect(lx - this.cell * 0.09, ly - this.cell * 0.2, this.cell * 0.18, this.cell * 0.2, 5);
+        lg.fillStyle(0xd9a441, 1).fillRoundedRect(lx - this.cell * 0.14, ly - this.cell * 0.05, this.cell * 0.28, this.cell * 0.24, 4);
+        lg.fillStyle(0x2a1a08, 1).fillCircle(lx, ly + this.cell * 0.06, Math.max(2, this.cell * 0.045));
+        this.gateC.add(lg);
+      }
     });
     const sparsePreview = this.preview; // r9 标题预览横竖屏都减塔位噪点与装饰
     const obstacleCells: [number, number][] = (!this.preview && this.sim?.state.obstacles?.length)

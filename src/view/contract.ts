@@ -341,15 +341,15 @@ export const ENEMIES: Record<EnemyKind, EnemyDisplay> = {
 // ---------------- 机缘牌（DESIGN 8.2） ----------------
 export interface EventCard { id: string; unlockRun: number; name: { en: string; zh: string }; gain: { en: string; zh: string }; cost: { en: string; zh: string } }
 export const EVENT_CARDS: EventCard[] = [
-  { id: 'scrapAuction', unlockRun: 0, name: { en: 'Scrap Auction', zh: '破损机件拍卖' }, gain: { en: '+150 gold now', zh: '立得150金' }, cost: { en: 'Next wave +15% HP', zh: '下一波怪气血多15%' } },
-  { id: 'apprentice', unlockRun: 0, name: { en: 'Apprentice', zh: '学徒工' }, gain: { en: 'Random tower +1 level free', zh: '随机1座塔不取分文升1级' }, cost: { en: 'Core -3 HP', zh: '机关枢气血-3' } },
-  { id: 'overchargedGrid', unlockRun: 0, name: { en: 'Thunder Array', zh: '雷符阵' }, gain: { en: 'Skill cooldowns -30% this run', zh: '本局绝技回气快30%' }, cost: { en: '2 random towers disabled 10s', zh: '随机2座塔瘫痪10秒' } },
-  { id: 'rustInfighting', unlockRun: 0, name: { en: 'Rust Infighting', zh: '锈甲潮内讧' }, gain: { en: 'Next wave enemies hurt each other', zh: '下一波敌人互相攻击' }, cost: { en: 'Next wave bounty -50%', zh: '下一波赏金少50%' } },
-  { id: 'shortcutCollapse', unlockRun: 0, name: { en: 'Shortcut Collapse', zh: '捷径塌方' }, gain: { en: '+200 gold now', zh: '立得200金' }, cost: { en: 'One shortcut gate seals forever', zh: '一扇捷径门永久关闭' } },
+  { id: 'scrapAuction', unlockRun: 0, name: { en: 'Scrap Auction', zh: '破损机件拍卖' }, gain: { en: '+150 gold now', zh: '立得150金' }, cost: { en: 'Next wave +15% HP', zh: '下波怪\n气血多15%' } },
+  { id: 'apprentice', unlockRun: 0, name: { en: 'Apprentice', zh: '学徒工' }, gain: { en: 'Random tower +1 level free', zh: '随机1座塔\n不取分文升1级' }, cost: { en: 'Core -3 HP', zh: '机关枢气血-3' } },
+  { id: 'overchargedGrid', unlockRun: 0, name: { en: 'Thunder Array', zh: '雷符阵' }, gain: { en: 'Skill cooldowns -30% this run', zh: '本局绝技回气快30%' }, cost: { en: '2 random towers disabled 10s', zh: '随机2座塔\n瘫痪10秒' } },
+  { id: 'rustInfighting', unlockRun: 0, name: { en: 'Rust Infighting', zh: '锈甲潮内讧' }, gain: { en: 'Next wave enemies hurt each other', zh: '下一波敌人互相攻击' }, cost: { en: 'Next wave bounty -50%', zh: '下波赏金\n少50%' } },
+  { id: 'shortcutCollapse', unlockRun: 0, name: { en: 'Shortcut Collapse', zh: '捷径塌方' }, gain: { en: '+200 gold now', zh: '立得200金' }, cost: { en: 'One shortcut gate seals forever', zh: '一扇捷径门\n永久封死' } },
   { id: 'heartgearResonance', unlockRun: 0, name: { en: 'Heartgear Resonance', zh: '机关枢共鸣' }, gain: { en: 'Core +3 HP', zh: '机关枢气血+3' }, cost: { en: 'Next wave +6 Runners', zh: '下一波多6只疾行傀儡' } },
-  { id: 'blackMarket', unlockRun: 6, name: { en: 'Black-Market Parts', zh: '黑市机件' }, gain: { en: 'Next specialization is free', zh: '下一座绝学不取分文' }, cost: { en: 'Sell refund drops to 40%', zh: '卖塔只返40%' } },
+  { id: 'blackMarket', unlockRun: 6, name: { en: 'Black-Market Parts', zh: '黑市机件' }, gain: { en: 'Next specialization is free', zh: '下一座绝学\n不取分文' }, cost: { en: 'Sell refund drops to 40%', zh: '卖塔只返40%' } },
   { id: 'doubleShift', unlockRun: 9, name: { en: 'Double Furnace', zh: '炉火双倍' }, gain: { en: 'Furnace output ×2', zh: '熔炉产出翻倍' }, cost: { en: 'Prep time drops to 8s', zh: '布防时间缩到8秒' } },
-  { id: 'kingsGaze', unlockRun: 12, name: { en: "The King's Gaze", zh: '锈甲王的注视' }, gain: { en: 'Bounty +20% this run', zh: '本局赏金多20%' }, cost: { en: 'Elites start next wave', zh: '精锐自下一波现身' } },
+  { id: 'kingsGaze', unlockRun: 12, name: { en: "The King's Gaze", zh: '锈甲王的注视' }, gain: { en: 'Bounty +20% this run', zh: '本局赏金多20%' }, cost: { en: 'Elites start next wave', zh: '精锐自下波\n现身' } },
 ];
 export const eventCard = (id: string): EventCard =>
   EVENT_CARDS.find((c) => c.id === id) ?? EVENT_CARDS[0];

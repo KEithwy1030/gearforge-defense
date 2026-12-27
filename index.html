@@ -23,7 +23,8 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;height:100%;overflow:hidden;font-family:var(--body);
     background:
-      url("assets/bg-ground.png") center/256px repeat,
+      linear-gradient(180deg,rgba(16,24,20,.38),rgba(16,24,20,.55)),
+      url("assets/bg-ground-seamless.webp") center/512px repeat,
       radial-gradient(90% 60% at 50% 42%,rgba(255,179,107,.22),transparent 60%),
       repeating-linear-gradient(0deg,rgba(246,236,215,.07) 0 2px,transparent 2px 64px),
       repeating-linear-gradient(90deg,rgba(246,236,215,.07) 0 2px,transparent 2px 64px),
@@ -82,7 +83,7 @@
   .gate-btn.urge{animation:gatePulse 1.1s ease-in-out infinite;border-color:var(--good)}
   @keyframes gatePulse{50%{box-shadow:0 0 16px rgba(255,215,93,.9);transform:scale(1.07)}}
   #next-wave-btn{pointer-events:auto;position:relative;z-index:16;font-size:19px;font-weight:900;color:#241a08;padding:14px 30px;border:none;
-    border-radius:999px;text-align:center;line-height:1.15;background:linear-gradient(180deg,var(--brass-hi),var(--brass));
+    border-radius:14px;text-align:center;line-height:1.15;background:linear-gradient(180deg,var(--brass-hi),var(--brass));
     box-shadow:0 4px 0 #6b4a12,0 10px 24px rgba(0,0,0,.5)}
   #next-wave-btn small{display:block;font-size:12px;font-weight:800}
   #next-wave-btn{transition:transform .22s}
@@ -157,10 +158,10 @@
   .game-title{font-family:var(--display);font-size:min(58px,12vw);line-height:1.05;margin:0;color:var(--brass-hi);
     text-shadow:0 0 26px rgba(217,164,65,.45),0 3px 0 #6b4a12,0 6px 14px rgba(0,0,0,.8)}
   .game-subtitle{color:var(--ink);font-weight:700;letter-spacing:.06em;margin:0;text-shadow:0 2px 8px #000}
-  .big-btn{font-size:22px;font-weight:900;color:#f6ecd7;padding:14px 46px;border:none;border-radius:999px;
+  .big-btn{font-size:22px;font-weight:900;color:#f6ecd7;padding:14px 46px;border:none;border-radius:14px;
     background:linear-gradient(180deg,#e0553a,#c8402a);box-shadow:0 4px 0 #7e2415,0 10px 24px rgba(0,0,0,.5)}
   .big-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #6b4a12}
-  .ghost-btn{font-size:16px;font-weight:700;padding:10px 24px;border-radius:999px;background:var(--panel);
+  .ghost-btn{font-size:16px;font-weight:700;padding:10px 24px;border-radius:14px;background:var(--panel);
     border:1px solid var(--panel-line)}
   .title-spacer{flex:1}
   .title-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}

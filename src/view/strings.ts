@@ -3,7 +3,7 @@ import { getLanguage } from '../i18n';
 
 const en = {
   loadingAssets: 'Preparing… {n}%',
-  tapPadHint: '★ Build on a glowing pad (Mortar + Crossbow), then hit Call Wave — wave 1 auto-starts in 15s (timer pauses while the build panel is open)!',
+  tapPadHint: '★ Build on a glowing tower shadow (Mortar + Crossbow), then hit Call Wave when ready — wave 1 has no countdown.',
   buildHere: 'Build here',
   notEnoughGold: 'Not enough gold',
   lockedAfterRuns: 'Unlocks after {n} runs',
@@ -36,16 +36,16 @@ const en = {
   gateClosedMsg: 'Shortcut closed',
   gateCooldown: 'Gate cooling down…',
   gateSealed: 'This gate is sealed for the run',
-  overload: 'Overload',
+  overload: 'Furnace Surge',
   arcStrike: 'Call Lightning',
   arcShort: 'Lightning',
   arcStrikeAim: 'Tap a spot to strike!',
-  overloadActive: 'OVERLOAD! All towers +150% fire rate — 10s!',
+  overloadActive: 'FURNACE SURGE! All towers +150% fire rate — 10s!',
   resonanceActive: 'RESONANCE CARD! All towers +80% damage — 12s, field slowed 35%!',
-  globalOcName: 'All-Tower +10%',
+  globalOcName: 'All-Tower Tempering',
   globalOcCost: '{n}g · stack {n2}',
   recommendedTag: 'Pick',
-  globalOcBought: 'All towers +10% damage, compounding (stack {n})!',
+  globalOcBought: 'All-Tower Tempering: all towers +10% damage (stack {n})!',
   enemiesLeft: '{n} left',
   bossHp: 'BOSS',
   leakMsg: 'The core takes {n} damage!',
@@ -57,10 +57,10 @@ const en = {
   airdrop: 'Supply drop +150g',
   airdropBtn: '补给150金 · 余{n}回',
   airdropTitle: 'Twice per run: watch a notice or invite a friend for +150 gold',
-  overchargeBtn: 'Overcharge · {n}g',
+  overchargeBtn: 'Tower Tempering · {n}g',
   overchargeDesc: '+20% power compounding, max 6 stacks<br>(now +{n}%)',
   heatZone: 'Hot hearth · +20% damage here',
-  goldOverflowHint: 'Gold sitting idle — ascend a specialized tower (560g), ⚙ All-Tower Overcharge, or Workshop: wager/plating/branch!',
+  goldOverflowHint: 'Gold sitting idle — ascend a specialized tower (560g), All-Tower Tempering, or Workshop: wager/plating/surge branch!',
   gateSealedMsg: 'The shortcut collapsed — that gate is sealed',
   airdropUsed: 'Supply drops used up this run',
   airdropGot: '+150 gold delivered!',
@@ -86,18 +86,18 @@ to upgrade. Level 3: pick a spec.
 Saved gold earns interest.
 • Gates cost 190g / 280g to open.
 More bounty, enemies shortcut.
-• Overload: fire 150% faster, 10s.
+• Furnace Surge: fire 150% faster, 10s.
 Resonance card: +80% damage, 12s.
 • First spec costs 25% price
 and grants a Resonance card.
-• Tower Overcharge from 30g,
-all-tower from 45g. Prices rise.
+• Tower Tempering from 30g,
+All-Tower Tempering from 45g.
 • Workshop: wager 90g, plating 190g,
-overload branch 160g.
+surge branch 160g.
 • Ascend a spec tower for 560g,
 at most 2 per run.
-• Wave 1 auto-starts after 15s.
-Timer pauses while building.`,
+• Wave 1 prep has no countdown.
+Build first, call when ready.`,
   pauseTitle: 'Paused',
   speedBtn: '{n}×',
   storySkip: 'Tap to continue',
@@ -147,11 +147,11 @@ Timer pauses while building.`,
   platingName: 'Core Plating · max +4 / heal +3',
   platingDesc: 'Core max +4, heal +3 now, from 190g, max 8 stacks, price rises. Survival vs firepower.',
   platingBought: 'Core plating fitted! Core {n}/{n2}',
-  branchDurationName: 'Overload: Long Burn',
-  branchDurationDesc: 'Furnace Overload lasts 16s instead of 10s. One-time, permanent branch.',
-  branchRapidName: 'Overload: Rapid Cycle',
-  branchRapidDesc: 'Furnace Overload cooldown 90s → 45s. One-time, permanent branch.',
-  branchChosen: 'Overload branch locked in!',
+  branchDurationName: 'Surge Branch: Long Burn',
+  branchDurationDesc: 'Furnace Surge lasts 16s instead of 10s. One-time, permanent branch.',
+  branchRapidName: 'Surge Branch: Rapid Cycle',
+  branchRapidDesc: 'Furnace Surge cooldown 90s → 45s. One-time, permanent branch.',
+  branchChosen: 'Surge Branch locked in!',
   branchDone: 'Branch chosen',
   wagerName: 'Bounty Wager',
   wagerDesc: 'Prep only: pay 90g, next wave enemies +22% HP but bounty x1.55.',
@@ -159,7 +159,7 @@ Timer pauses while building.`,
   wagerActive: 'Wager active',
   resonanceArmedChip: '⚡ Resonance card ready — tap to play (12s)',
   resonanceArmed: 'Resonance card in hand! Tap it: +80% damage for 12s + 35% field slow. Save it for deep pressure!',
-  firstRunHint: 'First run: dense first waves, core +5, +40 gold, first spec 75% off, Overload recharges fast — fire it into the swarm! Wave 1 auto-starts in 15s.',
+  firstRunHint: 'First run: dense first waves, core +5, +40 gold, first spec 75% off, Furnace Surge recharges fast. Wave 1 prep has no countdown.',
   firstRunSupplyMsg: 'First-run supply +{n}g!',
   dockBuild: 'Build tower',
   dockUpgrade: 'Upgrade tower',
@@ -177,15 +177,15 @@ Timer pauses while building.`,
   goldBuyBuild: 'tower {n}g',
   goldBuyUpgrade: 'upgrade {n}g',
   goldBuySpec: 'spec {n}g',
-  goldBuyGlobal: 'all +10% {n}g',
+  goldBuyGlobal: 'tempering {n}g',
   goldBuyWorkshop: 'workshop from 90g',
   coachUpgradeTitle: 'Upgrade beats building more!',
   coachUpgradeBody: 'Tap your {name} and hit Upgrade ({c}g) — Level 3 unlocks a specialization that changes how it fights, plus a Resonance card.',
   coachGoUpgrade: 'Upgrade now',
   coachSkip: 'Skip',
   coachSkillTitle: 'Your skill is ready!',
-  coachSkillBody: 'Furnace Overload: every tower fires +150% faster for 10s. Fire it into the swarm — kills recharge it.',
-  coachGoSkill: 'Fire Overload',
+  coachSkillBody: 'Furnace Surge is the timed skill: every tower fires +150% faster for 10s. Fire it into the swarm — kills recharge it.',
+  coachGoSkill: 'Fire Surge',
   coachSpecTitle: 'Specialization unlocked!',
   coachSpecBody: '{name} reached level 3. Pick one of two specializations — it changes the rules, and your first pick grants a Resonance card: tap it for +80% damage, 12s.',
   coachGoSpec: 'Choose spec',
@@ -195,7 +195,7 @@ Timer pauses while building.`,
   towerPath: 'Path: level 1 → 2 → 3 → Spec {a} / {b} → Ascend to level 5 (560g)',
   buildSheetGoldNote: 'Gold also upgrades towers — tap a built tower to upgrade, specialize, then ascend to level 5',
   unlockShowcase: 'New unlock!',
-  sinkHint: 'Surplus gold — ascend a specialized tower (560g) or open the Workshop: wager 90g / plating from 190g / branch 160g.',
+  sinkHint: 'Surplus gold — ascend a specialized tower (560g) or open the Workshop: wager 90g / plating from 190g / surge branch 160g.',
   evolveBtn: '⬆ Ascend to level 5 · {n}g',
   evolveTag: 'ASCENDED · LEVEL 5',
   evolveCapReached: 'Ascension cap reached (2 per run)',
@@ -204,7 +204,7 @@ Timer pauses while building.`,
   evolveReady: 'Ascension ready: {name} {cost}g — tap!',
   towerEvolvedMsg: '{name} ascended to level 5!',
   goldBuyEvolve: 'ascend {n}g',
-  overchargeMax: 'Overcharge MAX',
+  overchargeMax: 'Tower Tempering MAX',
   statEvolutions: 'Ascensions',
 } as const;
 
@@ -212,7 +212,7 @@ export type ViewKey = keyof typeof en;
 
 const zh: Record<ViewKey, string> = {
   loadingAssets: '备战中 · 已备{n}%',
-  tapPadHint: '在发光位建塔（霹雳炮加连弩），再点召唤开波。第1波15秒后自动召唤，建塔牌面打开时计时暂歇。',
+  tapPadHint: '点发光塔影建塔（霹雳炮加连弩），建好再召唤。第1波布防不倒计时。',
   buildHere: '在此营造',
   notEnoughGold: '金币不够',
   lockedAfterRuns: '打满{n}局启封',
@@ -245,16 +245,16 @@ const zh: Record<ViewKey, string> = {
   gateClosedMsg: '捷径已关',
   gateCooldown: '捷径门回气中…',
   gateSealed: '这扇门本局已永久关闭',
-  overload: '炉火催发',
+  overload: '炉火疾驰',
   arcStrike: '引雷诀',
   arcShort: '雷符',
   arcStrikeAim: '点选落点打击！',
-  overloadActive: '全塔催发！出手快150% · 10秒',
+  overloadActive: '炉火疾驰！出手快150% · 10秒',
   resonanceActive: '共鸣牌！杀伤+80% · 12秒 · 怪慢35%',
-  globalOcName: '全塔催发',
+  globalOcName: '全塔淬火',
   globalOcCost: '{n}金 · {n2}层',
   recommendedTag: '掌柜荐',
-  globalOcBought: '全塔杀伤再涨10%，利滚利叠到第 {n} 层！',
+  globalOcBought: '全塔淬火：全塔杀伤再涨10%，叠到第 {n} 层！',
   enemiesLeft: '剩余 {n}',
   bossHp: '首领',
   leakMsg: '机关枢受了 {n} 点杀伤！',
@@ -266,10 +266,10 @@ const zh: Record<ViewKey, string> = {
   airdrop: '天降补给150金',
   airdropBtn: '补给150金 · 余{n}回',
   airdropTitle: '每局2次请人援手：看完一则广告，或分享给朋友，得150金（没看完/取消不发）',
-  overchargeBtn: '催发 · {n} 金',
+  overchargeBtn: '单塔淬锋 · {n} 金',
   overchargeDesc: '每层+20%，最多6层<br>已涨{n}%',
   heatZone: '旺火地 · 杀伤涨20%',
-  goldOverflowHint: '金币在闲置——升格1座绝学塔（560金），或点全塔催发、进工坊押注、装护甲、择岔路！',
+  goldOverflowHint: '金币在闲置——升格1座绝学塔（560金），或点全塔淬火、进工坊押注、装护甲、择炉火岔路！',
   gateSealedMsg: '捷径塌方——这扇门本局封死了',
   airdropUsed: '补给本局已用完',
   airdropGot: '补给150金送达！',
@@ -295,11 +295,11 @@ const zh: Record<ViewKey, string> = {
 留金生利：100金+2，至多+10。
 • 甲门190金，乙门280金。
 赏金更多，怪抄近道。关门免费。
-• 绝技牌随时放：炉火催发快150%，
+• 绝技牌随时放：炉火疾驰快150%，
 持续10秒；绝学是塔3级选的专精；
 共鸣牌是绝学送的翻盘牌，
 杀伤+80%，持续12秒、怪慢35%，
-存2张；催发是花金币给塔增伤加速。
+存2张；淬火、淬锋是花金币永久增伤。
 • 第1座绝学只收25%价，
 还送共鸣牌。清完10、16波也送。
 • 枢币是局外钱：收局得枢币，
@@ -307,15 +307,15 @@ const zh: Record<ViewKey, string> = {
 机关枢是棋盘右下
 那座红灯楼，怪打它，
 气血归零就输，别混。
-• 单塔催发30金起，
-全塔催发45金起，越买越贵。
+• 单塔淬锋30金起，
+全塔淬火45金起，越买越贵。
 • 工坊押注90金：怪更硬，
 赏金+55%。护甲190金起：
 上限+4、回3点。岔路160金。
 • 绝学塔560金升格5级，
 每局至多2座，打法也会变。
-• 第1波15秒后自动召唤。
-建塔时计时停住。`,
+• 第1波布防不倒计时。
+建好再点召唤。`,
   pauseTitle: '暂歇中',
   speedBtn: '{n}×',
   storySkip: '点按续看',
@@ -365,11 +365,11 @@ const zh: Record<ViewKey, string> = {
   platingName: '机关枢护甲',
   platingDesc: '上限+4，眼下回3点。\n190金起，最多8层。',
   platingBought: '机关枢护甲装好！机关枢 {n}/{n2}',
-  branchDurationName: '催发岔路：长燃',
-  branchDurationDesc: '催发时长10秒→16秒。\n选定不改。',
-  branchRapidName: '催发岔路：速转',
-  branchRapidDesc: '催发回气90秒减至45秒。\n选定不改。',
-  branchChosen: '催发岔路已定型！',
+  branchDurationName: '炉火岔路：长燃',
+  branchDurationDesc: '炉火疾驰10秒→16秒。\n选定不改。',
+  branchRapidName: '炉火岔路：速转',
+  branchRapidDesc: '炉火疾驰回气90秒减至45秒。\n选定不改。',
+  branchChosen: '炉火岔路已定型！',
   branchDone: '岔路已定',
   wagerName: '赏金押注',
   wagerDesc: '押90金：下波怪气血+22%，\n赏金+55%。',
@@ -377,7 +377,7 @@ const zh: Record<ViewKey, string> = {
   wagerActive: '本波已押注',
   resonanceArmedChip: '共鸣牌在手——点我打出（12秒）',
   resonanceArmed: '共鸣牌到手！自己点牌：全塔杀伤涨80%，持续12秒，怪先慢35%。被压时再打！',
-  firstRunHint: '首局：前3波怪潮加密、机关枢+5、开局多40金、第1座绝学25%价、炉火催发转得快——往怪堆里开！第1波15秒后自动召唤。',
+  firstRunHint: '首局：前3波怪潮加密、机关枢+5、开局多40金、第1座绝学25%价、炉火疾驰转得快。第1波布防不倒计时。',
   firstRunSupplyMsg: '首局补给 +{n} 金！',
   dockBuild: '建塔',
   dockUpgrade: '进阶塔',
@@ -395,15 +395,15 @@ const zh: Record<ViewKey, string> = {
   goldBuyBuild: '建塔{n}金',
   goldBuyUpgrade: '进阶{n}金',
   goldBuySpec: '绝学{n}金',
-  goldBuyGlobal: '全塔杀伤涨10%{n}金',
+  goldBuyGlobal: '全塔淬火{n}金',
   goldBuyWorkshop: '工坊90金起',
   coachUpgradeTitle: '进阶更划算！',
   coachUpgradeBody: '点{name}，再点「进阶」{c}金。升到3级选绝学，还发共鸣牌。',
   coachGoUpgrade: '去进阶',
   coachSkip: '略过',
   coachSkillTitle: '绝技已备了！',
-  coachSkillBody: '炉火催发是绝技牌：出手快150%，持续10秒。往怪堆里开，斩敌加快回气。',
-  coachGoSkill: '开催发',
+  coachSkillBody: '炉火疾驰是限时绝技牌：出手快150%，持续10秒。往怪堆里开，斩敌加快回气。',
+  coachGoSkill: '开疾驰',
   coachSpecTitle: '绝学启封！',
   coachSpecBody: '{name}已到3级，绝学2选1。第1座还发共鸣牌：杀伤+80%，持续12秒。',
   coachGoSpec: '去择绝学',
@@ -413,7 +413,7 @@ const zh: Record<ViewKey, string> = {
   towerPath: '进境：1级→2级→3级→绝学 {a} / {b}\n升格5级 · 560金',
   buildSheetGoldNote: '金币还能进阶：点已建的塔可进阶、择绝学、再升格到5级',
   unlockShowcase: '新启封！',
-  sinkHint: '金币有富余——升格1座绝学塔（560金），或进工坊：押注90金、护甲190金起、催发岔路160金。',
+  sinkHint: '金币有富余——升格1座绝学塔（560金），或进工坊：押注90金、护甲190金起、炉火岔路160金。',
   evolveBtn: '⬆ 升格5级 · {n} 金',
   evolveTag: '已升格5级',
   evolveCapReached: '本局升格名额已用完（至多2座）',
@@ -422,7 +422,7 @@ const zh: Record<ViewKey, string> = {
   evolveReady: '可以升格了：{name} {cost}金——点我！',
   towerEvolvedMsg: '{name}升格到5级！',
   goldBuyEvolve: '升格{n}金',
-  overchargeMax: '催发已满层',
+  overchargeMax: '单塔淬锋已满层',
   statEvolutions: '升格次数',
 };
 

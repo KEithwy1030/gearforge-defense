@@ -193,13 +193,13 @@ function refreshTexts(): void {
     $('mode-label').textContent = zhLbl ? '局式' : 'Mode';
     $('codex-label').textContent = zhLbl ? '图鉴' : 'Codex';
     $('howto-label').textContent = zhLbl ? '须知' : 'How to';
-    $('settings-label').innerHTML = zhLbl ? '调理<small>设置</small>' : 'Settings';
+    $('settings-label').textContent = zhLbl ? '调理' : 'Settings';
   }
   { // r7 须知：按条目切分（条内手动断行保留、词组不拆），每行配语义图标，前4条直显、其余折叠
     const raw = v('howtoBody');
     const hero = raw.split('\n')[0] ?? '';
     const body = raw.split('•').slice(1).map((x) => x.trim()).filter(Boolean);
-    // 语义图标（SVG，不重复灯笼）：建塔锤/利钱币/捷径门/催发火+共鸣铃/绝学卷/催发层齿轮/押注骰/升格晶/计时钟
+    // 语义图标（SVG，不重复灯笼）：建塔锤/利钱币/捷径门/疾驰火+共鸣铃/绝学卷/淬火层齿轮/押注骰/升格晶/计时钟
     const icons = ['hammer', 'coin', 'gate', 'flamebell', 'scroll', 'gears', 'dice', 'crystal', 'clock'];
     const row = (line: string, i: number) =>
       `<div class="howto-row"><span class="howto-ic howto-ic-${icons[i] ?? 'scroll'}" aria-hidden="true"></span>`
@@ -249,6 +249,8 @@ window.addEventListener('pointerdown', () => audio.unlock());
 function renderModeRow(): void {
   const wrap = $('mode-row');
   wrap.innerHTML = '';
+  const section = (zh: string, en: string) => { const h=document.createElement('div'); h.className='mode-section'; h.textContent=getLanguage()==='zh'?zh:en; wrap.appendChild(h); };
+  section('局式','Mode');
   const modes: { id: Mode; label: string; unlockId: string | null }[] = [
     { id: 'normal', label: v('normalMode'), unlockId: null },
     { id: 'daily', label: v('dailySeed'), unlockId: 'mode:dailySeed' },
@@ -261,7 +263,7 @@ function renderModeRow(): void {
     const b = document.createElement('button');
     b.className = `mode-btn${selectedMode === m.id ? ' sel' : ''}${locked ? ' locked' : ''}`;
     const mItem = m.unlockId ? metaItem(m.unlockId) : undefined;
-    b.innerHTML = `<span class="mode-main">${locked ? '<span class="gf-ic gf-ic-lock"></span>' : ''}${m.label}</span>`
+    b.innerHTML = `<span class="mode-main">${locked ? '<span class="gf-ic gf-ic-lock"></span>' : selectedMode===m.id ? '<span class="mode-check">选</span>' : ''}${m.label}</span>`
       + (locked && mItem?.price ? `<span class="mode-sub">${mItem.price}${getLanguage() === 'zh' ? '枢币' : ' coins'}</span>` : '');
     if (locked) b.setAttribute('aria-disabled', 'true'); // r7 锁定可点：抖动+启封条件
     b.addEventListener('click', () => {
@@ -276,6 +278,7 @@ function renderModeRow(): void {
     });
     wrap.appendChild(b);
   }
+  section('舆图','Map');
   const maps: { id: RunConfig['mapId']; label: string; unlockId: string | null }[] = [
     { id: 'sCurve', label: getLanguage() === 'zh' ? '曲水工坊' : 'S-Curve', unlockId: null },
     { id: 'twinFoundry', label: getLanguage() === 'zh' ? '双熔炉' : 'Twin Foundry', unlockId: 'map:twinFoundry' },
@@ -289,7 +292,7 @@ function renderModeRow(): void {
     // 锁定舆图也展示：启封条件 + 铺子提前价（价格独立一行），点击直达铺子；锁定态统一灰
     const item = m.unlockId ? metaItem(m.unlockId) : undefined;
     b.innerHTML = `<span class="mode-main">${locked
-        ? '<span class="gf-ic gf-ic-lock"></span>' : '<span class="gf-ic gf-ic-map"></span>'}${m.label}</span>`
+        ? '<span class="gf-ic gf-ic-lock"></span>' : selectedMap===m.id ? '<span class="mode-check">选</span>' : '<span class="gf-ic gf-ic-map"></span>'}${m.label}</span>`
       + (locked ? `<span class="mode-sub">${item?.price ?? ''}${getLanguage() === 'zh' ? '枢币' : ' coins'}</span>` : '');
     b.title = locked && item ? L(item.how) : m.label;
     b.addEventListener('click', () => {
@@ -305,6 +308,7 @@ function renderModeRow(): void {
     });
     wrap.appendChild(b);
   }
+  section('铭纹','Affixes');
   // 挑战铭纹开关：启封后可多选叠加（移速/精锐换赏金），未启封锁定展示
   const affixes = [
     { id: 'affixSwift', label: getLanguage() === 'zh' ? '疾风锈甲潮' : 'Swift Rust',
@@ -318,7 +322,7 @@ function renderModeRow(): void {
     const b = document.createElement('button');
     b.className = `mode-btn affix-btn${selectedAffixes.has(a.id) ? ' sel' : ''}${locked ? ' locked' : ''}`;
     b.dataset.affix = a.id;
-    b.innerHTML = `<span class="mode-main">${locked ? '<span class="gf-ic gf-ic-lock"></span>' : ''}${a.label}</span>`
+    b.innerHTML = `<span class="mode-main">${locked ? '<span class="gf-ic gf-ic-lock"></span>' : selectedAffixes.has(a.id) ? '<span class="mode-check">选</span>' : ''}${a.label}</span>`
       + `<span class="mode-sub">${a.sub}</span>`;
     if (locked) b.setAttribute('aria-disabled', 'true');
     b.addEventListener('click', () => {
@@ -507,9 +511,10 @@ function handleRunEnd(won: boolean, state: SimState): void {
       <span>${v('statInterest')}<b>${Math.floor(stats.interestTotal)}</b></span>
       <span>${v('statEvolutions')}<b>${stats.evolutionsBought ?? 0}</b></span>
       <span>${v('statTime')}<b>${mins}:${String(secs).padStart(2, '0')}</b></span>
+      <span>${getLanguage() === 'zh' ? '到达波次' : 'Wave reached'}<b>${wave}</b></span>
     </div>
     ${leaked ? `<div>${v('leakedWhat')}: ${leaked}</div>` : ''}
-    <div>⚙ ${t('coresBreakdown', {
+    <div class="cores-line">⚙ ${t('coresBreakdown', {
       a: battleCores, g: leftoverGold, b: goldCores, cap: LEFTOVER_CORE_CAP,
       ach: achievementCores > 0 ? t('coresAchPart', { n: achievementCores }) : '',
       total: coresEarnedThisRun,

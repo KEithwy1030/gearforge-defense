@@ -150,7 +150,7 @@ export type PlayerAction =
   | { type: 'grantAirdrop' }
   | { type: 'overcharge'; towerId: number }
   | { type: 'overchargeAll' }
-  /** 工坊出口：机关枢护甲（上限+4/回复+3，上限 8 层）/ 催发岔路2选1 / 赏金押注。 */
+  /** 工坊出口：机关枢护甲（上限+4/回复+3，上限 8 层）/ 炉火岔路2选1 / 赏金押注。 */
   | { type: 'buyCorePlating' }
   | { type: 'chooseOverloadBranch'; branch: 'duration' | 'rapid' }
   | { type: 'placeWager' }

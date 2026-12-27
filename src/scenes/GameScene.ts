@@ -488,9 +488,9 @@ export class GameScene extends Phaser.Scene {
         getLanguage() === 'zh' ? (open ? `${g === 'A' ? '甲' : '乙'}门开` : `${g === 'A' ? '甲' : '乙'}门`)
           : (open ? `Gate ${g === 'A' ? 'Jia' : 'Yi'} open` : `Gate ${g === 'A' ? 'Jia' : 'Yi'}`), {
           fontFamily: '"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
-          fontSize: `${Math.max(13, this.cell * 0.3)}px`,
-          fontStyle: '900', color: open ? '#ffd75d' : '#fff3d6', stroke: '#14100c', strokeThickness: 4,
-          backgroundColor: 'rgba(20,12,6,.92)', padding: { x: 7, y: 3 },
+          fontSize: `${Math.max(16, this.cell * 0.38)}px`,
+          fontStyle: '900', color: open ? '#ffd75d' : '#fff3d6', stroke: '#14100c', strokeThickness: 2,
+          backgroundColor: 'rgba(20,12,6,.94)', padding: { x: 10, y: 5 },
         }).setOrigin(0.5);
       const frame = this.add.graphics();
       frame.lineStyle(2, 0xd9a441, 0.95)
@@ -511,18 +511,12 @@ export class GameScene extends Phaser.Scene {
         if (sparsePreview && (c * 3 + r * 5) % 6 !== 0) continue; // r9 预览只留六分之一塔位格
         const dc = this.portrait ? r : c, dr = this.portrait ? c : r;
         const x0 = dc * this.cell, y0 = dr * this.cell, m = this.cell * 0.09, L = this.cell * 0.2;
-        padG.fillStyle(0xffd75d, 0.13).fillRoundedRect(x0 + m, y0 + m, this.cell - m * 2, this.cell - m * 2, 7);
-        // 营造位古风标记：回纹方印 + 四角铜钉（不用瞄准环/十字）
+        padG.fillStyle(0x2e4038, 0.55).fillRoundedRect(x0 + m, y0 + m, this.cell - m * 2, this.cell - m * 2, 7);
+        padG.lineStyle(1.4, 0xd9a441, 0.34).strokeRoundedRect(x0 + m, y0 + m, this.cell - m * 2, this.cell - m * 2, 7);
         const scx = x0 + this.cell / 2, scy = y0 + this.cell / 2;
-        padG.fillStyle(0x241708, 0.34).fillEllipse(scx, scy + this.cell * 0.16, this.cell * 0.8, this.cell * 0.42);
-        const hw = this.cell * 0.27;
-        padG.lineStyle(Math.max(1.8, this.cell * 0.035), 0xd9a441, 0.5);
-        const hui: [number, number][] = [[-hw, hw], [-hw, -hw], [hw, -hw], [hw, hw], [-hw * 0.45, hw], [-hw * 0.45, -hw * 0.42], [hw * 0.42, -hw * 0.42], [hw * 0.42, hw * 0.4], [-hw * 0.05, hw * 0.4]];
-        for (let i = 1; i < hui.length; i++) {
-          padG.lineBetween(scx + hui[i - 1][0], scy + hui[i - 1][1], scx + hui[i][0], scy + hui[i][1]);
-        }
-        padG.fillStyle(0xc8402a, 0.75).fillCircle(scx, scy, Math.max(2, this.cell * 0.04));
-        padG.lineStyle(Math.max(2, this.cell * 0.045), 0xe8bc5e, 0.85);
+        padG.fillStyle(0x241708, 0.14).fillEllipse(scx, scy + this.cell * 0.2, this.cell * 0.52, this.cell * 0.22);
+        
+        padG.lineStyle(Math.max(2.2, this.cell * 0.055), 0xe8bc5e, 0.95);
         for (const [cx2, cy2, sx, sy] of [[x0 + m, y0 + m, 1, 1], [x0 + this.cell - m, y0 + m, -1, 1], [x0 + m, y0 + this.cell - m, 1, -1], [x0 + this.cell - m, y0 + this.cell - m, -1, -1]] as const) {
           padG.lineBetween(cx2, cy2, cx2 + sx * L, cy2);
           padG.lineBetween(cx2, cy2, cx2, cy2 + sy * L);
@@ -558,30 +552,30 @@ export class GameScene extends Phaser.Scene {
     const wmG = this.add.graphics();
     for (let c = 0; c < COLS && !sparsePreview; c++) {
       for (let r = 0; r < ROWS; r++) {
-        if (paths.has(`${c},${r}`)) continue;
+        if (paths.has(`${c},${r}`) || isBuildable(c, r)) continue;
         const x = this.px(c, r), y = this.py(c, r);
         const hash = (c * 31 + r * 17) % 5;
         // 每格铆钉+钢板接缝，先把暗空填满（路径格不画，保可读性）
-        wmG.fillStyle(0xffe9b0, 0.28);
+        wmG.fillStyle(0xffe9b0, 0.12);
         for (const [ox2, oy2] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]] as const) {
           wmG.fillCircle(x + ox2 * this.cell, y + oy2 * this.cell, Math.max(1.6, this.cell * 0.032));
         }
         if (hash === 0) { // 齿轮水印
-          wmG.lineStyle(2, 0xe8bc5e, 0.3).strokeCircle(x, y, this.cell * 0.31);
-          wmG.lineStyle(2, 0xe8bc5e, 0.22).strokeCircle(x, y, this.cell * 0.18);
+          wmG.lineStyle(2, 0xe8bc5e, 0.13).strokeCircle(x, y, this.cell * 0.31);
+          wmG.lineStyle(2, 0xe8bc5e, 0.1).strokeCircle(x, y, this.cell * 0.18);
           for (let k2 = 0; k2 < 8; k2++) {
             const ang = k2 * Math.PI / 4 + (c + r) * 0.2;
-            wmG.fillStyle(0xe8bc5e, 0.3).fillCircle(x + Math.cos(ang) * this.cell * 0.31, y + Math.sin(ang) * this.cell * 0.31, 2.4);
+            wmG.fillStyle(0xe8bc5e, 0.13).fillCircle(x + Math.cos(ang) * this.cell * 0.31, y + Math.sin(ang) * this.cell * 0.31, 2.4);
           }
         } else if (hash === 1) { // 管线槽
-          wmG.lineStyle(Math.max(2, this.cell * 0.05), 0x8a6a44, 0.4)
+          wmG.lineStyle(Math.max(2, this.cell * 0.05), 0x8a6a44, 0.18)
             .lineBetween(x - this.cell * 0.42, y + this.cell * 0.28, x + this.cell * 0.42, y + this.cell * 0.28);
-          wmG.fillStyle(0xffc85e, 0.35).fillCircle(x, y + this.cell * 0.28, Math.max(2, this.cell * 0.05));
+          wmG.fillStyle(0xffc85e, 0.16).fillCircle(x, y + this.cell * 0.28, Math.max(2, this.cell * 0.05));
         } else if (hash === 2) { // 暖色地灯点
-          wmG.fillStyle(0xffb36b, 0.16).fillCircle(x, y, this.cell * 0.34);
-          wmG.fillStyle(0xffd75d, 0.5).fillCircle(x, y, Math.max(2, this.cell * 0.055));
+          wmG.fillStyle(0xffb36b, 0.07).fillCircle(x, y, this.cell * 0.34);
+          wmG.fillStyle(0xffd75d, 0.22).fillCircle(x, y, Math.max(2, this.cell * 0.055));
         } else if (hash === 3) { // 斜纹钢板
-          wmG.lineStyle(2, 0xd9a441, 0.2);
+          wmG.lineStyle(2, 0xd9a441, 0.09);
           for (let k2 = -1; k2 <= 1; k2++) {
             wmG.lineBetween(x - this.cell * 0.34, y + k2 * this.cell * 0.2 + this.cell * 0.14,
               x + this.cell * 0.34, y + k2 * this.cell * 0.2 - this.cell * 0.14);
@@ -593,7 +587,7 @@ export class GameScene extends Phaser.Scene {
     // 散布小齿轮地贴（空营造格，低透明不冒充塔）
     for (let c = 0; c < COLS && !sparsePreview; c++) for (let r = 0; r < ROWS; r++) {
       if (!isBuildable(c, r) || obstacleSet.has(`${c},${r}`) || paths.has(`${c},${r}`)) continue;
-      if ((c * 13 + r * 7) % 3 !== 0) continue;
+      if (true) continue; // r11 装饰移出可建区
       bake.add(this.add.image(this.px(c, r), this.py(c, r), 'decor-gears')
         .setDisplaySize(this.cell * 0.88, this.cell * 0.88)
         .setTint(0xd9a441).setAlpha(0.34).setRotation((c * 7 + r * 3) % 6));
@@ -612,8 +606,8 @@ export class GameScene extends Phaser.Scene {
       const isPipe = decorAssets[i % 4] === 'decor-pipe';
       bake.add(this.add.image(this.px(c, r), this.py(c, r) + this.cell * 0.38, decorAssets[i % 4])
         .setOrigin(0.5, 1)
-        .setDisplaySize(this.cell * (isPipe ? 0.92 : 1.12), this.cell * (isPipe ? 0.66 : 1.12))
-        .setTint(isPipe ? 0xa89070 : decorAssets[i % 4] === 'decor-crates' ? 0xbfae94 : 0xe6d0a8).setAlpha(isPipe ? 0.85 : 1));
+        .setDisplaySize(this.cell * (isPipe ? 0.8 : 0.92), this.cell * (isPipe ? 0.58 : 0.92))
+        .setTint(isPipe ? 0xa89070 : decorAssets[i % 4] === 'decor-crates' ? 0xbfae94 : 0xe6d0a8).setAlpha(isPipe ? 0.7 : 0.82));
       if (i % 4 === 3) {
         bake.add(this.add.image(this.px(c, r), this.py(c, r) - this.cell * 0.25, 'fx-glow')
           .setDisplaySize(this.cell * 2.6, this.cell * 2.6).setTint(0xffb36b).setAlpha(0.32)
@@ -691,17 +685,13 @@ export class GameScene extends Phaser.Scene {
           g.lineBetween(cx3, cy3, cx3 - sx2 * this.cell * 0.3, cy3);
           g.lineBetween(cx3, cy3, cx3, cy3 - sy2 * this.cell * 0.3);
         }
-        g.lineStyle(2, 0xc8402a, 0.95);
-        const dd = this.cell * 0.2;
-        g.lineBetween(x, y - dd, x + dd, y); g.lineBetween(x + dd, y, x, y + dd);
-        g.lineBetween(x, y + dd, x - dd, y); g.lineBetween(x - dd, y, x, y - dd);
         this.staticC.add(g); this.ghostRings.push(g);
         const glow = this.add.image(x, y, 'fx-glow').setDisplaySize(this.cell * 2.1, this.cell * 2.1)
           .setTint(0xffc85e).setAlpha(primary ? 0.55 : 0.16).setBlendMode(Phaser.BlendModes.ADD);
         this.staticC.add(glow);
         const ghost = this.add.sprite(x, y + this.cell * 0.36, towerDisplay(kind).asset)
           .setOrigin(0.5, 1).setDisplaySize(this.cell * 1.3, this.cell * 1.3)
-          .setTint(0xffd75d).setAlpha(primary ? 0.62 : 0.3);
+          .setTint(0xffd75d).setAlpha(primary ? 0.58 : 0.42);
         this.staticC.add(ghost);
         // 弹跳箭头（主推荐位）
         const arrow = this.add.graphics();
@@ -711,10 +701,9 @@ export class GameScene extends Phaser.Scene {
         arrow.fillTriangle(x - aw / 2, ay, x + aw / 2, ay, x, ay + ah);
         arrow.strokeTriangle(x - aw / 2, ay, x + aw / 2, ay, x, ay + ah);
         this.staticC.add(arrow);
-        const star = this.add.image(x, y + this.cell * 0.52, 'particle-star')
-          .setDisplaySize(this.cell * 0.42, this.cell * 0.42).setTint(0xffd75d);
-        this.staticC.add(star);
-        this.tweens.add({ targets: [g, glow, ghost], alpha: primary ? 0.5 : 0.22, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        
+        this.tweens.add({ targets: [g, glow], alpha: primary ? 0.72 : 0.45, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: ghost, alpha: primary ? 0.42 : 0.3, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         this.tweens.add({ targets: arrow, y: this.cell * 0.16, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         primary = false;
       }
@@ -724,11 +713,12 @@ export class GameScene extends Phaser.Scene {
   /** 塔顶形状签：四塔轮廓靠形状分（双弩横臂/炮口圆/冰晶菱/雷符竖牌），不只靠颜色。 */
   private towerMark(kind: TowerKind): Phaser.GameObjects.Graphics {
     const g = this.add.graphics();
-    const u = this.cell / 36; // r9 武器签放大
-    const y = -this.cell * 1.34;
-    const x0 = -this.cell * 0.4; // r9 徽章移开图身，挂左上
-    g.fillStyle(0x241708, 0.9).fillCircle(x0, y, 13.5 * u);
-    g.lineStyle(2 * u, 0xd9a441, 0.95).strokeCircle(x0, y, 13.5 * u);
+    const u = this.cell / 44;
+    const y = -this.cell * 1.28;
+    const x0 = -this.cell * 0.44; // r9 徽章移开图身，挂左上
+    g.fillStyle(0x241708, 0.92).fillRoundedRect(x0 - 13.5 * u, y - 13.5 * u, 27 * u, 27 * u, 4 * u);
+    g.lineStyle(2 * u, 0xd9a441, 0.98).strokeRoundedRect(x0 - 13.5 * u, y - 13.5 * u, 27 * u, 27 * u, 4 * u);
+    g.lineStyle(1.2 * u, 0xffe9b0, 0.55).strokeRoundedRect(x0 - 10.5 * u, y - 10.5 * u, 21 * u, 21 * u, 3 * u);
     g.translateCanvas(x0, 0); // 后续形状坐标以签心为原点
     g.lineStyle(2.2 * u, 0xffe9b0, 1);
     if (kind === 'rivet') { // 弩臂横梁 + 三支箭矢
@@ -739,9 +729,9 @@ export class GameScene extends Phaser.Scene {
         g.fillStyle(0xffd75d, 1).fillTriangle((dx - 2.6) * u, y + 5 * u, (dx + 2.6) * u, y + 5 * u, dx * u, y + 10 * u);
       }
     } else if (kind === 'mortar') { // 炮口圆环 + 炮弹
-      g.lineStyle(3 * u, 0xe8c476, 1).strokeCircle(-2 * u, y - 2 * u, 6.8 * u);
-      g.fillStyle(0x14161c, 1).fillCircle(-2 * u, y - 2 * u, 4.6 * u);
-      g.fillStyle(0x3a3f44, 1).fillCircle(6.5 * u, y + 6 * u, 4.2 * u);
+      g.lineStyle(3.4 * u, 0xe8c476, 1).lineBetween(-8 * u, y + 7 * u, 2 * u, y - 7 * u);
+      g.lineStyle(2.4 * u, 0xffe9b0, 1).lineBetween(-3 * u, y + 8 * u, 6 * u, y - 3 * u);
+      g.fillStyle(0x59616a, 1).fillCircle(6.5 * u, y + 6 * u, 4.2 * u);
       g.lineStyle(1.6 * u, 0xe8c476, 1).strokeCircle(6.5 * u, y + 6 * u, 4.2 * u);
       g.fillStyle(0x9aa5b5, 1).fillCircle(5 * u, y + 4.4 * u, 1.4 * u);
     } else if (kind === 'cryo') { // 六瓣雪花
@@ -853,6 +843,7 @@ export class GameScene extends Phaser.Scene {
     this.currentMap = config.mapId;
     this.coreCell = [MAPS[config.mapId].core.x, MAPS[config.mapId].core.y];
     this.sim = createGameSim(config, seed);
+    if (this.sim.state.wave === 1 && this.sim.state.phase === 'prep') { (this.sim.state as { prepUnlimited?: boolean }).prepUnlimited = true; (this.sim.state as { prepSecondsLeft: number }).prepSecondsLeft = 9999; }
     this.preview = false;
     this.layout();
     this.paused = false;
@@ -910,12 +901,12 @@ export class GameScene extends Phaser.Scene {
   showRange(col: number, row: number, range: number | null): void {
     this.rangePreview = range === null ? null : { col, row, range };
     // r7 塔牌面：选中塔若会被底部牌面遮住，棋盘上移让塔本体+射程圈露在牌面上方
-    const hasTower = range !== null && !!this.sim?.state.towers.some((tw) => tw.col === col && tw.row === row);
+    const hasTower = range !== null;
     let target = 0;
     if (hasTower) {
       const towerY = this.oy + this.py(col, row);
       const wantY = this.scale.height * (this.portrait ? 0.36 : 0.42);
-      target = Math.max(-this.cell * 3.2, Math.min(0, wantY - towerY));
+      target = Math.max(-this.cell * 4.2, Math.min(0, wantY - towerY));
     }
     if (Math.abs(target - this.focusShiftY) > 1) {
       this.tweens.add({
@@ -1814,7 +1805,7 @@ export class GameScene extends Phaser.Scene {
           this.audio.playSfx('place');
           const t = state.towers.find((x) => x.id === ev.towerId);
           if (t) {
-            this.burst('smoke', this.px(t.col, t.row), this.py(t.col, t.row), 10);
+            this.burst('smoke', this.px(t.col, t.row), this.py(t.col, t.row) + this.cell * 0.38, 4);
             this.gateStateKey = ''; this.drawStatic(true);
           }
           break;
@@ -2079,7 +2070,7 @@ export class GameScene extends Phaser.Scene {
         this.tweens.add({
           targets: rig, y: this.cell * 0.34, duration: first ? 340 : 260, ease: 'Bounce.easeOut',
           onComplete: () => {
-            this.burst('smoke', this.px(t.col, t.row), this.py(t.col, t.row) + this.cell * 0.3, first ? 14 : 8);
+            this.burst('smoke', this.px(t.col, t.row), this.py(t.col, t.row) + this.cell * 0.42, first ? 6 : 4);
             this.ringFx(this.px(t.col, t.row), this.py(t.col, t.row) + this.cell * 0.3, first ? 0.85 : 0.6, 0xd9a441, 0.7, 320);
             if (first) this.shakeFx(120, 0.0022, true);
           },
@@ -2484,15 +2475,15 @@ export class GameScene extends Phaser.Scene {
       v.bar.clear();
       if (e.hp < e.hpMax || e.shield > 0) {
         const pop = nowMs < v.barPopUntil ? 1.15 : 1;
-        const wBar = Math.max(30, baseSize * 0.72) * pop;
-        const hBar = 7 * pop; // r7 血条加粗
-        const yBar = this.cell * 0.34 - baseSize - this.cell * 0.07; // 细条贴头顶, 随容器偏移走
+        const wBar = Math.max(36, baseSize * 0.82) * pop;
+        const hBar = 8.5 * pop;
+        const yBar = this.cell * 0.34 - baseSize - this.cell * 0.07 - (e.id % 3) * 4;
         v.bar.fillStyle(0x0d0803, 0.92).fillRoundedRect(-wBar / 2 - 1, yBar - 1, wBar + 2, hBar + 2, 3);
         v.bar.fillStyle(0x14100c, 0.82).fillRoundedRect(-wBar / 2, yBar, wBar, hBar, 3);
         v.bar.fillStyle(0xffffff, 0.85)
           .fillRoundedRect(-wBar / 2 + 1, yBar + 1, (wBar - 2) * v.ghostFrac, hBar - 2, 2);
         const lowPulse = frac < 0.25 ? (Math.sin(time / 110) > 0 ? 0xff5a47 : 0xffb36b) : null;
-        v.bar.fillStyle(lowPulse ?? (frac > 0.45 ? 0xd9a441 : frac > 0.2 ? 0xff9a3c : 0xff5a47), 1)
+        v.bar.fillStyle(lowPulse ?? (frac > 0.45 ? 0xffd75d : frac > 0.2 ? 0xff9a3c : 0xff5a47), 1)
           .fillRoundedRect(-wBar / 2 + 1, yBar + 1, (wBar - 2) * frac, hBar - 2, 2);
         if (e.shield > 0) {
           v.bar.fillStyle(0x7ac7ff, 0.95).fillRoundedRect(-wBar / 2 + 1, yBar - 5, (wBar - 2) * Math.min(1, e.shield / (e.hpMax * 0.5)), 3, 2);

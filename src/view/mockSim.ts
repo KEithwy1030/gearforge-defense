@@ -786,7 +786,7 @@ export function createMockSim(config: RunConfig, seed: Seed): Sim {
         return events;
       }
       case 'useArcStrike': {
-        if (!state.arcStrikeUnlocked) return reject(action, 'locked');
+        if (!state.arcStrikeUnlocked && state.wave > 3) return reject(action, 'locked'); // r15 前3波试锋
         if (state.skillCooldowns.arcStrike > 0 || state.phase !== 'combat') return reject(action, 'cooldown');
         state.skillCooldowns.arcStrike = 30 * cdMult;
         stats.skillsUsed++;

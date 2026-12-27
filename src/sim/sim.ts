@@ -1459,7 +1459,8 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
       }
       case 'useArcStrike': {
         if (state.phase !== 'combat') return reject(action, 'combat only');
-        if (!unlockedSkills.includes('arcStrike')) return reject(action, 'skill locked');
+        // r15 雷符试锋：未启封也能在前3波亲手打（爽点进战场），第4波起恢复启封门槛
+        if (!unlockedSkills.includes('arcStrike') && state.wave > 3) return reject(action, 'skill locked');
         if (state.skillCooldowns.arcStrike > 0) return reject(action, 'on cooldown');
         const sk = balance.skills.arcStrike;
         const dmg = sk.baseDamage + sk.damagePerWave * state.wave;

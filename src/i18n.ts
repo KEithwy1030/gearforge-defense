@@ -209,7 +209,7 @@ const zh: Record<I18nKey, string> = {
   resonanceTap: '点我打出',
   resonanceDeepTap: '现在放！',
   resonanceGained: '共鸣牌 +1！',
-  resonanceEffect: '杀伤涨80% · 12秒',
+  resonanceEffect: '涨80%·12秒',
   resonancePlayNow: '现在放！全场滞行+增伤',
   resonanceCoach: '被压时点这里打牌',
   resonanceFull: '共鸣牌已满（2张）',

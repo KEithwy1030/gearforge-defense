@@ -286,8 +286,22 @@ export class GameScene extends Phaser.Scene {
       const dr = Math.floor((p.y - this.oy - this.focusShiftY) / this.cell);
       const col = this.portrait ? dr : dc;
       const row = this.portrait ? dc : dr;
-      if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
       if (this.preview) return;
+      // r15 发光塔影可点：塔影本体高出格子近一格、箭头在格上方，玩家点塔身/箭头
+      // 落点常在格外一格。落点距塔影视觉中心 0.85 格内一律吸附到塔影格开建塔菜单。
+      if (!this.aimMode && this.sim && this.sim.state.towers.length < 3 && this.sim.state.wave <= 3) {
+        const spots: [number, number][] = [[9, 3], [4, 6], [5, 5], [11, 6]]; // 含 r16 内院推荐位，两版都吸附
+        for (const [gc, gr] of spots) {
+          if (this.sim.state.towers.some((t) => t.col === gc && t.row === gr)) continue;
+          const gx = this.ox + this.px(gc, gr);
+          const gy = this.oy + this.focusShiftY + this.py(gc, gr) - this.cell * 0.32;
+          if (Math.hypot(p.x - gx, p.y - gy) <= this.cell * 0.9) {
+            this.hooks.onCell(gc, gr);
+            return;
+          }
+        }
+      }
+      if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
       if (this.aimMode) {
         this.aimMode = false;
         this.dispatch({ type: 'useArcStrike', x: col, y: row });
@@ -679,9 +693,10 @@ export class GameScene extends Phaser.Scene {
     this.staticC.add(this.coreSprite);
     // 推荐营造位幽灵圈（r7）：金色塔影+双圈+弹跳箭头，一眼可见；位置分散上下半棋盘
     this.ghostRings = [];
+    (window as unknown as { __gfGhostSpots?: unknown }).__gfGhostSpots = [];
     void RECOMMENDED_SPOTS;
     if (!this.preview && this.sim && this.sim.state.towers.length < 3 && this.sim.state.wave <= 3) {
-      const spots: [number, number, TowerKind][] = [[9, 3, 'mortar'], [4, 6, 'rivet'], [11, 6, 'rivet']];
+      const spots: [number, number, TowerKind][] = [[9, 3, 'mortar'], [5, 5, 'rivet'], [11, 6, 'rivet']]; // r16 连弩推荐位移内院：够得着飞蜂对角线与中下两路
       let primary = true;
       for (const [c, r, kind] of spots) {
         if (this.sim.state.towers.some((t) => t.col === c && t.row === r)) continue;
@@ -699,6 +714,8 @@ export class GameScene extends Phaser.Scene {
         const glow = this.add.image(x, y, 'fx-glow').setDisplaySize(this.cell * 2.1, this.cell * 2.1)
           .setTint(0xffc85e).setAlpha(primary ? 0.55 : 0.16).setBlendMode(Phaser.BlendModes.ADD);
         this.staticC.add(glow);
+        ((window as unknown as { __gfGhostSpots?: unknown[] }).__gfGhostSpots ??= [])
+          .push({ col: c, row: r, x: this.ox + x, y: this.oy + this.focusShiftY + y - this.cell * 0.32 });
         const ghost = this.add.sprite(x, y + this.cell * 0.36, towerDisplay(kind).asset)
           .setOrigin(0.5, 1).setDisplaySize(this.cell * 1.3, this.cell * 1.3)
           .setTint(0xffd75d).setAlpha(primary ? 0.58 : 0.42);
@@ -1775,6 +1792,17 @@ export class GameScene extends Phaser.Scene {
           }
           break;
         }
+        case 'nearSave': {
+          // r13 险守报字：差点漏了才斩杀，战场大字+金环+声纹（爽点在战场不在菜单）
+          const nx = this.px(ev.x, ev.y), ny = this.py(ev.x, ev.y);
+          this.floater(nx, ny - this.cell * 1.1,
+            getLanguage() === 'zh' ? `险守! +${ev.gold}金` : `CLOSE SAVE! +${ev.gold}g`,
+            '#ff9a5e', 24, { life: 1300, pop: 0.6, prio: true });
+          this.ringFx(nx, ny, 0.9, 0xff9a5e, 0.9, 420, true);
+          this.burst('star', nx, ny, 14, true);
+          this.audio.playSfx('streak', 1.1);
+          break;
+        }
         case 'enemyLeaked': {
           this.audio.playSfx('leak');
           this.cameras.main.shake(220, 0.005);
@@ -2097,16 +2125,21 @@ export class GameScene extends Phaser.Scene {
       // r14 边缘列塔身/图标向内收：最左/最右显示列整体内移 0.3 格并缩一号，
       // 塔身与塔顶签都不出屏（竖屏显示列=row，横屏=col）。
       const dispCol = this.portrait ? t.row : t.col;
+      const dispRow = this.portrait ? t.col : t.row;
       const colsAcross = this.portrait ? ROWS : COLS;
-      const edgeShift = dispCol <= 0 ? this.cell * 0.3
-        : dispCol >= colsAcross - 1 ? -this.cell * 0.3 : 0;
+      const rowsDown = this.portrait ? COLS : ROWS;
+      // r15 边缘锚点再内缩：左右 0.42 格、上下 0.24 格，塔身/塔顶签不被金币条与屏边压
+      const edgeShift = dispCol <= 0 ? this.cell * 0.42
+        : dispCol >= colsAcross - 1 ? -this.cell * 0.42 : 0;
+      const edgeShiftY = dispRow <= 0 ? this.cell * 0.24
+        : dispRow >= rowsDown - 1 ? -this.cell * 0.1 : 0;
       if (this.tweens.isTweening(v.rig)) v.rig.setX(edgeShift);
       v.pips.setX(edgeShift);
       const haloPulse = 1 + Math.sin(time / 520 + t.id * 1.9) * 0.07;
       v.baseGlow.setDisplaySize(this.cell * 1.85 * haloPulse, this.cell * 1.05 * haloPulse)
         .setX(edgeShift * 0.6).setY(this.cell * 0.36)
         .setAlpha(0.15 + Math.sin(time / 520 + t.id * 1.9) * 0.04 + ((state.overloadLeft ?? 0) > 0 ? 0.12 : 0));
-      const size = this.cell * 1.44 * (t.level >= 5 ? 1.16 : 1) * (edgeShift !== 0 ? 0.88 : 1); // 升格变大；边缘列缩一号不出屏
+      const size = this.cell * 1.44 * (t.level >= 5 ? 1.16 : 1) * ((edgeShift !== 0 || edgeShiftY !== 0) ? 0.82 : 1); // 升格变大；边缘列缩一号不出屏
       const ASPECT: Record<string, [number, number]> = {
         rivet: [0.9, 1.06], mortar: [1.14, 0.9], cryo: [0.86, 1.14], tesla: [1.02, 1.02],
         sniper: [0.92, 1.1], furnace: [1.08, 0.96], beacon: [0.94, 1.08],
@@ -2192,7 +2225,7 @@ export class GameScene extends Phaser.Scene {
             if (v.specTag.text !== want) v.specTag.setText(want);
           }
           v.specTag?.setVisible(true)
-            .setPosition(edgeShift, -this.cell * 1.62 + Math.sin(time / 340 + t.id) * 3)
+            .setPosition(edgeShift, -this.cell * 1.62 + edgeShiftY + Math.sin(time / 340 + t.id) * 3)
             .setScale(Math.max(0.72, this.cell / 64));
           if (Math.random() < 0.12) {
             this.burst('star', v.c.x + (Math.random() - 0.5) * this.cell * 0.5,
@@ -2268,7 +2301,7 @@ export class GameScene extends Phaser.Scene {
       if (!this.tweens.isTweening(v.rig)) {
         v.rig.setPosition(
           edgeShift - v.aimX * recoilK * fx.kick * this.cell + v.aimX * ck * this.cell * 0.045,
-          this.cell * 0.34 - v.aimY * recoilK * fx.kick * this.cell * 0.6
+          this.cell * 0.34 + edgeShiftY - v.aimY * recoilK * fx.kick * this.cell * 0.6
             + v.aimY * ck * this.cell * 0.03 - ck * this.cell * 0.02,
         );
       }

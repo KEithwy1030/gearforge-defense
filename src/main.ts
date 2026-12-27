@@ -51,9 +51,23 @@ if (dayDiff >= 1) telemetry.track('d1_return', { dayDiff, firstDate: profile.fir
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 let toastTimer = 0;
 let toastQueue: string[] = [];
+let toastShowing = false;
+// r15 浮层排队：横幅/上一条 toast 在场时新 toast 排队，同屏只出一个、不叠字不互相顶掉。
 function toast(msg: string): void {
   const el = $('toast');
-  // r9 锁定说明等 toast：牌面打开时改置顶居中（视口内、面板上方），不出面板不压卡、不排队吞掉
+  const bannerOn = document.getElementById('wave-banner')?.classList.contains('on');
+  if (toastShowing || bannerOn) {
+    if (!toastQueue.includes(msg) && toastQueue.length < 3) toastQueue.push(msg);
+    if (!toastShowing && bannerOn) {
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => {
+        if (toastQueue.length) toast(toastQueue.shift()!);
+      }, 400);
+    }
+    return;
+  }
+  toastShowing = true;
+  // 锁定说明等 toast：牌面打开时改置顶小条（r15 收窄收高，不遮棋盘、不长驻）
   el.classList.toggle('toast-top',
     !!document.getElementById('hud')?.classList.contains('sheet-open')
     || !!document.querySelector('.overlay.on:not(#title-overlay)'));
@@ -62,11 +76,17 @@ function toast(msg: string): void {
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
     el.classList.remove('on');
-    if (toastQueue.length) toast(toastQueue.shift()!);
-  }, 2400);
+    toastShowing = false;
+    if (toastQueue.length) window.setTimeout(() => toast(toastQueue.shift()!), 180);
+  }, 1900);
 }
 document.addEventListener('DOMContentLoaded', () => {
-  $('toast').addEventListener('click', () => $('toast').classList.remove('on'));
+  $('toast').addEventListener('click', () => {
+    $('toast').classList.remove('on');
+    toastShowing = false;
+    window.clearTimeout(toastTimer);
+    if (toastQueue.length) toast(toastQueue.shift()!);
+  });
 });
 
 type Mode = 'normal' | 'hard' | 'endless' | 'overdrive' | 'daily';

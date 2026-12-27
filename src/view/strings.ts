@@ -99,8 +99,9 @@ surge branch 160g.
 at most 2 per run.
 • Supply 150g, 2 left: twice per run,
 watch an ad or share for 150 gold.
-• Lightning locked = not unlocked yet:
-finish 3 runs, or 90 coins in the shop.
+• Lightning trial: free to strike
+in waves 1-3. From wave 4, unlock
+by finishing 3 runs or 90 coins.
 • Wave 1 prep has no countdown.
 Build first, call when ready.`,
   pauseTitle: 'Paused',
@@ -231,7 +232,7 @@ const zh: Record<ViewKey, string> = {
   targetFirst: '盯防：最前',
   targetStrong: '盯防：最强',
   targetWeak: '盯防：最弱',
-  range: '及远 {n}',
+  range: '及远{n}',
   dps: '每息杀伤 {n}',
   prepIn: '第 {n} 波 {s} 秒后到',
   callWave: '召唤第 {n} 波',
@@ -323,9 +324,9 @@ const zh: Record<ViewKey, string> = {
 • 补给150金·余2回：
 每局2次，点它看广告或分享，
 得150金。没看完/取消不发。
-• 雷符带锁=还没启封：
-打满3局启封，或枢币铺子
-90枢币提前买。
+• 雷符前3波可试锋，
+点哪打哪；第4波起要启封：
+打满3局，或枢币铺子90枢币。
 • 第1波布防不倒计时。
 建好再点召唤。`,
   pauseTitle: '暂歇中',

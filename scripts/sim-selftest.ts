@@ -136,6 +136,20 @@ function unitTests(): void {
   check('overload 10s +150% cd90',
     BALANCE.skills.overload.duration === 10 && BALANCE.skills.overload.fireRateMult === 2.5
     && BALANCE.skills.overload.cooldown === 90);
+  // r15 雷符试锋：未启封前3波放行、第4波拒绝（sim 层真放行，不只 HUD 钮）
+  const trialSim = createSim({ ...cfg, unlockedSkills: ['overload'] as ('overload' | 'arcStrike')[] }, 7);
+  trialSim.dispatch({ type: 'callWaveEarly' });
+  const trialEv = trialSim.dispatch({ type: 'useArcStrike', x: 6, y: 4 });
+  const trialOk = trialEv.some((e) => e.type === 'skillUsed')
+    && trialSim.state.stats.skillsUsedByKind.arcStrike === 1
+    && trialSim.state.skillCooldowns.arcStrike > 0;
+  (trialSim.state as { wave: number }).wave = 4;
+  trialSim.state.skillCooldowns.arcStrike = 0;
+  const lockedEv = trialSim.dispatch({ type: 'useArcStrike', x: 6, y: 4 });
+  check('r15 arc trial waves1-3 unlocked, wave4 locked',
+    trialOk && lockedEv.some((e) => e.type === 'actionRejected')
+    && trialSim.state.stats.skillsUsedByKind.arcStrike === 1,
+    `trial=${trialOk} wave4=${JSON.stringify(lockedEv.map((e) => e.type))}`);
   const richCfg = { ...cfg, balance: { ...BALANCE, startGold: 3000 } };
   const resSim = createSim(richCfg, 21);
   resSim.dispatch({ type: 'build', kind: 'cryo', col: 7, row: 3 });
@@ -169,8 +183,8 @@ function unitTests(): void {
 
   // 第五轮①：首局判定与保底（起始4塔+无电弧=首局；全塔=非首局数值不变）
   const firstSim = createSim({ ...cfg, unlockedTowers: ['rivet', 'mortar', 'cryo', 'tesla'], unlockedSkills: ['overload'] }, 31);
-  check('first run detected + core/gold bonus (r9 25hp/+40g)',
-    firstSim.state.firstRun && firstSim.state.coreHp === 25 && firstSim.state.gold === BALANCE.startGold + 40,
+  check('first run detected + core/gold bonus (r15 27hp/+40g)',
+    firstSim.state.firstRun && firstSim.state.coreHp === 27 && firstSim.state.gold === BALANCE.startGold + 40,
     `first=${firstSim.state.firstRun} core=${firstSim.state.coreHp} gold=${firstSim.state.gold}`);
   const vetSim = createSim(cfg, 31);
   check('non-first run unchanged', !vetSim.state.firstRun && vetSim.state.coreHp === 20
@@ -481,7 +495,7 @@ function unitTests(): void {
   // 集成收尾⑤：成就阈值可达值（开门300/利息25，sim 与 UI 共用常量）
   const mkAchStats = (gate: number, interest: number) => ({
     ...evSim.state.stats, goldFromGateBonus: gate, goldFromInterest: interest,
-    maxSpecsSimultaneous: 0, leaks: 1, bossKillPathProgress: null,
+    maxSpecsSimultaneous: 0, leaks: 1, bossKillPathProgress: null, endGold: 0, // r13 夹具隔离：余金成就别串扰阈值边界
   });
   const achAt = (gate: number, interest: number) => evaluateAchievements(
     { won: false, wave: 20, difficulty: 'normal', stats: mkAchStats(gate, interest) });

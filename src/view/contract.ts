@@ -193,7 +193,8 @@ export type SimEvent =
   | { type: 'desperateActivated'; wave?: number }
   | { type: 'desperateComeback'; wave: number; count?: number }
   | { type: 'ultimateActivated'; wave?: number }
-  | { type: 'heartgearOverclocked'; cost: number; goldAfter: number };
+  | { type: 'heartgearOverclocked'; cost: number; goldAfter: number }
+  | { type: 'nearSave'; enemyId: number; x: number; y: number; gold: number; countThisWave: number };
 
 export interface Sim {
   readonly state: Readonly<SimState>;

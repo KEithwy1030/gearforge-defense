@@ -279,6 +279,9 @@ export class GameScene extends Phaser.Scene {
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (performance.now() < this.boardInputGuardUntil) return;
+      // r13 DOM 浮层关闭（提示×等）后的合成点按不穿透棋盘
+      const domGuard = (window as unknown as { __gfDomGuardUntil?: number }).__gfDomGuardUntil ?? 0;
+      if (performance.now() < domGuard) return;
       const dc = Math.floor((p.x - this.ox) / this.cell);
       const dr = Math.floor((p.y - this.oy - this.focusShiftY) / this.cell);
       const col = this.portrait ? dr : dc;
@@ -295,6 +298,8 @@ export class GameScene extends Phaser.Scene {
 
     this.layout();
     this.scale.on('resize', () => this.layout());
+    // r13 门牌衬线字体就绪后重绘门牌（首帧可能 fallback）
+    document.fonts?.load('900 20px GateSerif', '甲乙门开').then(() => this.drawStatic(true)).catch(() => undefined);
     this.buildPreview();
     this.loaded = true;
     this.hooks.onLoaded();
@@ -477,10 +482,11 @@ export class GameScene extends Phaser.Scene {
       const plaque = this.add.text(labelX, labelY,
         getLanguage() === 'zh' ? (open ? `${g === 'A' ? '甲' : '乙'}门开` : `${g === 'A' ? '甲' : '乙'}门`)
           : (open ? `Gate ${g === 'A' ? 'Jia' : 'Yi'} open` : `Gate ${g === 'A' ? 'Jia' : 'Yi'}`), {
-          fontFamily: '"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
-          fontSize: `${Math.max(16, this.cell * 0.38)}px`,
-          fontStyle: '900', color: open ? '#ffd75d' : '#fff3d6', stroke: '#14100c', strokeThickness: 2,
-          backgroundColor: 'rgba(20,12,6,.94)', padding: { x: 10, y: 5 },
+          // r13 乙字正向可读：门牌衬线子集+放大细描边，乙下钩分明不读成反 2（实测无翻转）
+          fontFamily: '"GateSerif","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif',
+          fontSize: `${Math.max(19, this.cell * 0.46)}px`,
+          fontStyle: '900', color: open ? '#ffd75d' : '#fff3d6', stroke: '#14100c', strokeThickness: 1,
+          backgroundColor: 'rgba(20,12,6,.94)', padding: { x: 11, y: 6 },
         }).setOrigin(0.5);
       const frame = this.add.graphics();
       frame.lineStyle(2, 0xd9a441, 0.95)
@@ -2478,10 +2484,12 @@ export class GameScene extends Phaser.Scene {
       if (v.ghostFrac < frac) v.ghostFrac = frac;
       v.bar.clear();
       if (e.hp < e.hpMax || e.shield > 0) {
-        const pop = nowMs < v.barPopUntil ? 1.15 : 1;
-        const wBar = Math.max(36, baseSize * 0.82) * pop;
-        const hBar = 8.5 * pop;
-        const yBar = this.cell * 0.34 - baseSize - this.cell * 0.07 - (e.id % 3) * 4;
+        const pop = nowMs < v.barPopUntil ? 1.12 : 1;
+        // r13 血条收窄：不宽过怪身、不遮怪（旧版最小 36px 宽于小怪本体）
+        const wBar = Math.min(bossKind ? this.cell * 1.5 : this.cell * 0.92,
+          Math.max(24, baseSize * 0.58)) * pop;
+        const hBar = 6.5 * pop;
+        const yBar = this.cell * 0.34 - baseSize - this.cell * 0.05 - (e.id % 3) * 3;
         v.bar.fillStyle(0x0d0803, 0.92).fillRoundedRect(-wBar / 2 - 1, yBar - 1, wBar + 2, hBar + 2, 3);
         v.bar.fillStyle(0x14100c, 0.82).fillRoundedRect(-wBar / 2, yBar, wBar, hBar, 3);
         v.bar.fillStyle(0xffffff, 0.85)

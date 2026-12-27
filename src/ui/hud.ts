@@ -431,7 +431,7 @@ export class Hud {
       .gf-ic-drum{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='12' cy='6' rx='8' ry='3' fill='%23f6ecd7' stroke='%238a5a10' stroke-width='1.4'/%3E%3Cpath d='M4 6v9c0 1.7 3.6 3 8 3s8-1.3 8-3V6c0 1.7-3.6 3-8 3S4 7.7 4 6z' fill='%23c8402a' stroke='%237e2415' stroke-width='1.3'/%3E%3Cpath d='M6 3l4 4M18 3l-4 4' stroke='%23ffd75d' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")}
       .gf-ic-bell{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a6 6 0 0 1 6 6c0 4 1.5 5.5 2.5 6.5h-17C4.5 14.5 6 13 6 9a6 6 0 0 1 6-6z' fill='%23d9a441' stroke='%236b4a12' stroke-width='1.3'/%3E%3Ccircle cx='12' cy='19' r='2.4' fill='%23c8402a'/%3E%3C/svg%3E")}
       .gf-ic-scroll{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='4' width='14' height='16' rx='2' fill='%23f6ecd7' stroke='%238a5a10' stroke-width='1.4'/%3E%3Cpath d='M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5' stroke='%23c8402a' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")}
-      .event-card .ev-ic{background:url(assets/decor-crates.png) center/contain no-repeat!important}
+      /* r13 机缘卡图标按卡区分，不再全卡同 crates 图 */
       .gf-ic-flame-lg{background-image:url(assets/icon-skill-overdrive.png)!important}
       .gf-ic-talisman{background-image:url(assets/fx-arc.png)!important}
       #global-oc-btn .gf-ic-drum{width:26px;height:26px;background:url(assets/decor-gears.png) center/contain no-repeat!important}
@@ -985,6 +985,54 @@ export class Hud {
         #coach-go{display:inline-block!important;margin:4px 8px 0 0!important;min-height:32px!important;padding:4px 16px!important}
         #coach-skip{display:inline-block!important;min-height:32px!important;margin-top:4px!important}
       }
+      /* ===== r13 盲判改单 ===== */
+      /* 1 镜像字根：实测无翻转（transform none、画布墨量正向），是黄油体七段式「2」小字号
+         读成镜像、乙字 Z 形读成反 2。徽章改正文字体（弯钩 2 一眼正向），门牌在画布放大细描边 */
+      #event-title{font-family:var(--body)!important;font-weight:900!important;letter-spacing:.04em}
+      .gate-btn{font-family:"GateSerif",var(--body)!important}
+      /* 3 暂歇遮罩下不露教程卡/提示条/金币说明（遮罩半透明，底下浮层一律藏） */
+      body:has(#pause-overlay.on) #coach-card,body:has(#pause-overlay.on) #hint-bar,
+      body:has(#pause-overlay.on) #gold-explain,body:has(#pause-overlay.on) #toast{visibility:hidden!important}
+      /* 2 金币能买什么说明面板：点开真开面板（价目+进工坊），不再只展开 5 秒 */
+      #gold-explain{position:absolute;left:12px;top:106px;z-index:42;width:min(320px,calc(100vw - 24px));
+        display:none;pointer-events:auto;text-align:left;padding:12px 14px 11px;border-radius:16px;
+        background:linear-gradient(180deg,rgba(52,36,16,.98),rgba(30,20,9,.98));
+        border:2px solid #d9a441;box-shadow:0 18px 44px rgba(0,0,0,.8);color:var(--ink)}
+      #gold-explain.on{display:block}
+      #gold-explain h3{margin:0 34px 7px 0;font-size:16px;color:var(--brass-hi)}
+      #gold-explain ul{margin:0;padding:0;list-style:none;font-size:13px;font-weight:700;line-height:1.55}
+      #gold-explain li b{color:#ffd75d}
+      #gold-explain-x{position:absolute;right:7px;top:7px;width:30px;height:30px;min-height:30px;
+        border-radius:10px;border:1px solid var(--panel-line);background:rgba(0,0,0,.35);color:var(--ink);
+        font-size:15px;line-height:1;padding:0;cursor:pointer}
+      #gold-explain-go{margin-top:9px;width:100%;min-height:40px;border:none;border-radius:12px;cursor:pointer;
+        font-size:15px;font-weight:900;color:#241a08;background:linear-gradient(180deg,#ffe9b0,#e8a13c);
+        box-shadow:0 3px 0 #8a5a10}
+      #gold-canbuy{cursor:pointer}
+      #hud.sheet-open #gold-explain{display:none!important}
+      /* 5 枢币铺子不可买态：灰底+锁感明确，与可买金钮拉开 */
+      .shop-buy.cant{background:rgba(90,82,70,.55)!important;color:#cfc4ae!important;
+        box-shadow:none!important;opacity:.92}
+      .shop-buy.cant::before{content:'锁';font-size:10px;margin-right:4px;color:#e8bc5e}
+      /* 6 机缘卡：图标按卡区分（JS 给 ev-ic-* 类），得失一行不孤行 */
+      .event-card .ev-ic{width:32px!important;height:32px!important;background-size:contain!important;
+        background-repeat:no-repeat!important;background-position:center!important}
+      .event-card .gain,.event-card .cost{white-space:nowrap!important}
+      @media (max-width:560px){
+        #gold-explain{left:6px;top:96px}
+        .event-card .gain,.event-card .cost{font-size:clamp(11px,3.3vw,13px)!important}
+        /* 4 波3布防底栏重排：召唤钮定宽保全文，技能钮等分收窄不压截召唤文字 */
+        #hud[data-stage="3a"] #next-wave-btn,#hud[data-stage="3"] #next-wave-btn:not(.hidden){
+          flex:0 0 132px!important;min-width:132px!important;font-size:14px!important;padding:4px 4px!important}
+        #hud[data-stage="3a"] #next-wave-btn small,#hud[data-stage="3"] #next-wave-btn small{
+          font-size:9.5px!important}
+        #hud[data-stage="3a"] #skill-btns,#hud[data-stage="3"] #skill-btns{
+          flex:1 1 auto!important;min-width:0!important;gap:3px!important}
+        #hud[data-stage="3a"] .skill-btn,#hud[data-stage="3"] .skill-btn{
+          flex:1 1 0!important;min-width:0!important;max-width:none!important}
+        /* 3 提示条不盖底栏：底边贴筹码行上沿，关后 dock/门筹码完整露出（visibility 已恢复） */
+        #hint-bar{bottom:calc(72px + env(safe-area-inset-bottom))!important}
+      }
     `;
     document.head.appendChild(style);
     // 压力红晕 + 机关枢危急牌（表现层自建 DOM，不改 index.html）
@@ -1240,18 +1288,44 @@ export class Hud {
   private installDiscoverability(): void {
     const hud = $('hud');
     const chip = document.createElement('div'); chip.id = 'gold-canbuy';
+    chip.setAttribute('role', 'button');
+    // r13 说明面板：点「金币能买什么 · 点开」真开价目面板（旧版只展开横幅 5 秒，盲判读成点不开）
+    const explain = document.createElement('div'); explain.id = 'gold-explain';
+    const renderExplain = () => {
+      const zh = getLanguage() === 'zh';
+      explain.innerHTML = `<button id="gold-explain-x" aria-label="${zh ? '关闭说明' : 'Close'}">×</button>`
+        + `<h3>${zh ? '金币能买什么' : 'What gold buys'}</h3><ul>`
+        + (zh
+          ? '<li><b>建塔</b> 50金起 · 点棋盘空位</li>'
+            + '<li><b>进阶/绝学</b> 点已建的塔</li>'
+            + '<li><b>全塔淬火</b> 45金起 · 全塔涨杀伤</li>'
+            + '<li><b>甲门190金 / 乙门280金</b> · 开门多赏金</li>'
+            + '<li><b>工坊</b> 护甲190金起 · 岔路160金 · 押注90金</li>'
+            + '<li><b>留金生利</b> 每100金多2金，至多10金</li>'
+          : '<li><b>Build</b> from 50g · tap a pad</li>'
+            + '<li><b>Upgrade / Spec</b> tap a tower</li>'
+            + '<li><b>All-Tower Tempering</b> from 45g</li>'
+            + '<li><b>Gate Jia 190g / Yi 280g</b> · more bounty</li>'
+            + '<li><b>Workshop</b> plating 190g+ · branch 160g · wager 90g</li>'
+            + '<li><b>Interest</b> +2g per 100g saved, max +10g</li>')
+        + `</ul><button id="gold-explain-go">${zh ? '进工坊花金币' : 'Open Workshop'}</button>`;
+      explain.querySelector('#gold-explain-x')?.addEventListener('click', (e) => {
+        e.stopPropagation(); explain.classList.remove('on');
+      });
+      explain.querySelector('#gold-explain-go')?.addEventListener('click', (e) => {
+        e.stopPropagation(); explain.classList.remove('on'); this.workshopBtn?.click();
+      });
+    };
+    explain.addEventListener('pointerdown', (e) => e.stopPropagation());
     chip.addEventListener('click', (ev) => {
       this.deps.audio.unlock();
       if ((ev.target as HTMLElement).closest('.gb-go')) { this.workshopBtn?.click(); return; }
-      if (chip.classList.contains('collapsed')) { // 首局后收起：点开看5秒再收
-        chip.dataset.expanded = '1'; this.dockKey = '';
-        const st = this.deps.getState(); if (st) this.renderState(st);
-        window.setTimeout(() => { delete chip.dataset.expanded; this.dockKey = ''; const s2 = this.deps.getState(); if (s2) this.renderState(s2); }, 5000);
-        return;
-      }
-      this.workshopBtn?.click();
+      if (explain.classList.contains('on')) { explain.classList.remove('on'); return; }
+      renderExplain();
+      explain.classList.add('on');
     });
     hud.appendChild(chip);
+    hud.appendChild(explain);
     const codexBtn = document.createElement('button'); codexBtn.id = 'codex-hud-btn';
     codexBtn.addEventListener('click', () => { this.deps.audio.unlock(); this.openCodex(); });
     hud.appendChild(codexBtn);
@@ -1753,26 +1827,12 @@ export class Hud {
       wsNote = document.createElement('div'); wsNote.id = 'build-note';
       $('build-cards').before(wsNote);
     }
-    // 后期大额攒钱目标常驻可见：下一个大买 + 还差多少 + 剩余折枢币
+    // r13 顶栏去重复：攒钱目标与还差多少卡内已有，顶栏只留余金折枢币一句
     {
       const zh = getLanguage() === 'zh';
-      const goals: { name: string; cost: number }[] = [
-        ...(evo ? [{ name: zh ? `升格${L(towerDisplay(evo.tower.kind).name)}` : `Ascend ${L(towerDisplay(evo.tower.kind).name)}`, cost: evo.cost }] : []),
-        ...((s.globalOvercharge ?? 0) < GLOBAL_OVERCHARGE_CAP
-          ? [{ name: zh ? '全塔淬火' : 'All-Tower Tempering', cost: globalOverchargeCost(s.globalOvercharge ?? 0) }] : []),
-        ...(plating < CORE_PLATING_CAP
-          ? [{ name: zh ? '机关枢护甲' : 'Core Plating', cost: corePlatingCost(plating) }] : []),
-        ...(branch === null
-          ? [{ name: zh ? '炉火岔路' : 'Surge Branch', cost: OVERLOAD_BRANCH_COST }] : []),
-        { name: zh ? '一掷300金' : 'Quick Boost 300g', cost: 300 },
-        ...(!s.heartgearOverclock
-          ? [{ name: zh ? '机关枢·机关全开' : 'Heartgear Unleashed', cost: HEARTGEAR_OVERCLOCK_COST }] : []),
-      ].sort((a, b) => a.cost - b.cost);
-      const next = goals.find((g) => g.cost > s.gold) ?? goals[goals.length - 1];
-      const goalText = s.gold >= next.cost
-        ? t('saveGoalReady', { name: next.name, cost: next.cost })
-        : t('saveGoal', { name: next.name, cost: next.cost, n: Math.ceil(next.cost - s.gold) });
-      wsNote.textContent = `${goalText} · ${t('leftoverChip', { n: leftoverCores(s.gold), cap: LEFTOVER_CORE_CAP })}`;
+      wsNote.textContent = zh
+        ? `金币 ${Math.floor(s.gold)} · ${t('leftoverChip', { n: leftoverCores(s.gold), cap: LEFTOVER_CORE_CAP })}`
+        : `Gold ${Math.floor(s.gold)} · ${t('leftoverChip', { n: leftoverCores(s.gold), cap: LEFTOVER_CORE_CAP })}`;
       wsNote.style.display = '';
     }
     const wrap = $('build-cards');
@@ -2398,10 +2458,15 @@ export class Hud {
     if ($('hud').dataset.stage !== stage) {
       $('hud').dataset.stage = stage;
       // 第二波起系统钮分波次逐个引入，各带一句说明
-      if (stage === '2a') this.introHint('gates', '新到：甲乙门开门多赏金，全塔淬火涨杀伤', 'New: gates pay more bounty; All-Tower Tempering boosts damage');
-      else if (stage === '2b') this.introHint('workshop', '新到：雷符点哪打哪，工坊花富余金币', 'New: Lightning strikes anywhere; Workshop spends surplus gold');
+      if (stage === '2a') this.introHint('gates', '新到：甲乙门带锁=还没开，花190/280金开门多赏金，怪抄近道', 'New: locked gates are closed — pay 190/280g to open for more bounty; foes shortcut');
+      else if (stage === '2b') this.introHint('workshop', this.deps.arcUnlocked()
+        ? '新到：雷符点哪打哪，工坊花富余金币'
+        : '新到：雷符带锁还没启封，打满3局启封（或枢币铺子90枢币提前买）；工坊花富余金币',
+        this.deps.arcUnlocked()
+          ? 'New: Lightning strikes anywhere; Workshop spends surplus gold'
+          : 'New: Lightning is locked — finish 3 runs to unlock (or 90 coins in the Coin Shop); Workshop spends surplus gold');
       else if (stage === '3a') this.introHint('resonance', '新到：共鸣牌被压时打', 'New: play Resonance when pressed');
-      else if (stage === '3b') this.introHint('supply', '新到：补给可请人援手得150金', 'New: Supply can grant 150 gold');
+      else if (stage === '3b') this.introHint('supply', '新到：补给150金·余2回=每局2次，点它看广告或分享得150金', 'New: Supply 150g ×2 — twice per run, watch an ad or share for 150 gold');
       else if (stage === '4a') this.introHint('codex', '新到：图鉴可查塔、敌人与启封', 'New: Codex lists towers, enemies and unlocks');
     }
     this.renderPressure(s);
@@ -2474,6 +2539,9 @@ export class Hud {
       const gateName = getLanguage() === 'zh' ? (g === 'A' ? '甲门' : '乙门') : (g === 'A' ? 'Gate Jia' : 'Gate Yi');
       const gateBonus = getLanguage() === 'zh' ? '多赏' : 'more bounty';
       el.innerHTML = `${gateName} ${open ? '<span class="gf-ic gf-ic-open"></span>' : '<span class="gf-ic gf-ic-lock"></span>'}${cd}<small>${open ? v('gateOpen') : `${gateFee}${getLanguage() === 'zh' ? '金' : 'g'}`}·${gateBonus}</small>`;
+      el.title = getLanguage() === 'zh'
+        ? (open ? `${gateName}已开：赏金更多，怪抄近道，点它关门免费` : `${gateName}带锁=还没开：花${gateFee}金开门，赏金更多，怪抄近道`)
+        : (open ? `${gateName} open: more bounty, foes shortcut, tap to close free` : `${gateName} locked = closed: pay ${gateFee}g to open for more bounty`);
       el.classList.toggle('urge', !open && s.wave >= 3 && s.towers.length >= 2
         && !(s.gatesDisabled?.[g]));
     }
@@ -2728,7 +2796,13 @@ export class Hud {
     const x = document.createElement('button');
     x.id = 'hint-close'; x.textContent = '×';
     x.setAttribute('aria-label', getLanguage() === 'zh' ? '关闭提示' : 'Dismiss');
-    x.addEventListener('click', () => this.hideHint());
+    // r13 × 不穿透棋盘：按下即截断并给画布上守卫，合成鼠标事件落不到棋盘格
+    x.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      (window as unknown as { __gfDomGuardUntil?: number }).__gfDomGuardUntil = performance.now() + 600;
+    });
+    x.addEventListener('click', (e) => { e.stopPropagation(); this.hideHint(); });
+    el.onpointerdown = (e) => e.stopPropagation();
     el.appendChild(x);
     el.classList.add('on');
     window.clearTimeout(this.hintTimer);
@@ -2758,13 +2832,20 @@ export class Hud {
     $('event-title').textContent = v('eventTitle');
     const wrap = $('event-cards');
     wrap.innerHTML = '';
+    // r13 每张机缘卡独立图标（旧版两卡同 crates 图分不出）
+    const EV_ICON: Record<string, string> = {
+      scrapAuction: 'ingot', apprentice: 'hammer', overchargedGrid: 'talisman',
+      rustInfighting: 'sword', shortcutCollapse: 'gate', heartgearResonance: 'bell',
+      blackMarket: 'case', doubleShift: 'flame', kingsGaze: 'crystal',
+    };
     for (const id of options) {
       const card = eventCard(id);
       const b = document.createElement('button');
       b.className = 'event-card';
-      b.innerHTML = `<div class="ev-ic gf-ic gf-ic-scroll"></div><h3>${esc(L(card.name))}</h3>
-        <div class="gain">▲ ${esc(L(card.gain))}</div>
-        <div class="cost">▼ ${esc(L(card.cost))}</div>`;
+      b.dataset.evId = id;
+      b.innerHTML = `<div class="ev-ic gf-ic gf-ic-${EV_ICON[id] ?? 'scroll'}"></div><h3>${esc(L(card.name))}</h3>
+        <div class="gain">▲ ${esc(L(card.gain).replace(/\n/g, ''))}</div>
+        <div class="cost">▼ ${esc(L(card.cost).replace(/\n/g, ''))}</div>`;
       b.addEventListener('click', () => {
         this.deps.audio.unlock();
         this.deps.audio.playSfx('upgrade');
@@ -2876,7 +2957,9 @@ export class Hud {
       }
       if (tag) {
         const b = document.createElement('button');
-        b.className = `shop-buy${tagOwned ? ' owned' : ''}`;
+        // r13 差X枢币=不可买灰态（带锁字），可买金钮与已拥有分开
+        const cant = !tagOwned && (tag.startsWith('差') || tag.startsWith('Need'));
+        b.className = `shop-buy${tagOwned ? ' owned' : ''}${cant ? ' cant' : ''}`;
         b.textContent = tag;
         b.disabled = tagDisabled || !onTag;
         if (onTag) b.addEventListener('click', onTag);
@@ -2908,9 +2991,13 @@ export class Hud {
     if (this.codexTab === 'shop') {
       // r6 去重：铺子只列未收且可买的，已入藏不再复列（收藏页看进度、功名册看功名）
       const unownedBuyable = META_CATALOG.filter((m) => m.price !== null && !owned.has(m.id)).length;
-      note(zh
-        ? `只列还没启封、能提前买的 ${unownedBuyable} 件 · ${t('shopBalance', { n: data.cores })}`
-        : `Only ${unownedBuyable} not-yet-unlocked items you can buy early · ${t('shopBalance', { n: data.cores })}`);
+      // r13 0枢币不可买态明确：顶注直说还不能买，按钮全走差X枢币口径
+      note(data.cores <= 0
+        ? (zh ? `枢币：0 · 还不能买，打完一局赚枢币再来（共 ${unownedBuyable} 件可提前买）`
+          : `Coins: 0 · nothing buyable yet — finish a run to earn coins (${unownedBuyable} items)`)
+        : zh
+          ? `只列还没启封、能提前买的 ${unownedBuyable} 件 · ${t('shopBalance', { n: data.cores })}`
+          : `Only ${unownedBuyable} not-yet-unlocked items you can buy early · ${t('shopBalance', { n: data.cores })}`);
       // 遗物第2匣置顶（400 大目标，还差多少常驻可见）
       if (data.relicSlot2Unlocked) {
         row('svg:case', t('relicSlot2'), t('relicSlot2Owned'), t('shopOwned'), false, undefined, true, true);
@@ -2923,9 +3010,10 @@ export class Hud {
             this.renderCodex(true);
           });
       } else {
+        // r13 与其余商品统一差X枢币口径（旧版误写买400，0枢币也像能买）
         row('svg:case', t('relicSlot2'),
           t('relicSlot2Desc'),
-          t('shopBuy', { n: RELIC_SLOT2_PRICE }), true, undefined, true);
+          t('shopNeed', { n: RELIC_SLOT2_PRICE - data.cores }), true, undefined, true);
       }
       for (const m of META_CATALOG) {
         if (m.price === null || owned.has(m.id)) continue; // 功名册不卖；已入藏不复列

@@ -7,7 +7,7 @@ const en = {
   buildHere: 'Build here',
   notEnoughGold: 'Not enough gold',
   lockedAfterRuns: 'Unlocks after {n} runs',
-  lockedSkill: 'Unlocks after 3 runs',
+  lockedSkill: 'Lightning locked: finish 3 runs, or 90 coins in the Coin Shop',
   level: 'Level {n}',
   upgradeTo: 'Upgrade · {n}g',
   chooseSpec: 'Choose specialization · {n}g',
@@ -85,7 +85,8 @@ to upgrade. Level 3: pick a spec.
 • Call waves early for bonus gold.
 Saved gold earns interest.
 • Gates cost 190g / 280g to open.
-More bounty, enemies shortcut.
+Locked = still closed. More bounty,
+enemies shortcut. Closing is free.
 • Furnace Surge: fire 150% faster, 10s.
 Resonance card: +80% damage, 12s.
 • First spec costs 25% price
@@ -96,6 +97,10 @@ All-Tower Tempering from 45g.
 surge branch 160g.
 • Ascend a spec tower for 560g,
 at most 2 per run.
+• Supply 150g, 2 left: twice per run,
+watch an ad or share for 150 gold.
+• Lightning locked = not unlocked yet:
+finish 3 runs, or 90 coins in the shop.
 • Wave 1 prep has no countdown.
 Build first, call when ready.`,
   pauseTitle: 'Paused',
@@ -216,7 +221,7 @@ const zh: Record<ViewKey, string> = {
   buildHere: '在此营造',
   notEnoughGold: '金币不够',
   lockedAfterRuns: '打满{n}局启封',
-  lockedSkill: '打满3局启封',
+  lockedSkill: '雷符还没启封：打满3局启封，或枢币铺子90枢币提前买',
   level: '{n} 级',
   upgradeTo: '进阶 · {n} 金',
   chooseSpec: '择定绝学 · {n} 金',
@@ -294,9 +299,10 @@ const zh: Record<ViewKey, string> = {
 • 提前召唤得赏金。
 留金生利：100金+2，至多+10。
 • 甲门190金，乙门280金。
-赏金更多，怪抄近道。关门免费。
+带锁=还没开，开门赏金更多，
+怪抄近道。关门免费。
 • 绝技牌随时放。
-炉火疾驰：快150%，持续10秒。
+炉火疾驰：出手快150%，持续10秒。
 绝学：塔到3级选的专精。
 共鸣牌：绝学送的翻盘牌，
 杀伤+80%、持续12秒、怪慢35%，存2张。
@@ -314,6 +320,12 @@ const zh: Record<ViewKey, string> = {
 岔路160金。
 • 绝学塔560金升格5级，
 每局至多2座，打法也会变。
+• 补给150金·余2回：
+每局2次，点它看广告或分享，
+得150金。没看完/取消不发。
+• 雷符带锁=还没启封：
+打满3局启封，或枢币铺子
+90枢币提前买。
 • 第1波布防不倒计时。
 建好再点召唤。`,
   pauseTitle: '暂歇中',
@@ -388,9 +400,9 @@ const zh: Record<ViewKey, string> = {
   dockUpgradeNone: '先建1座塔',
   dockUpgradeMaxed: '已满级——升格绝学塔/开工坊花金币',
   dockNeedGold: '还差{n}金',
-  dockSkillReady: '绝技已备 · 快150%',
-  dockSkillCd: '{n}秒后 · 快150%',
-  dockSkillPrep: '战斗中放 · 快150%',
+  dockSkillReady: '绝技已备 · 出手快150%',
+  dockSkillCd: '{n}秒后 · 出手快150%',
+  dockSkillPrep: '战斗中放 · 出手快150%',
   goldCanBuy: '金币能买：{list}',
   goldBuyBuild: '建塔{n}金',
   goldBuyUpgrade: '进阶{n}金',

@@ -9,7 +9,7 @@ import {
   ACHIEVEMENT_DESPERATE_COMEBACKS, ACHIEVEMENT_GATE_BONUS_GOLD, ACHIEVEMENT_INTEREST_GOLD,
   ACHIEVEMENT_RICH_END_GOLD, ALL_TOWERS, BASE_EVENT_POOL, CHALLENGE_AFFIXES,
   DEFAULT_BALANCE, DESPERATE_BOUNTY_BONUS, DESPERATE_CHARGE_MULT, EVOLUTION_CAP, EVOLUTION_COST,
-  GLOBAL_OVERCHARGE_CAP, HEARTGEAR_OVERCLOCK_COST, MAPS, OVERLOAD_BRANCH_COST,
+  FIRST_RUN_EARLY_WAVES, GLOBAL_OVERCHARGE_CAP, HEARTGEAR_OVERCLOCK_COST, MAPS, OVERLOAD_BRANCH_COST,
   OVERCHARGE_CAP, RELICS, Rng, UNLOCK_CATALOG, corePlatingCost, createSim,
   deriveRunAvailability, evaluateAchievements, evaluateUnlocks,
   evolutionCost, firstSpecCost, globalOverchargeCost, overchargeCost, pathCells,
@@ -150,6 +150,36 @@ function unitTests(): void {
     trialOk && lockedEv.some((e) => e.type === 'actionRejected')
     && trialSim.state.stats.skillsUsedByKind.arcStrike === 1,
     `trial=${trialOk} wave4=${JSON.stringify(lockedEv.map((e) => e.type))}`);
+  // r17 甲门首局试开：首局前3波开甲门免费、关门免费、第4波再开收费190；乙门不试开；非首局照常收费
+  const gateTrialSim = createSim({ ...cfg, firstRun: true, unlockedTowers: ['rivet', 'mortar', 'cryo', 'tesla'] as TowerKind[], unlockedSkills: ['overload'] as ('overload' | 'arcStrike')[] }, 11);
+  const gtGold0 = gateTrialSim.state.gold;
+  const gtOpen = gateTrialSim.dispatch({ type: 'toggleGate', gate: 'A' });
+  const gtFree = gtOpen.some((e) => e.type === 'gateToggled') && gateTrialSim.state.gates.A
+    && gateTrialSim.state.gold === gtGold0;
+  gateTrialSim.state.gates.cooldownLeft = 0;
+  gateTrialSim.dispatch({ type: 'toggleGate', gate: 'A' }); // 关门免费
+  const gtClosedFree = !gateTrialSim.state.gates.A && gateTrialSim.state.gold === gtGold0;
+  (gateTrialSim.state as { wave: number }).wave = 4;
+  gateTrialSim.state.gates.cooldownLeft = 0;
+  const gtPoor = gateTrialSim.dispatch({ type: 'toggleGate', gate: 'A' }); // 金205<190? 首局金205够付，验扣费
+  const gtCharged = gateTrialSim.state.gates.A
+    && Math.abs(gateTrialSim.state.gold - (gtGold0 - BALANCE.gateOpenCost.A)) < 0.01;
+  const gtBSim = createSim({ ...cfg, firstRun: true, unlockedTowers: ['rivet', 'mortar', 'cryo', 'tesla'] as TowerKind[], unlockedSkills: ['overload'] as ('overload' | 'arcStrike')[] }, 11);
+  const gtB = gtBSim.dispatch({ type: 'toggleGate', gate: 'B' });
+  const gtBNoTrial = gtB.some((e) => e.type === 'actionRejected') && !gtBSim.state.gates.B;
+  check('r17 gate A first-run trial free waves1-3, charged wave4, gate B no trial',
+    gtFree && gtClosedFree && gtCharged && gtBNoTrial,
+    `free=${gtFree} closedFree=${gtClosedFree} charged=${gtCharged} gold=${gtGold0}->${gateTrialSim.state.gold} bNoTrial=${gtBNoTrial} poor=${JSON.stringify(gtPoor.map((e) => e.type))}`);
+  // r17 波表：提示数字源头=波表构成；第3波砍尾后首局11/非首局13
+  const w2First = FIRST_RUN_EARLY_WAVES[2].groups;
+  const w2Count = (gs: typeof w2First, kind: string) => gs.filter((g) => g.kind === kind).reduce((a, g) => a + g.count, 0);
+  const w3FirstTotal = FIRST_RUN_EARLY_WAVES[3].groups.reduce((a, g) => a + g.count, 0);
+  const w3Total = BALANCE.waves[2].groups.reduce((a, g) => a + g.count, 0);
+  check('r17 wave2 composition source + wave3 tail cut counts',
+    w2First.reduce((a, g) => a + g.count, 0) === 19 && w2Count(w2First, 'wasp') === 3
+    && w2First.reduce((a, g) => a + (g.eliteCount ?? 0), 0) === 2
+    && w3FirstTotal === 11 && w3Total === 13,
+    `w3First=${w3FirstTotal} w3=${w3Total}`);
   const richCfg = { ...cfg, balance: { ...BALANCE, startGold: 3000 } };
   const resSim = createSim(richCfg, 21);
   resSim.dispatch({ type: 'build', kind: 'cryo', col: 7, row: 3 });
@@ -357,8 +387,8 @@ function unitTests(): void {
   check('tail 25% spawn relief (interval longer)',
     tailGap > headGap * 1.25, `headGap=${headGap.toFixed(1)} tailGap=${tailGap.toFixed(1)}`);
   const waveCount = (w: number) => BALANCE.waves[w - 1].groups.reduce((a, g) => a + g.count, 0);
-  check('waves 8/9/10护卫分压/12泄压 (36/55/44/32, r16砍9/10波飞蜂疾行)',
-    waveCount(8) === 36 && waveCount(9) === 55 && waveCount(10) === 44 && waveCount(12) === 32,
+  check('waves 8/9/10护卫分压/12泄压 (36/56/44/32, r16砍9/10波飞蜂疾行)',
+    waveCount(8) === 36 && waveCount(9) === 56 && waveCount(10) === 44 && waveCount(12) === 32,
     `8=${waveCount(8)} 9=${waveCount(9)} 10=${waveCount(10)} 12=${waveCount(12)}`);
 
   // 第五轮③：三个新金币出口

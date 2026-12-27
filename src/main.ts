@@ -8,7 +8,7 @@ import { AudioEngine } from './ui/audio';
 import { loadProfile, saveProfile } from './ui/storage';
 import { Telemetry, detectPlatform, detectSource } from './ui/telemetry';
 import {
-  ACHIEVEMENTS, L, RUN_UNLOCKS, WIN_LINE,
+  ACHIEVEMENTS, L, RUN_UNLOCKS, TOWERS, WIN_LINE,
   type RunConfig, type SimEvent, type SimState,
 } from './view/contract';
 import { keepPhrasesHtml, v } from './view/strings';
@@ -59,13 +59,14 @@ function toast(msg: string): void {
   // k34r16 锁定说明抢占：牌面/面板打开时的 toast 立即置顶显示，不排队被吞
   const urgent = !!document.getElementById('hud')?.classList.contains('sheet-open')
     || !!document.querySelector('.overlay.on:not(#title-overlay)');
-  if ((toastShowing && !urgent) || bannerOn) {
+  const hintOn = document.getElementById('hint-bar')?.classList.contains('on');
+  if ((toastShowing && !urgent) || bannerOn || (hintOn && !urgent)) {
     if (!toastQueue.includes(msg) && toastQueue.length < 3) toastQueue.push(msg);
-    if (!toastShowing && bannerOn) {
+    if (!toastShowing && (bannerOn || hintOn)) {
       window.clearTimeout(toastTimer);
       toastTimer = window.setTimeout(() => {
         if (toastQueue.length) toast(toastQueue.shift()!);
-      }, 400);
+      }, hintOn && !bannerOn ? 900 : 400); // r17 提示条在场 toast 排队，不叠字盖波表提示
     }
     return;
   }
@@ -254,12 +255,15 @@ function refreshTexts(): void {
 }
 
 function refreshSoundButtons(): void {
-  $('mute-btn').innerHTML = '<span class="gf-ic gf-ic-bell" aria-hidden="true"></span>';
-  $('mute-btn').classList.toggle('muted', audio.muted); // k34r16 喇叭换铜铃
-  $('mute-btn').setAttribute('aria-label', getLanguage() === 'zh' ? '静音' : 'Mute');
+  $('mute-btn').innerHTML = `<span class="gf-ic ${audio.muted ? 'gf-ic-mute' : 'gf-ic-speaker'}" aria-hidden="true"></span>`;
+  $('mute-btn').classList.toggle('muted', audio.muted); // k34r17 静音用喇叭表意，不再用铃铛猜
+  $('mute-btn').setAttribute('aria-label', getLanguage() === 'zh'
+    ? (audio.muted ? '已静音，点开声音' : '声音开着，点静音') : (audio.muted ? 'Muted, tap for sound' : 'Sound on, tap to mute'));
+  $('mute-btn').title = $('mute-btn').getAttribute('aria-label') || '';
   $('pause-btn').innerHTML = '<span class="gf-ic gf-ic-pause" aria-hidden="true"></span>'; // k34r16 暂停换木牌
   $('pause-btn').setAttribute('aria-label', getLanguage() === 'zh' ? '暂歇' : 'Pause');
-  $('speed-btn').setAttribute('aria-label', getLanguage() === 'zh' ? '疾缓' : 'Speed');
+  $('speed-btn').setAttribute('aria-label', getLanguage() === 'zh' ? '倍速，点切换1倍速2倍速3倍速' : 'Speed, tap to cycle 1x 2x 3x');
+  $('speed-btn').title = $('speed-btn').getAttribute('aria-label') || '';
   $('settings-sound-btn').textContent = audio.muted ? t('off') : t('on');
 }
 
@@ -514,13 +518,19 @@ function handleRunEnd(won: boolean, state: SimState): void {
       + outcome.newUnlocks.map((id) => {
           const m = metaItem(id);
           const isRelic = id.startsWith('relic:');
-          return `<div style="font-size:17px;font-weight:900">${unlockLabel(id)}</div>`
+          const tower = id.startsWith('tower:') ? TOWERS.find((x) => x.kind === id.slice(6)) : undefined;
+          const unlockImg = tower
+            ? `<div class="gf-unlock-img" style="background-image:url(assets/${tower.asset}.png)"></div>`
+            : `<span class="gf-unlock-ic gf-ic gf-ic-${isRelic ? 'ingot' : id.startsWith('achievement:') ? 'trophy' : id.startsWith('map:') ? 'map' : 'star'}"></span>`;
+          return `<div class="gf-unlock-row">${unlockImg}<div class="gf-unlock-txt">`
+            + `<div style="font-size:17px;font-weight:900">${unlockLabel(id)}</div>`
             + (m ? `<div>${L(m.desc)}</div>` : '')
             + (id.startsWith('achievement:') ? `<div style="font-size:13px;opacity:.85">${t('featDone')}</div>`
             : `<button class="ghost-btn" data-use-unlock="${id}" style="margin:5px 0 2px;padding:8px 16px;font-size:14px">`
             + `${getLanguage() === 'zh'
               ? (isRelic ? `佩带${unlockLabel(id)}·再来一局` : `用${unlockLabel(id)}再来一局`)
-              : (isRelic ? t('equipAndRestart') : t('tryItRestart'))}</button>`);
+              : (isRelic ? t('equipAndRestart') : t('tryItRestart'))}</button>`)
+            + `</div></div>`;
         }).join('')
       + `</div>`
     : '';
@@ -538,7 +548,7 @@ function handleRunEnd(won: boolean, state: SimState): void {
       <span>${v('statTime')}<b>${mins}:${String(secs).padStart(2, '0')}</b></span>
       <span>${getLanguage() === 'zh' ? '到达波次' : 'Wave reached'}<b>${wave}</b></span>
     </div>
-    ${leaked ? `<div>${v('leakedWhat')}${getLanguage() === 'zh' ? '：' : ': '}${leaked}</div>` : ''}
+    ${leaked ? `<div class="leaked-line">${v('leakedWhat')}${getLanguage() === 'zh' ? '：' : ': '}${leaked}</div>` : ''}
     <div class="cores-line">${t('coresBreakdown', {
       a: battleCores, g: leftoverGold, b: goldCores, cap: LEFTOVER_CORE_CAP,
       ach: achievementCores > 0 ? t('coresAchPart', { n: achievementCores }) : '',
@@ -732,6 +742,7 @@ hud = new Hud({
   getState: () => scene.state,
   showRange: (c, r, range) => scene.showRange(c, r, range),
   showSelection: (c, r) => scene.showSelection(c, r),
+  showInvalidCell: (c, r) => scene.flashInvalidCell(c, r),
   setAimMode: (on) => scene.setAimMode(on),
   audio,
   toast,

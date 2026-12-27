@@ -135,11 +135,11 @@ const T = (
 export const DEFAULT_BALANCE: BalanceTable = {
   startGold: 165, // r9: 160->165，前期第 3 座塔/首专精链不再卡钱包 // 调参旋钮②（180±20）
   coreHp: 20,
-  prepSeconds: 15,
+  prepSeconds: 12, // r16 布防15->12秒，砍波间死等（提前召唤赏金上限同步降）
   earlyCallGoldPerSec: 2,
   earlyCallCap: 30,
   interestRate: 0.02, // 2026-12-24 好玩轮：利钱再压，治后期金币溢出
-  interestCap: 10,
+  interestCap: 6, // r16 胜局剩余金304压回300内
   gateCloseCost: 0, // 关门免费，鼓励试开捷径
   gateCooldownSeconds: 5,
   gateBountyBonusPerGate: 0.06, // v6门赏金小回（新人开门不亏） // v4经济回调：首局胜率86%雪崩 // v2回调：14%赏金中位807雪崩 // 9-10波压迫轮：护卫本就走捷径分压，开门边际风险变小、赏金须真有理由 // r10 0.28->0.18 砍认真雪崩（次优基本不开门） // r9: 0.30->0.28 认真雪崩回收（次优基本不开门） // 2026-12-24 第四轮：双门+80%雪崩（赏金中位3025），改递减 第一扇+30%
@@ -149,12 +149,12 @@ export const DEFAULT_BALANCE: BalanceTable = {
   furnaceSellRate: 0.5,
   furnaceCap: 3,
   obstacleCount: 10,
-  hpBase: 1.31, // 绝境轮回收1.295->1.31（绝境赏金/充能抬胜率） // r9: 1.28->1.295，专精链降价的等比回收（难度挪后期）；首局曲线等比补偿
-  bountyRatePerWave: 0.02, // 2026-12-24 好玩轮：赏金涨幅再收紧，前期更紧、后期少溢出
+  hpBase: 1.305, // r16 微调守认真胜率带 // 绝境轮回收1.295->1.31（绝境赏金/充能抬胜率） // r9: 1.28->1.295，专精链降价的等比回收（难度挪后期）；首局曲线等比补偿
+  bountyRatePerWave: 0.025, // r16 砍敌数后单怪赏金涨幅补偿，经济总量守恒不恢复敌数
   speedRatePerWave: 0.008,
   speedCap: 0.15,
-  clearBonusBase: 12,
-  clearBonusPerWave: 1,
+  clearBonusBase: 15, // r16 清波赏上调补偿砍敌数
+  clearBonusPerWave: 0.5, // r16 同上
   eliteHpMult: 3.2,
   eliteBountyMult: 2.5,
   reviveCoreHp: 8,
@@ -172,7 +172,7 @@ export const DEFAULT_BALANCE: BalanceTable = {
   },
   towers: {
     rivet: {
-      levels: [T(50, 15, 2.0, 2.6), T(27, 22, 2.2, 2.7), T(56, 31, 2.4, 2.8)], // 压迫轮：基础伤害上调（胜局占比仅1.5%），mono靠饱和克制压
+      levels: [T(50, 18, 2.0, 2.6), T(27, 26, 2.2, 2.7), T(56, 36, 2.4, 2.8)], // r16 连弩加强：胜局占比仅2.1% // 压迫轮：基础伤害上调（胜局占比仅1.5%），mono靠饱和克制压
       specA: T(120, 34, 4.8, 2.8), // v3单发回调，mono靠饱和压 // 双管：分打两个目标，第二发55%（sim falloff，治mono满血通吃）
       specB: T(120, 85, 2.0, 2.8), // 穿甲弹：无视护甲，每5发会心×3（打甲/Boss护卫）
     },
@@ -196,16 +196,16 @@ export const DEFAULT_BALANCE: BalanceTable = {
     },
     tesla: {
       levels: [
-        T(100, 13, 1.0, 2.7, { chainCount: 4, chainDecay: 0.64 }), // v3占比49%回调
-        T(54, 20, 1.05, 2.8, { chainCount: 5, chainDecay: 0.62 }),
-        T(104, 30, 1.15, 2.9, { chainCount: 6, chainDecay: 0.64 }),
+        T(100, 12, 1.0, 2.7, { chainCount: 4, chainDecay: 0.58 }), // r16 雷符连锁衰减回调治占比
+        T(54, 18, 1.05, 2.8, { chainCount: 5, chainDecay: 0.56 }),
+        T(104, 28, 1.15, 2.9, { chainCount: 6, chainDecay: 0.58 }),
       ], // 2026-12-24 翻盘轮：电弧前期伤害/连锁上调，首建电弧能活过第5波；后期衰减回收防一家独大
       specA: T(180, 29, 1.15, 2.9, { chainCount: 7, chainDecay: 0.64 }), // 超导（打群/防空），v4连锁衰减回调
       specB: T(180, 34, 1.2, 2.9, { chainCount: 5, chainDecay: 0.72 }), // 静电爆裂：4层引爆180（sim，打护卫堆叠/精锐）
     },
     sniper: {
       levels: [T(110, 74, 0.35, 4.6), T(61, 122, 0.38, 4.9), T(120, 222, 0.44, 5.2)], // 压迫轮v2：占比47.6%回调
-      specA: T(200, 255, 0.44, 5.2), // v11占比31%回调 // 穿透轨衰减0.75（sim）
+      specA: T(200, 255, 0.44, 5.2), // 穿透轨衰减0.75（sim）
       specB: T(200, 255, 0.44, 5.2), // 处决：30%以下斩杀，Boss额外350（sim）
     },
     furnace: {
@@ -242,16 +242,16 @@ export const DEFAULT_BALANCE: BalanceTable = {
   },
   // 20 波写死（DESIGN 4.3）。组内顺序即生成顺序。
   waves: [
-    { interval: 0.55, groups: [{ kind: 'scrapper', count: 8 }, { kind: 'runner', count: 3 }] }, // r13 前三波险情：疾行尾袭追上大部队，1倍速也要盯战场
-    { interval: 0.5, groups: [{ kind: 'scrapper', count: 10 }, { kind: 'runner', count: 6 }, { kind: 'splitter', count: 2 }] }, // r13
-    { interval: 0.45, groups: [{ kind: 'scrapper', count: 8 }, { kind: 'runner', count: 8 }, { kind: 'wasp', count: 5 }] }, // r13 飞蜂提前：霹雳炮打不到，逼防空/雷符出手
-    { interval: 0.60, groups: [{ kind: 'scrapper', count: 14 }, { kind: 'runner', count: 12 }, { kind: 'wasp', count: 8 }] }, // r8: wasps chip no-gate builds
-    { interval: 0.52, groups: [{ kind: 'plated', count: 4 }, { kind: 'scrapper', count: 14 }, { kind: 'wasp', count: 8 }] }, // r13 第5波只加密不加怪（加怪=加赏金雪崩，认真胜率67破带实测）
+    { interval: 0.45, groups: [{ kind: 'scrapper', count: 6 }, { kind: 'runner', count: 3 }] }, // r16 砍敌数收时长：9只快进快出，疾行尾袭保留
+    { interval: 0.4, groups: [{ kind: 'scrapper', count: 5 }, { kind: 'runner', count: 8, eliteCount: 1 }, { kind: 'wasp', count: 3 }] }, // r16 第2波必须动手：精锐疾行压阵+飞蜂抄对角，不补塔/进阶/绝技就漏
+    { interval: 0.29, groups: [{ kind: 'scrapper', count: 4 }, { kind: 'runner', count: 6 }, { kind: 'wasp', count: 3 }] }, // r17 第3波砍尾16->13只、间隔收紧，尾段残兵不再独走
+    { interval: 0.5, groups: [{ kind: 'scrapper', count: 10 }, { kind: 'runner', count: 10 }, { kind: 'wasp', count: 6 }] }, // r16 第4波34->26只，不再从第3波跳崖式翻倍
+    { interval: 0.48, groups: [{ kind: 'plated', count: 4 }, { kind: 'scrapper', count: 11 }, { kind: 'wasp', count: 7 }] }, // r16 第5波26->22只
     { interval: 0.42, groups: [{ kind: 'runner', count: 26 }, { kind: 'wasp', count: 9 }, { kind: 'scrapper', count: 4 }] }, // r9: 疾行潮摊平，次优构筑不死在第6波
     { interval: 0.75, groups: [{ kind: 'wasp', count: 12 }, { kind: 'scrapper', count: 10 }, { kind: 'runner', count: 6 }] }, // r8
     { interval: 0.50, groups: [{ kind: 'plated', count: 5 }, { kind: 'runner', count: 18 }, { kind: 'wasp', count: 13 }] }, // 压迫轮8波预演分压：疾行走甲门捷径、装甲主路、黄蜂空线（36只）
-    { interval: 0.50, groups: [{ kind: 'splitter', count: 6 }, { kind: 'scrapper', count: 13 }, { kind: 'runner', count: 14 }, { kind: 'wasp', count: 17 }, { kind: 'plated', count: 3 }, { kind: 'aegis', count: 3 }] }, // 第九波五十六只：疾行甲门/装甲+aegis 乙门/分裂废铁主路/黄蜂空线四线分压
-    { interval: 0.24, groups: [{ kind: 'runner', count: 16 }, { kind: 'wasp', count: 20 }, { kind: 'scrapper', count: 6 }, { kind: 'splitter', count: 3 }, { kind: 'plated', count: 2 }, { kind: 'aegis', count: 2 }, { kind: 'juggernaut', count: 1 }] }, // 压迫轮10波护卫先行分压、Boss压阵50只：疾行甲门/废铁分裂aegis 乙门/黄蜂空线/Boss主路+阶段召唤
+    { interval: 0.44, groups: [{ kind: 'splitter', count: 6 }, { kind: 'scrapper', count: 13 }, { kind: 'runner', count: 14 }, { kind: 'wasp', count: 17 }, { kind: 'plated', count: 3 }, { kind: 'aegis', count: 3 }] }, // 第九波五十六只：疾行甲门/装甲+aegis 乙门/分裂废铁主路/黄蜂空线四线分压
+    { interval: 0.24, groups: [{ kind: 'runner', count: 14 }, { kind: 'wasp', count: 16 }, { kind: 'scrapper', count: 6 }, { kind: 'splitter', count: 3 }, { kind: 'plated', count: 2 }, { kind: 'aegis', count: 2 }, { kind: 'juggernaut', count: 1 }] }, // 压迫轮10波护卫先行分压、Boss压阵50只：疾行甲门/废铁分裂aegis 乙门/黄蜂空线/Boss主路+阶段召唤
     { interval: 0.52, groups: [{ kind: 'mender', count: 1 }, { kind: 'plated', count: 3 }, { kind: 'scrapper', count: 20 }, { kind: 'runner', count: 12 }, { kind: 'wasp', count: 8 }] }, // 压迫轮11波喘息：Boss后泄压（44只），压力已前移到9-10
     { interval: 0.62, groups: [{ kind: 'plated', count: 5 }, { kind: 'wasp', count: 12 }, { kind: 'splitter', count: 5 }, { kind: 'runner', count: 10 }] }, // 压迫轮12波回收（32只）：不再与9-10叠墙
     { interval: 0.55, groups: [{ kind: 'aegis', count: 9 }, { kind: 'runner', count: 22 }, { kind: 'wasp', count: 6 }] }, // r10 13波承压 // 第七轮承接摊峰
@@ -339,7 +339,7 @@ export const RESONANCE_RENEW_WAVES = [10, 16]; // r10: 清10波共鸣续杯，9�
 export const LATE_CORE_REPAIR_WAVE = 17; // r10: 修复前移到清17波，进18波前回血（原清18才修，断崖已过）
 export const LATE_CORE_REPAIR_HP = 4;
 export const CLEAR17_SUPPLY_GOLD = 80;
-export const MID_REPAIR_WAVES = [9, 12]; // r10 危急维修：清9/12波且核心≤50%上限时修+3并补给60金，只救落后构筑不喂领先者
+export const MID_REPAIR_WAVES = [9, 10, 12]; // r16 清10危急维修：核心中位7->8 // r10 危急维修：清9/12波且核心≤50%上限时修+3并补给60金，只救落后构筑不喂领先者
 export const MID_REPAIR_HP = 3; // 压迫轮：清9被压后修+3保Boss波可打，不抹掉压迫痕迹
 export const MID_REPAIR_THRESHOLD = 0.5;
 export const MID_REPAIR_SUPPLY_GOLD = 60; // r10: 清17波补给，18波前把钱转成构筑/护甲
@@ -392,7 +392,7 @@ export const FIRST_WAVE_PREP_SECONDS = 15; // 第七轮：读7张建造卡够用
 export const WAVE1_HEAD_START_CELLS = 5; // 第七轮：抵消布防+5秒，首杀仍≤20秒
 
 /** 防空专精（2026-12-24）：电弧塔/铆钉枪对飞禽伤害倍率，首局即有防空手段。 */
-export const ANTI_AIR_MULT: Partial<Record<TowerKind, number>> = { tesla: 1.6 }; // 压迫轮：防空是电弧的活，mono铆钉打黄蜂无加成
+export const ANTI_AIR_MULT: Partial<Record<TowerKind, number>> = { tesla: 1.4 }; // r16 飞蜂提前后雷符占比46%回调 // 压迫轮：防空是电弧的活，mono铆钉打黄蜂无加成
 
 /** 中段旺火地（2026-12-24）：下半内圈地块（列2–9、行5–6）建塔 +20% 伤害，分散第一走廊火力。 */
 export const HEAT_DMG_MULT = 1.2;
@@ -402,7 +402,7 @@ export function isHeatCell(col: number, row: number): boolean {
 
 /** 前期压迫曲线（2026-12-24 好玩轮）：1–9 波 HP 额外倍率，认真构筑前期也要漏几只、
  * 核心掉到 15 上下，第 10 波翻盘才有反差；10 波起回落到 1，翻盘点成型。下标=波次-1。 */
-export const EARLY_PRESSURE = [1, 1.14, 1.42, 2.02, 2.24, 2.30, 1.98, 1.62, 1.72, 1.22, 1.05, 1.02]; // r15 4-6波加压治次优前期零漏、10波加压治首局深压10波为0 // r13 4-7/9波加压回收早期金币增益（次优1-6波漏怪中位须≥1） // v13前期小危险回+11-12泄压 // v10压力从10波挪回9波：Boss前被压、清10不崩 // 压迫轮：8-10顶峰、11-12泄压 // 3-7波前期小危险（次优真人1-6波漏怪中位须≥1） // 翻盘结构轮：8/9/12波更密稍脆（1.66/1.58/1.38->1.50/1.40/1.20）
+export const EARLY_PRESSURE = [1, 1.14, 1.42, 2.02, 2.24, 2.30, 1.98, 1.62, 1.64, 1.10, 1.05, 1.02]; // r16 9/10波泄压：清10核心中位7->8 // r15 4-6波加压治次优前期零漏、10波加压治首局深压10波为0 // r13 4-7/9波加压回收早期金币增益（次优1-6波漏怪中位须≥1） // v13前期小危险回+11-12泄压 // v10压力从10波挪回9波：Boss前被压、清10不崩 // 压迫轮：8-10顶峰、11-12泄压 // 3-7波前期小危险（次优真人1-6波漏怪中位须≥1） // 翻盘结构轮：8/9/12波更密稍脆（1.66/1.58/1.38->1.50/1.40/1.20）
 
 /** 后期压力（r9）：中段摊平的难度挪到 16 波后，认真构筑胜率带不破、次优真人能活到中后期。
  * 首局在 firstRunHpFactor 内等比抵消，首局曲线不变。 */
@@ -436,23 +436,25 @@ export const FIRST_RUN_SUPPLY_WAVES = [6, 9, 12, 14, 16]; // r15 清6波补给�
  * 击杀节奏与金币爆发拉满；清 1/2 波各 +20 早期补给，过载回气首局 90→60 秒，
  * 第一座专精免费——共鸣/绝技在首分钟内都摸得到。非首局波次表不变。 */
 export const FIRST_RUN_EARLY_SUPPLY: Record<number, number> = { 1: 20, 2: 20 };
+/** r17 甲门首局试开：首局前3波首次开甲门不取分文（与雷符试锋同窗），
+ * 关门免费；第4波起再开按190金收费（试开不算已付）。乙门不试开。 */
+export const FIRST_RUN_GATE_TRIAL_WAVE = 3;
 export const FIRST_RUN_OVERLOAD_CD_MULT = 0.67;
 /** 前三波加密怪的赏金打折：场面拉满但不雪崩经济（否则首局胜率 trivial 化）。 */
-export const FIRST_RUN_EARLY_BOUNTY_MULT = 0.52; // r13 前三波怪变多，赏金折扣加深防雪崩（次优前期漏怪/mono深压两线回收） // 第六轮：首分钟金币爆发可感（原0.45太 stingy），雪崩靠后期曲线回收
+export const FIRST_RUN_EARLY_BOUNTY_MULT = 0.62; // r16 前三波敌数砍后折扣放宽，首分钟金币守恒 // r13 前三波怪变多，赏金折扣加深防雪崩（次优前期漏怪/mono深压两线回收） // 第六轮：首分钟金币爆发可感（原0.45太 stingy），雪崩靠后期曲线回收
 export const FIRST_RUN_EARLY_WAVES: Record<number, WaveBalance> = {
-  1: { interval: 0.3, groups: [ // r13 节奏收紧+疾行尾袭：按引导建塔也会被追到弯道口
-    { kind: 'scrapper', count: 8 },
+  1: { interval: 0.26, groups: [ // r16 砍到12只：首波快进快出，小精锐压阵保留
+    { kind: 'scrapper', count: 7 },
     { kind: 'runner', count: 4 },
-    { kind: 'scrapper', count: 1, eliteCount: 1 }, // 小精锐压阵，首分钟就有大目标
-    { kind: 'scrapper', count: 3 },
+    { kind: 'scrapper', count: 1, eliteCount: 1 },
   ] },
-  2: { interval: 0.34, groups: [
-    { kind: 'scrapper', count: 10 }, { kind: 'runner', count: 10 }, { kind: 'splitter', count: 2 },
+  2: { interval: 0.3, groups: [ // r16 16只+飞蜂提前：第2波必须动手（补防空/进阶/绝技），不动手飞蜂漏进枢前
+    { kind: 'scrapper', count: 5 }, { kind: 'runner', count: 11, eliteCount: 2 }, { kind: 'wasp', count: 3 },
   ] },
-  3: { interval: 0.4, groups: [
-    { kind: 'splitter', count: 3 }, // 分裂提前：死亡爆三只，溅射/连锁爽感提前兑现
-    { kind: 'scrapper', count: 8 }, { kind: 'runner', count: 8, eliteCount: 1 }, // r13 精锐疾行压阵
-    { kind: 'wasp', count: 5 }, // r13 飞蜂提前：霹雳炮打不到，怪真压到枢前逼雷符/疾驰出手
+  3: { interval: 0.27, groups: [ // r17 砍尾14->11只：分裂/精锐疾行/飞蜂保留，间隔收紧，分裂尾段不独走
+    { kind: 'splitter', count: 1 },
+    { kind: 'scrapper', count: 3 }, { kind: 'runner', count: 5, eliteCount: 1 },
+    { kind: 'wasp', count: 2 },
   ] },
 };
 export function firstRunHpFactor(wave: number, kind: EnemyKind): number {
@@ -463,14 +465,14 @@ export function firstRunHpFactor(wave: number, kind: EnemyKind): number {
   // 翻盘结构轮回收：充能牌/封顶/DDA 让首局通关 53% 破 25–40% 线，曲线整体上调
   // 压迫轮：首局8-10波真被压（盲测满血过Boss是病），11波后泄压保通关率/新人回升
   if (wave <= 2) f = 0.85;
-  else if (wave === 3) f = 0.90; // r15 新人存活回收
+  else if (wave === 3) f = 0.80; // r16 第3波怪死得早些治拖尾，压力靠构成不靠血厚
   else if (wave <= 7) f = 1.34; // r15 首局中段泄压对冲早压上调，保新人存活到10波
   else if (wave === 8) f = 1.72; // r15
   else if (wave === 9) f = 1.90; // r15 // 绝境轮清10核心守10-15 // v11首局Boss前16太高
-  else if (wave === 10) f = 0.95; // r15 首局10波深压回收 // 集成收尾：次优真人10波死亡峰泄压 // 绝境轮：清10核心中位守10-15，10波泄压、压力挪12波后 // v10清10核心8太低
-  else if (wave >= 20) f = 2.60; // r15 首局通关45%破带回收 // 2026-12-26 玩法轮：2.25->2.02 首局Boss波希望（首局通关24.5%贴25下限、到达20波33%但击杀锈王仅20%，卡点是Boss DPS不是核心血）
-  else if (wave === 11) f = 2.35; // r15
-  else f = (wave <= 15 ? 3.85 : wave <= 17 ? 4.30 : 4.90) // r15 首局后期回收守通关带 // r13 首局通关回收至25-40带 // 集成收尾：新人胜率0%回升泄压 - (wave - 12) * 0.02 // 绝境轮：12-15波泄压救新人、18波后收紧守首局通关25-40% - Math.max(0, wave - 15) * 0.05; // v24新人死16波后段泄压 // v10首局胜率51%回调 // v8首局胜率65%回调；新人靠工坊/进化可发现性+ DDA // 12波1.90 -> 19波1.76（v4首局胜率86%回调）
+  else if (wave === 10) f = 1.32; // r16 首局10波深压峰为0，加压回深压 // r15 首局10波深压回收 // 集成收尾：次优真人10波死亡峰泄压 // 绝境轮：清10核心中位守10-15，10波泄压、压力挪12波后 // v10清10核心8太低
+  else if (wave >= 20) f = 3.0; // r16 首局通关41.8%回收 // r15 首局通关45%破带回收 // 2026-12-26 玩法轮：2.25->2.02 首局Boss波希望（首局通关24.5%贴25下限、到达20波33%但击杀锈王仅20%，卡点是Boss DPS不是核心血）
+  else if (wave === 11) f = 2.55; // r16
+  else f = (wave <= 15 ? 4.4 : wave <= 17 ? 4.85 : 5.45) // r16 首局后期回收 // r15 首局后期回收守通关带 // r13 首局通关回收至25-40带 // 集成收尾：新人胜率0%回升泄压 - (wave - 12) * 0.02 // 绝境轮：12-15波泄压救新人、18波后收紧守首局通关25-40% - Math.max(0, wave - 15) * 0.05; // v24新人死16波后段泄压 // v10首局胜率51%回调 // v8首局胜率65%回调；新人靠工坊/进化可发现性+ DDA // 12波1.90 -> 19波1.76（v4首局胜率86%回调）
   f *= Math.pow(1.262 / 1.295, wave - 1); // r8/r9 hpBase补偿
   f /= latePressure(wave); // r9 后期加压只压非首局，首局曲线不变
   if (kind === 'juggernaut' || kind === 'rustKing') f *= 0.95;

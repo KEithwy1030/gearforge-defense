@@ -9,7 +9,8 @@ import {
 import { keepPhrasesHtml, v } from '../view/strings';
 import type { AudioEngine } from './audio';
 import {
-  CORE_PLATING_CAP, DEFAULT_BALANCE, GLOBAL_OVERCHARGE_CAP, HEARTGEAR_OVERCLOCK_COST, MAPS, OVERCHARGE_CAP,
+  CORE_PLATING_CAP, DEFAULT_BALANCE, FIRST_RUN_EARLY_WAVES, FIRST_RUN_GATE_TRIAL_WAVE,
+  GLOBAL_OVERCHARGE_CAP, HEARTGEAR_OVERCLOCK_COST, MAPS, OVERCHARGE_CAP,
   OVERLOAD_BRANCH_COST, WAGER_COST, corePlatingCost, evolutionCost,
   firstSpecCost, globalOverchargeCost, isHeatCell, overchargeCost, pathCells, sellRefund,
 } from '../sim';
@@ -29,6 +30,7 @@ export interface HudDeps {
   getState(): SimState | null;
   showRange(col: number, row: number, range: number | null): void;
   showSelection(col: number | null, row?: number): void;
+  showInvalidCell?(col: number, row: number): void; // r17 棋盘无效态：红叉抖动
   setAimMode(on: boolean): void;
   audio: AudioEngine;
   toast(msg: string): void;
@@ -105,6 +107,7 @@ export class Hud {
   private sheetWasOpen = false;
   private coachShownAt = 0;
   private coachSuppressedWave = -1;
+  private introHintUntil = 0; // r17 波次构成提示优先于教练卡，先读完再教进阶
   private autoCollapseHintShown = false;
   private coachShown = new Set<string>();
   private pendingHint: { text: string; ms: number } | null = null;
@@ -1395,6 +1398,160 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
         .skill-btn{flex:0 0 66px!important;min-width:66px!important}
         #hint-bar{bottom:calc(140px + env(safe-area-inset-bottom))!important}
       }
+
+      /* ===== k34r17 盲判r16改单：图标/遮挡/底栏稳定/锁定/收局 ===== */
+      .gf-ic-anvil{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M3%207h13l5%203-5%202H9v3h4v3H7v-3h4v-3H5z%27%20fill%3D%27%238a5a2b%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.4%27%2F%3E%3Cpath%20d%3D%27M12%202c2%202-2%203%200%205c2-2-2-3%200-5z%27%20fill%3D%27%23ff7a3c%27%2F%3E%3Crect%20x%3D%275%27%20y%3D%2719%27%20width%3D%2714%27%20height%3D%272.6%27%20fill%3D%27%233a2410%27%20stroke%3D%27%23ffd75d%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-vault{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Crect%20x%3D%273%27%20y%3D%274%27%20width%3D%2718%27%20height%3D%2716%27%20rx%3D%272%27%20fill%3D%27%233a2410%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.6%27%2F%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%275%27%20fill%3D%27none%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%272%27%2F%3E%3Cpath%20d%3D%27M12%207v3M12%2014v3M7%2012h3M14%2012h3%27%20stroke%3D%27%23f6ecd7%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-gatecoin{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M4%2021V8l8-5%208%205v13h-5v-8H9v8z%27%20fill%3D%27%23c8402a%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.5%27%2F%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2710%27%20r%3D%273%27%20fill%3D%27%23e8a13c%27%20stroke%3D%27%23f6ecd7%27%2F%3E%3Cpath%20d%3D%27M10.8%208.8h2.4v2.4h-2.4z%27%20fill%3D%27%233a2410%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-gateopen{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M3%2021V6l7-3v18zM21%2021V6l-7-3v18z%27%20fill%3D%27%23c8402a%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.5%27%2F%3E%3Cpath%20d%3D%27M12%208v9M8%2012h8%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%272.4%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-handclock{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Ccircle%20cx%3D%2710%27%20cy%3D%2710%27%20r%3D%277%27%20fill%3D%27%23f6ecd7%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.8%27%2F%3E%3Cpath%20d%3D%27M10%206v4l3%202%27%20stroke%3D%27%23c8402a%27%20stroke-width%3D%272.2%27%20fill%3D%27none%27%2F%3E%3Cpath%20d%3D%27M14%2021l4-6%203%202-3%205z%27%20fill%3D%27%238a5a2b%27%20stroke%3D%27%23ffd75d%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-recyclecoin{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M6%205a8%208%200%200%201%2013%203M18%2019a8%208%200%200%201-13-3%27%20fill%3D%27none%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%272.4%27%2F%3E%3Cpath%20d%3D%27M19%203v6h-6M5%2021v-6h6%27%20fill%3D%27none%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%272.4%27%2F%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%273.4%27%20fill%3D%27%23e8a13c%27%20stroke%3D%27%23f6ecd7%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-coreshield{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%202l8%203v7c0%205-3.5%208-8%2010C7.5%2020%204%2017%204%2012V5z%27%20fill%3D%27%238a5a2b%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.6%27%2F%3E%3Cpath%20d%3D%27M8%2012h3l1.5-3%202%205L16%2012h1%27%20fill%3D%27none%27%20stroke%3D%27%23ff9a5e%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-blueprint{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Crect%20x%3D%274%27%20y%3D%273%27%20width%3D%2716%27%20height%3D%2718%27%20rx%3D%272%27%20fill%3D%27%232e4a5a%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.6%27%2F%3E%3Cpath%20d%3D%27M7%2017l3-7%203%205%202-3%203%205z%27%20fill%3D%27none%27%20stroke%3D%27%23f6ecd7%27%20stroke-width%3D%271.8%27%2F%3E%3Ccircle%20cx%3D%2716%27%20cy%3D%277%27%20r%3D%272%27%20fill%3D%27%23ffd75d%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-snow{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cg%20stroke%3D%27%23f6ecd7%27%20stroke-width%3D%272.2%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M12%202v20M3.5%207l17%2010M20.5%207l-17%2010%27%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%272.6%27%20fill%3D%27%23c8402a%27%20stroke%3D%27%23ffd75d%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-heartflame{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%2021C6%2016%203%2012.5%203%209a5%205%200%200%201%209-3%205%205%200%200%201%209%203c0%203.5-3%207-9%2012z%27%20fill%3D%27%23c8402a%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.5%27%2F%3E%3Cpath%20d%3D%27M12%208c2.4%202.6-2.4%204%200%206.4C14.4%2012%209.6%2010.6%2012%208z%27%20fill%3D%27%23ffd75d%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-crystalup{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%203l6%207-6%2011L6%2010z%27%20fill%3D%27%237fd4c9%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.6%27%2F%3E%3Cpath%20d%3D%27M6%2010h12M12%203v18%27%20stroke%3D%27%233a2410%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M18%202v5M15.5%204.5L18%202l2.5%202.5%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%272%27%20fill%3D%27none%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-shieldcheck{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%202l8%203v7c0%205-3.5%208-8%2010C7.5%2020%204%2017%204%2012V5z%27%20fill%3D%27%233f6a4a%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.6%27%2F%3E%3Cpath%20d%3D%27M7.5%2012l3%203%206-6%27%20fill%3D%27none%27%20stroke%3D%27%23f6ecd7%27%20stroke-width%3D%272.6%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-flagtowers{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M5%2021V4%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%272.4%27%2F%3E%3Cpath%20d%3D%27M5%204h11l-3%204%203%204H5z%27%20fill%3D%27%23c8402a%27%20stroke%3D%27%23ffd75d%27%2F%3E%3Cpath%20d%3D%27M15%2021v-6h5v6M13%2021h9%27%20stroke%3D%27%23f6ecd7%27%20stroke-width%3D%272%27%20fill%3D%27none%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-swordboss{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M5%2019L16%208l3-5-1%206L8%2020z%27%20fill%3D%27%23f6ecd7%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.4%27%2F%3E%3Cpath%20d%3D%27M4%2014l6%206M14%2020l4-4%27%20stroke%3D%27%238a5a2b%27%20stroke-width%3D%272.6%27%2F%3E%3Ccircle%20cx%3D%2719%27%20cy%3D%2719%27%20r%3D%273%27%20fill%3D%27%233a2410%27%20stroke%3D%27%23c8402a%27%20stroke-width%3D%271.6%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-ingotstack{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M7%2015c-3%200-4%202-4%204h18c0-2-1-4-4-4z%27%20fill%3D%27%23e8a13c%27%20stroke%3D%27%23ffd75d%27%2F%3E%3Cpath%20d%3D%27M8%2010c-2.4%200-3.4%201.6-3.4%203.4h14.8C19.4%2011.6%2018.4%2010%2016%2010z%27%20fill%3D%27%23f2c14e%27%20stroke%3D%27%23ffd75d%27%2F%3E%3Cellipse%20cx%3D%2712%27%20cy%3D%277%27%20rx%3D%274%27%20ry%3D%272.6%27%20fill%3D%27%23ffd75d%27%20stroke%3D%27%238a5a2b%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-corelow{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M8%203h8M12%203v3%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%272.2%27%2F%3E%3Cpath%20d%3D%27M6%208h12l-1.5%2012h-9z%27%20fill%3D%27%23c8402a%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.6%27%2F%3E%3Cpath%20d%3D%27M8%2016h8%27%20stroke%3D%27%23f6ecd7%27%20stroke-width%3D%272.4%27%2F%3E%3Cpath%20d%3D%27M12%2010v4%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%272.4%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-flameclock{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Ccircle%20cx%3D%2713%27%20cy%3D%2713%27%20r%3D%278%27%20fill%3D%27%23f6ecd7%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.8%27%2F%3E%3Cpath%20d%3D%27M13%208v5l3.5%202%27%20stroke%3D%27%23c8402a%27%20stroke-width%3D%272.2%27%20fill%3D%27none%27%2F%3E%3Cpath%20d%3D%27M6%203c2.4%202.6-2.4%204%200%206.4C8.4%207%203.6%205.6%206%203z%27%20fill%3D%27%23ff7a3c%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-windflame{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M3%208h11a3%203%200%201%200-3-3M2%2013h15a3%203%200%201%201-3%203%27%20fill%3D%27none%27%20stroke%3D%27%23f6ecd7%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27round%27%2F%3E%3Cpath%20d%3D%27M18%2014c2.4%202.6-2.4%204%200%206.4C20.4%2018%2015.6%2016.6%2018%2014z%27%20fill%3D%27%23ff7a3c%27%2F%3E%3C%2Fsvg%3E")!important}
+      .gf-ic-wagercoin{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Crect%20x%3D%273%27%20y%3D%278%27%20width%3D%2713%27%20height%3D%2713%27%20rx%3D%272.5%27%20fill%3D%27%23f6ecd7%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.6%27%2F%3E%3Ccircle%20cx%3D%277%27%20cy%3D%2712%27%20r%3D%271.6%27%20fill%3D%27%23c8402a%27%2F%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2717%27%20r%3D%271.6%27%20fill%3D%27%23c8402a%27%2F%3E%3Ccircle%20cx%3D%2718%27%20cy%3D%277%27%20r%3D%275%27%20fill%3D%27%23e8a13c%27%20stroke%3D%27%23ffd75d%27%20stroke-width%3D%271.6%27%2F%3E%3Cpath%20d%3D%27M16.4%205.4h3.2v3.2h-3.2z%27%20fill%3D%27%233a2410%27%2F%3E%3C%2Fsvg%3E")!important}
+      /* 1 底栏主图标放大表意，角标与主图标同图重复去掉；静音喇叭、倍速文字 */
+      .skill-btn .one-note{display:none!important}
+      .skill-btn .gf-ic-flame-lg,.skill-btn .gf-ic-talisman,.ws-btn-icon,.res-btn-icon,
+      #global-oc-btn .gf-ic-anvil{display:block;width:21px;height:21px;margin:1px auto 0;
+        background:center/contain no-repeat}
+      #mute-btn .gf-ic{width:27px!important;height:27px!important}
+      #speed-btn{min-width:64px!important;font-size:14.5px!important;font-weight:900;white-space:nowrap}
+      /* 4 底栏稳定：第1波起两行完整，各阶段位置固定，机缘时不撤建塔/进阶 */
+      #hud[data-stage] #gate-btns{display:flex!important}
+      #hud[data-stage] #skill-btns{display:flex!important}
+      #hud[data-stage] #dock-upgrade-btn{display:block!important}
+      #hud[data-stage] #workshop-btn,#hud[data-stage] #resonance-btn,
+      #hud[data-stage] #global-oc-btn,#hud[data-stage] #skill-arc-btn{
+        display:flex!important;flex-direction:column;align-items:center;justify-content:center}
+      body:has(#event-overlay.on) #spend-dock,body:has(#event-overlay.on) #spend-rail{visibility:visible!important}
+      #next-wave-btn.hidden{display:block!important;visibility:visible!important;opacity:.62;
+        pointer-events:none;filter:saturate(.55)}
+      @media (max-width:560px){
+        #bottom-bar{height:calc(64px + env(safe-area-inset-bottom))!important;
+          padding:5px 5px calc(5px + env(safe-area-inset-bottom))!important;gap:4px!important;
+          flex-wrap:nowrap!important;align-items:stretch!important}
+        #next-wave-btn{order:1!important;flex:0 0 98px!important;min-width:98px!important;
+          font-size:13.5px!important;padding:3px 2px!important;line-height:1.18!important}
+        #next-wave-btn small{font-size:9px!important;white-space:nowrap!important;letter-spacing:-.5px}
+        #skill-btns{order:2!important;flex:1 1 auto!important;min-width:0!important;gap:3px!important}
+        .skill-btn{flex:1 1 0!important;min-width:0!important;max-width:none!important;height:54px!important}
+        .skill-btn span{font-size:9.5px!important;line-height:1.12!important}
+        #gate-btns{position:absolute!important;right:5px!important;
+          bottom:calc(100% + 5px)!important;gap:4px!important;z-index:19}
+        .gate-btn{width:72px!important;height:44px!important;min-height:44px!important;
+          font-size:12.5px!important;padding:1px 2px!important}
+        .gate-btn small{font-size:9.5px!important}
+        #spend-dock{left:5px!important;right:158px!important;width:auto!important;
+          bottom:calc(69px + env(safe-area-inset-bottom))!important;
+          flex-direction:row!important;gap:4px!important}
+        #hud[data-stage] #spend-dock{right:158px!important;width:auto!important}
+        /* 旧 stage2 合并底行规则作废：战斗/布防/机缘同一坐标 */
+        #hud[data-stage="2"] #spend-dock{left:5px!important;right:158px!important;width:auto!important;
+          bottom:calc(69px + env(safe-area-inset-bottom))!important}
+        #hud[data-stage="2"] .dock-btn{height:44px!important;min-height:44px!important}
+        #hud[data-stage="2"] #bottom-bar{justify-content:flex-start!important}
+        #hud[data-stage="2"] #skill-btns{flex:1 1 auto!important;justify-content:flex-end!important}
+        #hud[data-stage="2"] .skill-btn{flex:1 1 0!important;max-width:none!important}
+        #hud[data-stage="2"] #next-wave-btn{flex:0 0 98px!important;min-width:98px!important}
+        #next-wave-btn{width:98px!important;max-width:98px!important;box-sizing:border-box}
+        .skill-btn{min-width:0!important}
+        #skill-arc-btn .sk-name{font-size:10.5px!important;letter-spacing:-.5px}
+        body:has(.spend-pill.on) #hint-bar{bottom:calc(186px + env(safe-area-inset-bottom))!important}
+        #hud[data-stage] #bottom-bar #next-wave-btn{flex:0 0 98px!important;width:98px!important;
+          max-width:98px!important;min-width:98px!important}
+        #hud[data-stage] #skill-btns{flex:1 1 auto!important;min-width:0!important}
+        #hud[data-stage] .skill-btn{flex:1 1 0!important;width:auto!important;min-width:0!important}
+        .dock-btn{flex:1 1 0!important;min-width:0!important;height:44px!important;
+          min-height:44px!important;padding:3px 6px!important}
+        .dock-btn .dk-main{font-size:12.5px!important;white-space:nowrap!important;line-height:1.18!important}
+        .dock-btn .dk-sub{font-size:9.5px!important;white-space:nowrap!important;line-height:1.18!important;
+          overflow:hidden!important;text-overflow:ellipsis!important}
+        /* 3 教学非遮挡条：左置窄条不盖右下机关枢；提示/快花同样让开枢列 */
+        #coach-card{left:6px!important;right:auto!important;width:min(252px,64vw)!important;
+          bottom:calc(118px + env(safe-area-inset-bottom))!important;
+          padding:7px 38px 7px 10px!important;background:rgba(36,23,8,.88)!important}
+        #coach-title{font-size:14.5px!important}
+        #coach-body{font-size:11.5px!important;line-height:1.38!important}
+        #coach-go{min-height:32px!important;padding:4px 14px!important;font-size:12.5px!important}
+        #hint-bar{left:6px!important;right:108px!important;width:auto!important;max-width:none!important;
+          bottom:calc(118px + env(safe-area-inset-bottom))!important}
+        #hud[data-stage] #hint-bar{right:108px!important}
+        #spend-rail{left:6px!important;right:auto!important;width:min(224px,58vw)!important;
+          bottom:calc(118px + env(safe-area-inset-bottom))!important}
+        /* 3 建塔面板上移+半透明：下部棋盘与塔位射程露出，卡面收紧 */
+        .sheet{bottom:calc(150px + env(safe-area-inset-bottom))!important;max-height:52dvh!important;
+          background:rgba(30,21,12,.84)!important;backdrop-filter:blur(3px)}
+        #hud.workshop-open #build-sheet{bottom:calc(150px + env(safe-area-inset-bottom))!important}
+        #hud.combat-engaged .sheet{bottom:calc(150px + env(safe-area-inset-bottom))!important}
+        .build-card{padding:5px 3px 6px!important}
+        .build-card .tower-thumb{width:46px!important;height:46px!important;background-size:auto 46px!important}
+        .locked-card .tower-thumb{width:50px!important;height:50px!important;background-size:auto 50px!important}
+        .weapon-strip svg{width:36px!important;height:24px!important}
+        .build-card .ds{font-size:10.5px!important;line-height:1.3!important}
+        /* 3 机缘卡缩小露棋盘下部 */
+        #event-overlay{padding:0 6px calc(122px + env(safe-area-inset-bottom))!important;
+          justify-content:flex-end!important}
+        #event-cards{width:min(94vw,620px)!important;max-height:26dvh!important;padding:8px!important}
+        .event-card{padding:7px 9px 8px!important}
+        .event-card .ev-img{width:38px!important;height:38px!important;background-size:auto 38px!important}
+        .event-card h3{font-size:15px!important;margin:1px 0 3px!important}
+        .event-card .gain,.event-card .cost{font-size:12px!important;line-height:1.35!important}
+        #event-title{font-size:16px!important;padding:3px 14px!important;margin-bottom:5px!important}
+      }
+      @media (min-width:561px){
+        #bottom-bar{padding-left:min(306px,32vw)!important;gap:6px!important}
+        #hud[data-stage] #bottom-bar{padding-left:min(306px,32vw)!important}
+        #spend-dock{bottom:calc(8px + env(safe-area-inset-bottom))!important}
+        .dock-btn{height:58px!important;min-height:58px!important;min-width:124px!important}
+        #gate-btns{gap:5px!important}
+        .gate-btn{width:86px!important;height:58px!important;white-space:nowrap}
+        #next-wave-btn{flex:0 0 168px!important;min-width:168px!important}
+        .skill-btn{flex:0 0 62px!important;min-width:62px!important;width:62px!important;height:58px!important}
+        #global-oc-btn,#workshop-btn,#resonance-btn{width:62px!important;height:58px!important}
+        .sheet{bottom:calc(112px + env(safe-area-inset-bottom))!important;
+          background:rgba(30,21,12,.86)!important;backdrop-filter:blur(3px)}
+        #coach-card{width:min(320px,36vw)!important;background:rgba(36,23,8,.88)!important}
+        #event-cards{width:min(620px,88vw)!important}
+        .event-card .ev-img{width:44px!important;height:44px!important;background-size:auto 44px!important}
+      }
+      /* 5 锁定卡抖动看得见+打满N局提示置顶不被横幅/机缘藏 */
+      @keyframes gfShake17{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}
+        40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+      .locked-card.shake,.codex-row.shake{animation:gfShake17 .45s ease!important;
+        outline:2px solid #e0553a!important;outline-offset:-2px}
+      body.banner-on #toast.toast-top.on,body:has(#event-overlay.on) #toast.toast-top.on{
+        visibility:visible!important;opacity:1!important}
+      /* 2 三处孤行：收局下一件/漏敌清单/正文均衡断行，整词不拆 */
+      .gf-next,.leaked-line,#settlement-body>div{text-wrap:balance}
+      .gf-next .nowrap,.keep{white-space:nowrap}
+      /* 7 收局新启封本物图填实+图鉴塔页底部空白收紧 */
+      .gf-unlock-row{display:flex;align-items:center;gap:12px;text-align:left;margin-top:6px}
+      .gf-unlock-img{flex:0 0 84px;width:84px;height:84px;background:left center/auto 84px no-repeat;
+        filter:brightness(1.25) saturate(1.15) drop-shadow(0 4px 8px rgba(0,0,0,.6))}
+      .gf-unlock-ic{flex:0 0 64px;width:64px!important;height:64px!important}
+      .gf-unlock-txt{flex:1 1 auto;min-width:0}
+      #codex-overlay:has(#codex-body[data-tab="towers"]) .panel{height:auto!important;
+        max-height:calc(100dvh - 16px)!important}
+      #codex-body[data-tab="towers"]{flex:0 1 auto!important;padding-bottom:8px!important}
+      #codex-body[data-tab="towers"] .codex-row{padding:7px 8px!important;gap:2px!important}
+      #codex-body[data-tab="towers"] .tower-thumb{width:34px!important;height:34px!important}
+      #codex-body[data-tab="towers"] .shop-card{padding:6px 8px!important}
+      #codex-body[data-tab="towers"] .ds{line-height:1.3!important}
+      #codex-body[data-tab="towers"] .ds{font-size:10px!important}
+      #codex-body[data-tab="towers"] .shop-buy{min-height:34px!important;margin-top:4px!important}
+      @media (min-width:900px){
+        #codex-body[data-tab="towers"] .tower-thumb{width:60px!important;height:60px!important}
+      }
     `;
     document.head.appendChild(style);
     // 压力红晕 + 机关枢危急牌（表现层自建 DOM，不改 index.html）
@@ -1432,7 +1589,7 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
     }
     // 全塔淬火钮 emoji 换游戏内机件图
     const ocIcon = document.querySelector('#global-oc-btn .oc-icon');
-    if (ocIcon) ocIcon.innerHTML = '<span class="gf-ic gf-ic-drum" style="display:block;width:24px;height:24px;margin:0 auto"></span>';
+    if (ocIcon) ocIcon.innerHTML = '<span class="gf-ic gf-ic-anvil" style="display:block;width:24px;height:24px;margin:0 auto"></span>';
     this.installEmojiScrubber();
     $('build-close').addEventListener('click', () => this.closeSheets());
     // 牌面内任何点按都续宽限: 战斗自转收起绝不关掉玩家正在点的牌面
@@ -1488,7 +1645,7 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
     const wsBtn = document.createElement('button');
     wsBtn.id = 'workshop-btn';
     wsBtn.className = 'skill-btn';
-    wsBtn.innerHTML = '<span class="ws-btn-icon gf-ic gf-ic-gate" style="width:26px;height:26px"></span>'
+    wsBtn.innerHTML = '<span class="ws-btn-icon gf-ic gf-ic-hammer" style="width:26px;height:26px"></span>'
       + '<span id="workshop-name"></span><span id="workshop-sub" style="color:var(--brass-hi);font-weight:900"></span>';
     wsBtn.addEventListener('click', () => {
       this.deps.audio.unlock();
@@ -1541,8 +1698,8 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
     // r15 底栏单字徽换真图标：火纹/战鼓/雷符/锤/铃，与钮面主图标同语义不再靠单字猜
     {
       const notes: [string, string][] = [
-        ['skill-overload-btn', 'flame'], ['global-oc-btn', 'drum'],
-        ['skill-arc-btn', 'talisman'], ['workshop-btn', 'gate'], ['resonance-btn', 'bell'],
+        ['skill-overload-btn', 'flame'], ['global-oc-btn', 'anvil'],
+        ['skill-arc-btn', 'talisman'], ['workshop-btn', 'hammer'], ['resonance-btn', 'bell'],
       ];
       for (const [id, icon] of notes) {
         const btn = document.getElementById(id);
@@ -1663,13 +1820,13 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
           ? '<li><b>建塔</b> 50金起 · 点棋盘空位</li>'
             + '<li><b>进阶/绝学</b> 点已建的塔</li>'
             + '<li><b>全塔淬火</b> 45金起 · 全塔涨杀伤</li>'
-            + '<li><b>甲门190金 / 乙门280金</b> · 开门多赏金</li>'
+            + '<li><b>甲门190金 / 乙门280金</b> · 首局前3波甲门免费试开，开门多赏金</li>'
             + '<li><b>工坊</b> 护甲190金起 · 岔路160金 · 押注90金</li>'
             + '<li><b>留金生利</b> 每100金多2金，至多10金</li>'
           : '<li><b>Build</b> from 50g · tap a pad</li>'
             + '<li><b>Upgrade / Spec</b> tap a tower</li>'
             + '<li><b>All-Tower Tempering</b> from 45g</li>'
-            + '<li><b>Gate Jia 190g / Yi 280g</b> · more bounty</li>'
+            + '<li><b>Gate Jia 190g / Yi 280g</b> · Jia trial-opens free in first-run waves 1-3</li>'
             + '<li><b>Workshop</b> plating 190g+ · branch 160g · wager 90g</li>'
             + '<li><b>Interest</b> +2g per 100g saved, max +10g</li>')
         + `</ul><button id="gold-explain-go">${zh ? '进工坊花金币' : 'Open Workshop'}</button>`;
@@ -1772,6 +1929,8 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
     if (this.introShownRun.has(id) || this.coachDone[`intro-${id}`]) return;
     this.introShownRun.add(id);
     this.markCoachDone(`intro-${id}`);
+    this.introHintUntil = performance.now() + 5200;
+    this.hideCoach();
     this.showHint(getLanguage() === 'zh' ? zhText : enText, 5200);
   }
   private showCoach(kind: 'upgrade' | 'skill' | 'spec', title: string, body: string, go: string): void {
@@ -1860,7 +2019,7 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
 
   private renderDiscoverability(s: SimState): void {
     const zh = getLanguage() === 'zh';
-    const phase = s.phase === 'prep' || s.phase === 'combat';
+    const phase = s.phase === 'prep' || s.phase === 'combat' || s.phase === 'eventChoice'; // k34r17 机缘时底栏不撤
     const up = this.cheapestUpgrade(s);
     const unlocked = this.deps.unlockedTowers();
     const buildCost = Math.min(...TOWERS.filter((td) => unlocked.includes(td.kind))
@@ -1961,6 +2120,7 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
     up: { tower: SimState['towers'][number]; cost: number; spec: boolean } | null): void {
     if (this.deps.completedRuns() >= 2) { this.hideCoach(); return; }
     if (this.coachSuppressedWave === s.wave && s.phase === 'combat') return; // 深压收起后本波不再弹
+    if (performance.now() < this.introHintUntil) return; // r17 波表提示在场，教练卡排队后到
     const sheetOpen = $('hud').classList.contains('sheet-open');
     if (sheetOpen || (s.phase !== 'prep' && s.phase !== 'combat')) return;
     const coachSuppressed = (k: string) => this.coachAutoHiddenKind === k
@@ -2034,8 +2194,11 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
     this.deps.audio.unlock();
     const s = this.deps.getState();
     const wasOpen = s?.gates[gate];
+    const trial = gate === 'A' && !wasOpen && !this.gatePaid.A
+      && (s as (SimState & ExtState) | null)?.firstRun === true
+      && (s?.wave ?? 99) <= FIRST_RUN_GATE_TRIAL_WAVE;
     const events = this.deps.dispatch({ type: 'toggleGate', gate });
-    if (events.some((e) => e.type === 'gateToggled')) {
+    if (events.some((e) => e.type === 'gateToggled') && !trial) {
       this.deps.toast(wasOpen ? v('gateClosedMsg') : v('gateOpened'));
     }
   }
@@ -2087,7 +2250,17 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
       $('hud').classList.add('sheet-open');
       return;
     }
+    // r17 棋盘无效态：点怪道/障碍/机关枢不再静默——红叉抖动+一句原因，牌面照常收起
+    const zh = getLanguage() === 'zh';
+    const core = MAPS[mapId].core;
+    const reason = col === core.x && row === core.y
+      ? (zh ? '机关枢处不能建塔：点发光石台' : 'The core sits here: tap a glowing pad')
+      : (s.obstacles ?? []).some((o) => o.col === col && o.row === row)
+        ? (zh ? '这里有障碍，不能建塔：点发光石台' : 'Blocked here: tap a glowing pad')
+        : (zh ? '怪道上不能建塔：点发光石台' : 'Foes walk here: tap a glowing pad');
     this.closeSheets();
+    this.deps.showInvalidCell?.(col, row);
+    this.showHint(reason, 2200);
   }
 
   closeSheets(): void {
@@ -2158,9 +2331,9 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
         mortar: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M5 27L25 7l7 7L13 30z" fill="#59616a" stroke="#e8c476" stroke-width="2.4"/><path d="M25 7l7 7M20 12l7 7" stroke="#ffd75d" stroke-width="3"/><ellipse cx="29" cy="11" rx="4.6" ry="6.4" transform="rotate(45 29 11)" fill="#8a5a10" stroke="#ffe9b0" stroke-width="2.6"/><circle cx="41" cy="25" r="5.2" fill="#59616a" stroke="#e8c476" stroke-width="2.2"/><path d="M38 22l6 6M44 22l-6 6" stroke="#ffd75d" stroke-width="1.6"/></svg>',
         cryo: '<svg viewBox="0 0 48 32" aria-hidden="true"><rect x="17" y="2" width="14" height="28" rx="2" fill="#f6ecd7" stroke="#c99a3f" stroke-width="1.8"/><rect x="19.4" y="4.4" width="9.2" height="23.2" rx="1.4" fill="none" stroke="#d9a441" stroke-width=".8" opacity=".7"/><g stroke="#8a6a3a" stroke-width="2.4" stroke-linecap="round"><path d="M24 7v18M16.5 11.5l15 9M31.5 11.5l-15 9"/></g><circle cx="24" cy="16" r="2.6" fill="#c8402a" stroke="#ffe9b0" stroke-width=".8"/></svg>',
         tesla: '<svg viewBox="0 0 48 32" aria-hidden="true"><rect x="17" y="2" width="14" height="28" rx="2" fill="#a63a26" stroke="#c99a3f" stroke-width="1.8"/><rect x="19.4" y="4.4" width="9.2" height="23.2" rx="1.4" fill="none" stroke="#ffe9b0" stroke-width=".8" opacity=".65"/><path d="M27 6L20 17h5l-3 9 8-12h-5z" fill="#ffd75d" stroke="#7a4a16" stroke-width=".8"/></svg>',
-        sniper: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M10 9 L24 2 L38 9 L34 9 L34 12 L14 12 L14 9 Z" fill="#7e2a18" stroke="#ffd75d" stroke-width="1.6"/><path d="M16 12v14M32 12v14M12 28h24" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/><path d="M8 19h30" stroke="#f6ecd7" stroke-width="3.2"/><path d="M31 14l11 5-11 5z" fill="#ffd75d"/><path d="M14 14v10" stroke="#ffe9b0" stroke-width="3"/></svg>',
-        furnace: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M10 9 L24 2 L38 9 L34 9 L34 12 L14 12 L14 9 Z" fill="#7e2a18" stroke="#ffd75d" stroke-width="1.6"/><path d="M16 12v14M32 12v14M12 28h24" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/><path d="M18 26l2-9h8l2 9z" fill="#3a2410" stroke="#e8c476" stroke-width="2"/><path d="M24 10c3 3 3 5 0 7c-3-2-3-4 0-7z" fill="#ff9a3c"/></svg>',
-        beacon: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M10 9 L24 2 L38 9 L34 9 L34 12 L14 12 L14 9 Z" fill="#7e2a18" stroke="#ffd75d" stroke-width="1.6"/><path d="M16 12v14M32 12v14M12 28h24" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/><rect x="18" y="14" width="12" height="11" rx="3" fill="#c8402a" stroke="#ffd75d" stroke-width="2"/><path d="M24 12v-2M19 19h10" stroke="#ffe9b0" stroke-width="2.4"/></svg>',
+        sniper: '<svg viewBox="0 0 48 32" aria-hidden="true"><circle cx="40" cy="16" r="7" fill="none" stroke="#ffd75d" stroke-width="2.4"/><circle cx="40" cy="16" r="3" fill="#c8402a"/><path d="M3 16h34" stroke="#f6ecd7" stroke-width="3.4"/><path d="M31 10l9 6-9 6z" fill="#ffd75d"/><path d="M7 7v18M7 7l7 9-7 9" fill="none" stroke="#d9a441" stroke-width="3.2" stroke-linecap="round"/><path d="M14 16h8" stroke="#8a5a2b" stroke-width="5"/></svg>',
+        furnace: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M13 29l3-15h16l3 15z" fill="#4a2c14" stroke="#e8c476" stroke-width="2.2"/><path d="M17 29l2-9h10l2 9z" fill="#ff7a3c"/><path d="M24 2c4 5-4 7 0 12c4-5-4-7 0-12z" fill="#ffd75d" stroke="#ff7a3c" stroke-width="1.6"/><circle cx="39" cy="24" r="6" fill="#e8a13c" stroke="#ffe9b0" stroke-width="2"/><path d="M36.5 21.5h5v5h-5z" fill="#7a4a16"/></svg>',
+        beacon: '<svg viewBox="0 0 48 32" aria-hidden="true"><path d="M24 30V13" stroke="#d9a441" stroke-width="3.4"/><path d="M15 30h18" stroke="#d9a441" stroke-width="3.4" stroke-linecap="round"/><ellipse cx="24" cy="9" rx="8" ry="7" fill="#c8402a" stroke="#ffd75d" stroke-width="2.2"/><path d="M19 4v10M24 2.5v13M29 4v10" stroke="#ffe9b0" stroke-width="1.6"/><path d="M6 5l5 3M42 5l-5 3M4 16h6M44 16h-6" stroke="#ffd75d" stroke-width="2.6" stroke-linecap="round"/></svg>',
       };
       const ROLE: Record<string, [string, string]> = {
         rivet: ['快射', 'Fast'], mortar: ['溅射', 'Splash'], cryo: ['拖慢', 'Slow'], tesla: ['连锁', 'Chain'],
@@ -2273,23 +2446,23 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
       card('evolve-max', 'upgrade-halo', v('evolveTag'), getLanguage() === 'zh' ? '已满' : 'MAX', v('evolveCapReached'), true, () => undefined);
     }
     const pCost = corePlatingCost(plating);
-    card('plating', 'svg:shield', `${v('platingName')} · ${getLanguage() === 'zh' ? `${plating}层` : `stack ${plating}`}`, plating >= CORE_PLATING_CAP ? (getLanguage() === 'zh' ? '已满' : 'MAX') : `<span class="coin-ic"></span>${pCost}`,
+    card('plating', 'svg:coreshield', `${v('platingName')} · ${getLanguage() === 'zh' ? `${plating}层` : `stack ${plating}`}`, plating >= CORE_PLATING_CAP ? (getLanguage() === 'zh' ? '已满' : 'MAX') : `<span class="coin-ic"></span>${pCost}`,
       v('platingDesc'), plating >= CORE_PLATING_CAP || s.gold < pCost,
       () => dispatchExt({ type: 'buyCorePlating' }), pCost);
-    card('branch-duration', 'svg:clock', v('branchDurationName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
+    card('branch-duration', 'svg:flameclock', v('branchDurationName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
       v('branchDurationDesc'), branch !== null || s.gold < OVERLOAD_BRANCH_COST,
       () => dispatchExt({ type: 'chooseOverloadBranch', branch: 'duration' }), OVERLOAD_BRANCH_COST);
-    card('branch-rapid', 'svg:wind', v('branchRapidName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
+    card('branch-rapid', 'svg:windflame', v('branchRapidName'), branch ? v('branchDone') : `<span class="coin-ic"></span>${OVERLOAD_BRANCH_COST}`,
       v('branchRapidDesc'), branch !== null || s.gold < OVERLOAD_BRANCH_COST,
       () => dispatchExt({ type: 'chooseOverloadBranch', branch: 'rapid' }), OVERLOAD_BRANCH_COST);
-    card('wager', 'svg:dice', v('wagerName'), wagered ? v('wagerActive') : `<span class="coin-ic"></span>${WAGER_COST}`,
+    card('wager', 'svg:wagercoin', v('wagerName'), wagered ? v('wagerActive') : `<span class="coin-ic"></span>${WAGER_COST}`,
       v('wagerDesc'), wagered || s.phase !== 'prep' || s.gold < WAGER_COST,
       () => dispatchExt({ type: 'placeWager' }), WAGER_COST);
     // 大额目标入口：全塔淬火（可重复）+ 一键花金一指 300（后期闲钱去处同屏可见）
     const gCost = globalOverchargeCost(s.globalOvercharge ?? 0);
     const gCapped = (s.globalOvercharge ?? 0) >= GLOBAL_OVERCHARGE_CAP;
     const zh3 = getLanguage() === 'zh';
-    card('global', 'svg:banner', zh3 ? `全塔淬火 ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}层` : `All-Tower Tempering stack ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}`,
+    card('global', 'svg:anvil', zh3 ? `全塔淬火 ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}层` : `All-Tower Tempering stack ${s.globalOvercharge ?? 0}/${GLOBAL_OVERCHARGE_CAP}`,
       gCapped ? (zh3 ? '已满' : 'MAX') : `<span class="coin-ic"></span>${gCost}`,
       zh3 ? '全塔杀伤每层涨10%，利滚利，\n最多8层。满层后攒钱升格。' : 'All towers +10% damage, compounding, max 8 stacks — then save for ascension.',
       gCapped || s.gold < gCost, () => { this.deps.dispatch({ type: 'overchargeAll' }); }, gCost);
@@ -2845,7 +3018,20 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
       $('hud').dataset.stage = stage;
       // 第二波起系统钮分波次逐个引入，各带一句说明
       // r16 术语用到哪波才露哪波：只在第2波布防喊一句险情（必须动手），其余系统按钮自带标签不逐个教学
-      if (stage === '2a') this.introHint('wave2danger', '这一波有飞蜂和精锐疾行：补一座塔，或留着绝技出手', 'Flyers and elite runners this wave: build another tower, or save your skill');
+      if (stage === '4a' && !this.deps.arcUnlocked()) this.introHint('arc-trial-end',
+        '雷符试锋到第3波为止：第4波起打满3局启封，或枢币铺子90枢币提前买',
+        'Lightning trial ended after wave 3: finish 3 runs to unlock, or 90 coins in the Coin Shop');
+      if (stage === '2a') {
+        // r17 波表提示对齐第2波构成：数字直接读实际波表（首局/非首局不同），改波表提示自动跟
+        const wb2 = ((s as SimState & ExtState).firstRun && FIRST_RUN_EARLY_WAVES[2]) || DEFAULT_BALANCE.waves[1];
+        const total2 = wb2.groups.reduce((a, g) => a + g.count, 0);
+        const wasp2 = wb2.groups.filter((g) => g.kind === 'wasp').reduce((a, g) => a + g.count, 0);
+        const elite2 = wb2.groups.reduce((a, g) => a + (g.eliteCount ?? 0), 0);
+        const trial2 = (s as SimState & ExtState).firstRun && !this.gatePaid.A && !s.gates.A;
+        this.introHint('wave2danger',
+          `这一波${total2}只：${wasp2}飞蜂+${elite2}精锐疾行，补塔/留绝技${trial2 ? '/试开甲门' : ''}`,
+          `${total2} foes: ${wasp2} flyers + ${elite2} elite runner${elite2 === 1 ? '' : 's'} — build / save skill${trial2 ? ' / trial Gate Jia' : ''}`);
+      }
     }
     this.renderPressure(s);
     this.autoCollapseDrawers(s);
@@ -2897,7 +3083,7 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
       const warn = !unlimited && !held && s.prepSecondsLeft <= 3.5;
       btn.classList.toggle('warn', warn);
       const secs = unlimited ? '' : ` (${Math.ceil(s.prepSecondsLeft)}${zh ? '秒' : 's'}${held ? (zh ? ' · 已暂停' : ' · paused') : ''})`;
-      const sub = unlimited && s.wave === 1 ? (zh ? '建好再召唤 · 不倒计时' : 'Build first · no countdown')
+      const sub = unlimited && s.wave === 1 ? (zh ? '建好再召唤' : 'Build first')
         : warn ? (zh ? '时辰到自动召唤 · 开牌面可暂歇' : 'Auto-call soon · open a panel to pause')
         : bonus > 0 ? v('callEarlyBonus', { n: bonus }) : '';
       btn.innerHTML = `${esc(v('callWave', { n: s.wave }))}${secs}` +
@@ -2905,6 +3091,10 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
     } else {
       btn.classList.add('hidden');
       btn.classList.remove('warn');
+      // k34r17 槽位保留：战斗中原地写明状态，技能钮位置不随阶段跳动
+      const zhB = getLanguage() === 'zh';
+      btn.innerHTML = `${esc(zhB ? `第 ${s.wave} 波战斗中` : `Wave ${s.wave} fighting`)}`
+        + `<small>${esc(zhB ? '守住机关枢' : 'Hold the core')}</small>`;
     }
     // 捷径门（无门舆图隐藏钮）
     $('gate-btns').style.display = MAPS[this.deps.getMapId()].gates.A ? 'flex' : 'none';
@@ -2913,13 +3103,20 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
       const open = s.gates[g];
       el.classList.toggle('open', open);
       const cd = s.gates.cooldownLeft > 0 ? ` ${Math.ceil(s.gates.cooldownLeft)}${getLanguage() === 'zh' ? '秒' : 's'}` : '';
-      const gateFee = this.gatePaid[g] ? 0 : DEFAULT_BALANCE.gateOpenCost[g];
+      // r17 甲门首局试开：首局前3波未付未开时0金试开，钮面明示
+      const gateTrial = g === 'A' && !open && !this.gatePaid.A
+        && (s as SimState & ExtState).firstRun === true && s.wave <= FIRST_RUN_GATE_TRIAL_WAVE;
+      const gateFee = this.gatePaid[g] || gateTrial ? 0 : DEFAULT_BALANCE.gateOpenCost[g];
       const gateName = getLanguage() === 'zh' ? (g === 'A' ? '甲门' : '乙门') : (g === 'A' ? 'Gate Jia' : 'Gate Yi');
       const gateBonus = getLanguage() === 'zh' ? '多赏' : 'more bounty';
-      el.innerHTML = `${gateName} ${open ? '<span class="gf-ic gf-ic-open"></span>' : '<span class="gf-ic gf-ic-lock"></span>'}${cd}<small>${open ? v('gateOpen') : `${gateFee}${getLanguage() === 'zh' ? '金' : 'g'}`}·${gateBonus}</small>`;
+      el.innerHTML = `${gateName}${gateTrial ? (getLanguage() === 'zh' ? '·试开' : '·Trial') : ''} ${open ? '<span class="gf-ic gf-ic-open"></span>' : '<span class="gf-ic gf-ic-lock"></span>'}${cd}<small>${open ? v('gateOpen') : `${gateFee}${getLanguage() === 'zh' ? '金' : 'g'}`}·${gateTrial ? (getLanguage() === 'zh' ? '试开多赏' : 'trial, more bounty') : gateBonus}</small>`;
       el.title = getLanguage() === 'zh'
-        ? (open ? `${gateName}已开：赏金更多，怪抄近道，点它关门免费` : `${gateName}带锁=还没开：花${gateFee}金开门，赏金更多，怪抄近道`)
-        : (open ? `${gateName} open: more bounty, foes shortcut, tap to close free` : `${gateName} locked = closed: pay ${gateFee}g to open for more bounty`);
+        ? (open ? `${gateName}已开：赏金更多，怪抄近道，点它关门免费`
+          : gateTrial ? `甲门首局试开：前${FIRST_RUN_GATE_TRIAL_WAVE}波免费开，赏金更多、怪抄近道；关门免费，第${FIRST_RUN_GATE_TRIAL_WAVE + 1}波起再开收${DEFAULT_BALANCE.gateOpenCost.A}金`
+          : `${gateName}带锁=还没开：花${gateFee}金开门，赏金更多，怪抄近道`)
+        : (open ? `${gateName} open: more bounty, foes shortcut, tap to close free`
+          : gateTrial ? `Gate Jia trial: free to open in your first ${FIRST_RUN_GATE_TRIAL_WAVE} waves, more bounty, foes shortcut; closing free, reopening later costs ${DEFAULT_BALANCE.gateOpenCost.A}g`
+          : `${gateName} locked = closed: pay ${gateFee}g to open for more bounty`);
       el.classList.toggle('urge', !open && s.wave >= 3 && s.towers.length >= 2
         && !(s.gatesDisabled?.[g]));
     }
@@ -2943,7 +3140,12 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
     $('airdrop-btn').title = v('airdropTitle');
     $('skill-overload-name').textContent = v('overload');
     $('skill-arc-name').textContent = arcTrial
-      ? (getLanguage() === 'zh' ? '雷符·试锋' : 'Lightning·Trial') : v('arcShort');
+      ? (getLanguage() === 'zh' ? '雷符·试锋' : 'Lightning·Trial')
+      : (!this.deps.arcUnlocked() && s.wave >= 4
+        ? (getLanguage() === 'zh' ? '雷符·试锋毕' : 'Trial over') : v('arcShort'));
+    arcBtn.title = arcTrial
+      ? (getLanguage() === 'zh' ? '雷符试锋：前3波可亲手打，第4波起须启封' : 'Trial: usable waves 1-3, unlock needed from wave 4')
+      : (!this.deps.arcUnlocked() ? v('lockedSkill') : v('arcShort'));
     const ocStacks = s.globalOvercharge ?? 0;
     const ocCost = globalOverchargeCost(ocStacks);
     const ocCapped = ocStacks >= GLOBAL_OVERCHARGE_CAP;
@@ -2978,11 +3180,16 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
         this.deps.audio.playSfx('resonance');
       }
     } else chip.classList.remove('on', 'urge');
-    // 新人引导：1 座塔且金币够建第2座时提示位置
+    // 新人引导补塔提前（k34r17）：首塔建成、金币够补塔的当下就喊，不等第2波险情才说；
+    // 布防期直接顶掉开局提示（那句已完成），战斗期排队不遮教练卡
     if (!this.secondTowerHintShown && s.towers.length === 1 && s.gold >= 50
-      && (s.phase === 'prep' || s.phase === 'combat')) {
+      && (s.phase === 'prep' || s.phase === 'combat')
+      && !$('hud').classList.contains('sheet-open')) {
       this.secondTowerHintShown = true;
-      this.showHint(getLanguage() === 'zh' ? '再建1座：下半棋盘发光位' : 'One more: glowing spot below', 5000);
+      if (s.phase === 'prep') this.hideHint();
+      this.showHint(getLanguage() === 'zh'
+        ? '金币够补塔：第2波有飞蜂和疾行，先补1座连弩或冰符（点发光位）'
+        : 'Gold for a second tower: wave 2 brings flyers and runners — add a Crossbow or Frost', 6000);
     }
     // Boss 血条
     const boss = s.enemies.find((e) => e.kind === 'juggernaut' || e.kind === 'rustKing');
@@ -3027,7 +3234,7 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
           this.closeSheets();
           this.banner(ev.wave === 10 ? v('comebackWave') : v('waveIncoming', { n: ev.wave }));
           if (ev.interestPaid > 0) this.deps.toast(v('interestPaid', { n: Math.round(ev.interestPaid) }));
-          if (ev.wave === 3 && !s.towers.some((tw) => tw.kind === 'cryo')) this.showHint(v('cryoHint'), 5000);
+          if (ev.wave === 2 && !s.towers.some((tw) => tw.kind === 'cryo')) this.showHint(v('cryoHint'), 5000); // k34r17 补塔提示提前一波
           break;
         }
         case 'waveCleared': {
@@ -3088,8 +3295,14 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
         case 'reviveOffered': this.showRevive(); break;
         case 'revived': this.deps.toast(v('revivedMsg')); break;
         case 'airdropGranted': this.deps.toast(v('airdropGot')); this.markAirdropUsed(); break;
-        case 'gateToggled':
-          if (ev.open) this.gatePaid[ev.gate] = true;
+        case 'gateToggled': {
+          // r17 试开不算已付：第4波起再开仍收费，钮面与 sim 同口径
+          const trialOpen = ev.gate === 'A' && ev.open
+            && (s as SimState & ExtState).firstRun === true && s.wave <= FIRST_RUN_GATE_TRIAL_WAVE
+            && !this.gatePaid.A;
+          if (ev.open && !trialOpen) this.gatePaid[ev.gate] = true;
+          if (trialOpen) this.deps.toast(getLanguage() === 'zh' ? '甲门试开：怪抄近道，赏金更多' : 'Gate Jia trial open: shortcut for foes, more bounty');
+          }
           if (ev.cause === 'collapse') this.deps.toast(v('gateSealedMsg'));
           break;
         case 'eventChosen':
@@ -3236,8 +3449,8 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
     };
     // r15 机缘卡补本物图（塔/敌/机关枢原图第一帧），不再只有小图标
     const EV_IMG: Record<string, string> = {
-      scrapAuction: 'enemy-scrap', apprentice: 'tower-cannon', overchargedGrid: 'tower-arc',
-      rustInfighting: 'enemy-tank', shortcutCollapse: 'decor-gears', heartgearResonance: 'core-heart',
+      scrapAuction: 'icon-coin', apprentice: 'decor-lamp', overchargedGrid: 'tower-arc',
+      rustInfighting: 'enemy-tank', shortcutCollapse: 'enemy-wheel', heartgearResonance: 'core-heart',
       blackMarket: 'decor-crates', doubleShift: 'tower-furnace', kingsGaze: 'boss-rustking',
     };
     for (const id of options) {
@@ -3317,15 +3530,15 @@ background:repeating-linear-gradient(92deg,rgba(255,233,176,.06) 0 2px,transpare
       'difficulty:hard': 'enemy-tank', 'difficulty:endless': 'enemy-drone', 'difficulty:overdrive': 'boss-rustking',
       'mode:dailySeed': 'svg:sun', 'affix:affixSwift': 'enemy-wheel', 'affix:affixElite': 'enemy-juggernaut',
       'event:blackMarket': 'decor-crates', 'event:doubleShift': 'svg:flame', 'event:kingsGaze': 'boss-rustking',
-      'relic:relicGold': 'svg:ingot', 'relic:relicInterest': 'svg:coinup', 'relic:relicGate': 'svg:gate',
-      'relic:relicCooldown': 'svg:clock', 'relic:relicSell': 'icon-coin', 'relic:relicCore': 'svg:heartshield',
-      'relic:relicSpec': 'svg:scroll', 'relic:relicSlow': 'svg:wind', 'relic:relicDesperate': 'svg:flamebell',
-      'relic:relicEvolution': 'svg:crystal',
-      'achievement:flawless': 'svg:shield', 'achievement:gateGreed': 'svg:gate',
-      'achievement:interest': 'svg:coinup', 'achievement:fiveSpecs': 'svg:banner',
-      'achievement:bossEarlyKill': 'svg:sword', 'achievement:endless30': 'svg:infinity',
+      'relic:relicGold': 'svg:ingot', 'relic:relicInterest': 'svg:vault', 'relic:relicGate': 'svg:gatecoin',
+      'relic:relicCooldown': 'svg:handclock', 'relic:relicSell': 'svg:recyclecoin', 'relic:relicCore': 'svg:coreshield',
+      'relic:relicSpec': 'svg:blueprint', 'relic:relicSlow': 'svg:snow', 'relic:relicDesperate': 'svg:heartflame',
+      'relic:relicEvolution': 'svg:crystalup',
+      'achievement:flawless': 'svg:shieldcheck', 'achievement:gateGreed': 'svg:gateopen',
+      'achievement:interest': 'svg:coinup', 'achievement:fiveSpecs': 'svg:flagtowers',
+      'achievement:bossEarlyKill': 'svg:swordboss', 'achievement:endless30': 'svg:infinity',
       'achievement:desperateComeback': 'svg:flame', 'achievement:firstEvolution': 'svg:crystal',
-      'achievement:richEnd': 'svg:ingot', 'achievement:lastStand': 'svg:heartshield',
+      'achievement:richEnd': 'svg:ingotstack', 'achievement:lastStand': 'svg:corelow',
     };
     const itemImg = (id: string): string => {
       if (id.startsWith('tower:')) return towerDisplay(id.slice(6) as TowerKind).asset;

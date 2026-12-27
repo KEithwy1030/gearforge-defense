@@ -133,6 +133,8 @@ export class GameScene extends Phaser.Scene {
   private boardC!: Phaser.GameObjects.Container;
   private staticC!: Phaser.GameObjects.Container;
   private rangeG!: Phaser.GameObjects.Graphics;
+  private boardStateG!: Phaser.GameObjects.Graphics; // r17 棋盘三态之选格态高亮层
+  private invalidG!: Phaser.GameObjects.Graphics; // r17 棋盘三态之无效态红叉层
   private selectG!: Phaser.GameObjects.Graphics;
   private towerC!: Phaser.GameObjects.Container;
   private enemyC!: Phaser.GameObjects.Container;
@@ -198,6 +200,7 @@ export class GameScene extends Phaser.Scene {
   private coreFracNow = 1;
   private rangePreview: { col: number; row: number; range: number } | null = null;
   private focusShiftY = 0; // r7 塔牌面打开时棋盘上移，选中塔+射程圈露在牌面上方不被全遮
+  private focusShiftX = 0; // k34r17 边缘塔位射程圈横向让位，整圈不被屏边切掉
 
   constructor() { super('game'); }
 
@@ -239,13 +242,15 @@ export class GameScene extends Phaser.Scene {
     this.boardC = this.add.container(0, 0).setDepth(1);
     this.staticC = this.add.container(0, 0);
     this.rangeG = this.add.graphics();
+    this.boardStateG = this.add.graphics();
+    this.invalidG = this.add.graphics();
     this.selectG = this.add.graphics();
     this.towerC = this.add.container(0, 0);
     this.enemyC = this.add.container(0, 0);
     this.projC = this.add.container(0, 0);
     this.gateC = this.add.container(0, 0);
     this.fxC = this.add.container(0, 0);
-    this.boardC.add([this.staticC, this.rangeG, this.selectG, this.towerC, this.enemyC, this.projC, this.gateC, this.fxC]);
+    this.boardC.add([this.staticC, this.boardStateG, this.rangeG, this.selectG, this.towerC, this.enemyC, this.projC, this.gateC, this.fxC, this.invalidG]);
     this.dangerG = this.add.graphics().setDepth(5);
     this.fxC.add(this.dangerG);
     this.screenC = this.add.container(0, 0).setDepth(50);
@@ -282,7 +287,7 @@ export class GameScene extends Phaser.Scene {
       // r13 DOM 浮层关闭（提示×等）后的合成点按不穿透棋盘
       const domGuard = (window as unknown as { __gfDomGuardUntil?: number }).__gfDomGuardUntil ?? 0;
       if (performance.now() < domGuard) return;
-      const dc = Math.floor((p.x - this.ox) / this.cell);
+      const dc = Math.floor((p.x - this.ox - this.focusShiftX) / this.cell);
       const dr = Math.floor((p.y - this.oy - this.focusShiftY) / this.cell);
       const col = this.portrait ? dr : dc;
       const row = this.portrait ? dc : dr;
@@ -293,7 +298,7 @@ export class GameScene extends Phaser.Scene {
         const spots: [number, number][] = [[9, 3], [4, 6], [5, 5], [11, 6]]; // 含 r16 内院推荐位，两版都吸附
         for (const [gc, gr] of spots) {
           if (this.sim.state.towers.some((t) => t.col === gc && t.row === gr)) continue;
-          const gx = this.ox + this.px(gc, gr);
+          const gx = this.ox + this.focusShiftX + this.px(gc, gr);
           const gy = this.oy + this.focusShiftY + this.py(gc, gr) - this.cell * 0.32;
           if (Math.hypot(p.x - gx, p.y - gy) <= this.cell * 0.9) {
             this.hooks.onCell(gc, gr);
@@ -358,12 +363,13 @@ export class GameScene extends Phaser.Scene {
     this.ox = Math.round((w - this.cell * colsAcross) / 2);
     const vSpace = h - topReserve - bottomReserve - this.cell * rowsDown;
     this.oy = Math.round(topReserve + vSpace * (this.portrait ? 0.9 : 0.5)); // r10 手机棋盘贴底部筹码行
-    this.boardC.setPosition(this.ox, this.oy + this.focusShiftY);
+    this.boardC.setPosition(this.ox + this.focusShiftX, this.oy + this.focusShiftY);
     document.documentElement.style.setProperty('--board-w', `${this.cell * colsAcross}px`); // r7 桌面控件收拢到棋盘列宽
     this.gateStateKey = '';
     this.drawStatic(true);
     this.drawRangePreview();
     this.drawSelection();
+    this.drawBoardStates(); // r17 选格态高亮随布局重绘
     // 实体位置下帧 sync 自转跟随新 cell；预览塔/怪立即重排
     this.positionPreview();
   }
@@ -553,8 +559,10 @@ export class GameScene extends Phaser.Scene {
       // r5 门牌与锁错开：牌在左、锁在牌与齿轮之间留空，门字全露（竖屏）；横屏牌在上、锁在牌右
       // r9 门牌缩小并偏移到走廊外侧，不压路径与怪
       // k34r16 门牌缩小并移出路径：牌在走廊外侧空地，不压怪道
-      const labelX = this.portrait ? gateCx - this.cell * 1.42 : gateCx - this.cell * 1.05;
-      const labelY = this.portrait ? gateCy - this.cell * 1.12 : gateCy - this.cell * 1.16;
+      const labelX = this.portrait ? gateCx - this.cell * 1.42
+        : gateCx - this.cell * (g === 'B' ? 0.05 : 1.05); // k34r17 桌面乙门牌避开连弩塔影
+      const labelY = this.portrait ? gateCy - this.cell * 1.12
+        : gateCy - this.cell * (g === 'B' ? 1.38 : 1.16);
       const plaque = this.add.text(labelX, labelY,
         getLanguage() === 'zh' ? (open ? `${g === 'A' ? '甲' : '乙'}门开` : `${g === 'A' ? '甲' : '乙'}门·未开`)
           : (open ? `Gate ${g === 'A' ? 'Jia' : 'Yi'} open` : `Gate ${g === 'A' ? 'Jia' : 'Yi'}`), {
@@ -643,15 +651,42 @@ export class GameScene extends Phaser.Scene {
         const cx2 = this.px(fx2, fy2), cy2 = this.py(fx2, fy2);
         let dx2 = Math.sign(b.x - a.x), dy2 = Math.sign(b.y - a.y);
         if (this.portrait) { const tmp = dx2; dx2 = dy2; dy2 = tmp; }
-        if (k2 % 3 !== 1) continue; // r16 方向标每3格一枚，不再满路金箭头
-        const L2 = this.cell * 0.13, W2 = this.cell * 0.1;
-        arrowG.fillStyle(0xe8d9b0, 0.4).fillTriangle(
+        if (k2 % 2 !== 0) continue; // r17 方向标每2格一枚并提亮，怪从哪来往哪走一眼清
+        const L2 = this.cell * 0.16, W2 = this.cell * 0.12;
+        arrowG.fillStyle(0xffe9b0, 0.62).fillTriangle(
           cx2 + dx2 * L2, cy2 + dy2 * L2,
           cx2 - dx2 * L2 - dy2 * W2, cy2 - dy2 * L2 + dx2 * W2,
           cx2 - dx2 * L2 + dy2 * W2, cy2 - dy2 * L2 - dx2 * W2);
       }
     }
     bake.add(arrowG);
+    // r17 出怪口做强：入口格朱砂双箭头+「怪从这里来」小牌，不靠猜
+    {
+      const a0 = routePts[0], b0 = routePts[1];
+      const ex = Math.max(0, a0.x), ey = Math.max(0, a0.y);
+      const ecx = this.px(ex, ey), ecy = this.py(ex, ey);
+      let edx = Math.sign(b0.x - a0.x), edy = Math.sign(b0.y - a0.y);
+      if (this.portrait) { const tmp = edx; edx = edy; edy = tmp; }
+      const eg = this.add.graphics();
+      for (const off of [-0.16, 0.1]) {
+        const cx4 = ecx + edx * this.cell * off, cy4 = ecy + edy * this.cell * off;
+        const L3 = this.cell * 0.2, W3 = this.cell * 0.16;
+        eg.fillStyle(0xc8402a, 0.95).lineStyle(2, 0xffe9b0, 0.9);
+        eg.fillTriangle(cx4 + edx * L3, cy4 + edy * L3,
+          cx4 - edx * L3 - edy * W3, cy4 - edy * L3 + edx * W3,
+          cx4 - edx * L3 + edy * W3, cy4 - edy * L3 - edx * W3);
+      }
+      bake.add(eg);
+      const entryLabelY = ecy - this.cell * 0.52 < this.cell * 0.34 ? ecy + this.cell * 0.66 : ecy - this.cell * 0.52; // r17 入口牌不裁出棋盘上沿
+      const entryLabelX = Math.max(this.cell * 1.15, Math.min(bw - this.cell * 1.15, ecx)); // r17 入口牌不裁左右沿
+      const entryLabel = this.add.text(entryLabelX, entryLabelY,
+        getLanguage() === 'zh' ? '怪从这里来' : 'Foes enter here', {
+          fontFamily: '"Noto Sans SC",sans-serif', fontSize: `${Math.max(11, this.cell * 0.26)}px`,
+          fontStyle: '900', color: '#fff3d6', stroke: '#2a1a0c', strokeThickness: 2,
+          backgroundColor: 'rgba(140,47,28,.92)', padding: { x: 5, y: 1 },
+        }).setOrigin(0.5);
+      bake.add(entryLabel);
+    }
     // 下半棋盘环境密度：空营造格 faint 齿轮水印 + 铆钉点（不抢塔、不像塔）
     const wmG = this.add.graphics();
     for (let c = 0; c < COLS && !sparsePreview; c++) {
@@ -799,10 +834,15 @@ export class GameScene extends Phaser.Scene {
           .setTint(0xffc85e).setAlpha(primary ? 0.78 : 0.3).setBlendMode(Phaser.BlendModes.ADD);
         this.staticC.add(glow);
         ((window as unknown as { __gfGhostSpots?: unknown[] }).__gfGhostSpots ??= [])
-          .push({ col: c, row: r, x: this.ox + x, y: this.oy + this.focusShiftY + y - this.cell * 0.32 });
+          .push({ col: c, row: r, x: this.ox + this.focusShiftX + x, y: this.oy + this.focusShiftY + y - this.cell * 0.32 });
+        // r17 塔影改描边幽灵：深色剪影垫底+半透明本体，与已建塔一眼分开
+        const ghostOutline = this.add.sprite(x, y + this.cell * 0.36, towerDisplay(kind).asset)
+          .setOrigin(0.5, 1).setDisplaySize(this.cell * 1.44, this.cell * 1.44)
+          .setTint(0x1c1206).setAlpha(0.55);
+        this.staticC.add(ghostOutline);
         const ghost = this.add.sprite(x, y + this.cell * 0.36, towerDisplay(kind).asset)
           .setOrigin(0.5, 1).setDisplaySize(this.cell * 1.34, this.cell * 1.34)
-          .setTint(0xffe9b0).setAlpha(primary ? 0.82 : 0.62); // k34r16 发光塔影更亮
+          .setTint(0xffe9b0).setAlpha(primary ? 0.58 : 0.45);
         this.staticC.add(ghost);
         // 弹跳箭头（主推荐位）
         const arrow = this.add.graphics();
@@ -814,7 +854,7 @@ export class GameScene extends Phaser.Scene {
         this.staticC.add(arrow);
         
         this.tweens.add({ targets: [g, glow], alpha: primary ? 0.72 : 0.45, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        this.tweens.add({ targets: ghost, alpha: primary ? 0.6 : 0.44, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: ghost, alpha: primary ? 0.4 : 0.32, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         this.tweens.add({ targets: arrow, y: this.cell * 0.16, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         primary = false;
       }
@@ -1014,15 +1054,23 @@ export class GameScene extends Phaser.Scene {
     // r7 塔牌面：选中塔若会被底部牌面遮住，棋盘上移让塔本体+射程圈露在牌面上方
     const hasTower = range !== null;
     let target = 0;
+    let targetX = 0;
     if (hasTower) {
       const towerY = this.oy + this.py(col, row);
       const wantY = this.scale.height * (this.portrait ? 0.36 : 0.42);
       target = Math.max(-this.cell * 4.2, Math.min(0, wantY - towerY));
+      // k34r17 边缘射程圈不切：整圈须落在屏内左右各留 6px，棋盘横移让位（上限 2.2 格）
+      const cxS = this.ox + this.px(col, row);
+      const rr = range * this.cell;
+      if (cxS - rr < 6) targetX = Math.min(this.cell * 2.2, 6 - (cxS - rr));
+      else if (cxS + rr > this.scale.width - 6) {
+        targetX = -Math.min(this.cell * 2.2, cxS + rr - (this.scale.width - 6));
+      }
     }
-    if (Math.abs(target - this.focusShiftY) > 1) {
+    if (Math.abs(target - this.focusShiftY) > 1 || Math.abs(targetX - this.focusShiftX) > 1) {
       this.tweens.add({
-        targets: this, focusShiftY: target, duration: 240, ease: 'Cubic.easeOut',
-        onUpdate: () => this.boardC.setPosition(this.ox, this.oy + this.focusShiftY),
+        targets: this, focusShiftY: target, focusShiftX: targetX, duration: 240, ease: 'Cubic.easeOut',
+        onUpdate: () => this.boardC.setPosition(this.ox + this.focusShiftX, this.oy + this.focusShiftY),
       });
     }
     this.drawRangePreview();
@@ -1030,6 +1078,72 @@ export class GameScene extends Phaser.Scene {
   showSelection(col: number | null, row?: number): void {
     this.selectedCell = col === null ? null : [col, row ?? 0];
     this.drawSelection();
+    this.drawBoardStates();
+  }
+  /** r17 棋盘三态：常态石台淡显（静态层）/ 选格态只高亮可建空位、已占灰环、不可建淡叉 /
+   * 无效态红叉抖动（flashInvalidCell）。选已有塔时不高亮全场，只留选中框。 */
+  private drawBoardStates(): void {
+    if (!this.boardStateG) return;
+    this.boardStateG.clear();
+    if (!this.selectedCell || !this.sim || this.preview) return;
+    const [sc, sr] = this.selectedCell;
+    if (this.sim.state.towers.some((t) => t.col === sc && t.row === sr)) return;
+    const paths = pathCells(this.currentMap);
+    const obstacles = new Set((this.sim.state.obstacles ?? []).map((o) => `${o.col},${o.row}`));
+    const gateCells = new Set<string>();
+    for (const g of ['A', 'B'] as const) {
+      for (const c of MAPS[this.currentMap].gates[g]?.corridor ?? []) gateCells.add(`${c.x},${c.y}`);
+    }
+    const core = MAPS[this.currentMap].core;
+    const g = this.boardStateG;
+    for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
+      const x = this.px(c, r), y = this.py(c, r);
+      const occupied = this.sim.state.towers.some((t) => t.col === c && t.row === r);
+      const blocked = paths.has(`${c},${r}`) || obstacles.has(`${c},${r}`)
+        || gateCells.has(`${c},${r}`) || (c === core.x && r === core.y);
+      if (occupied) {
+        g.lineStyle(2, 0x9a8a70, 0.55).strokeEllipse(x, y + this.cell * 0.16, this.cell * 0.8, this.cell * 0.44);
+      } else if (blocked) {
+        const d = this.cell * 0.09;
+        g.lineStyle(2, 0xc8402a, 0.22)
+          .lineBetween(x - d, y - d, x + d, y + d).lineBetween(x + d, y - d, x - d, y + d);
+      } else {
+        // 可建空位：金色石台提亮+四角标，选中格更亮
+        const sel = c === sc && r === sr;
+        g.fillStyle(0xffd75d, sel ? 0.3 : 0.14)
+          .fillEllipse(x, y + this.cell * 0.16, this.cell * 0.84, this.cell * 0.48);
+        g.lineStyle(sel ? 3 : 2, 0xffe9b0, sel ? 1 : 0.75)
+          .strokeEllipse(x, y + this.cell * 0.16, this.cell * 0.84, this.cell * 0.48);
+        const m = this.cell * 0.36, arm = this.cell * 0.14;
+        g.lineStyle(2.5, 0xffd75d, sel ? 1 : 0.8);
+        for (const [sx2, sy2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+          g.lineBetween(x + sx2 * m, y + sy2 * m, x + sx2 * (m - arm), y + sy2 * m);
+          g.lineBetween(x + sx2 * m, y + sy2 * m, x + sx2 * m, y + sy2 * (m - arm));
+        }
+      }
+    }
+  }
+  /** r17 无效态：点怪道/障碍/机关枢时红叉闪现+横向抖动，不再静默无反馈。 */
+  flashInvalidCell(col: number, row: number): void {
+    if (!this.invalidG) return;
+    const x = this.px(col, row), y = this.py(col, row);
+    const draw = (dx: number, alpha: number) => {
+      this.invalidG.clear();
+      const d = this.cell * 0.26;
+      this.invalidG.fillStyle(0xc8402a, 0.28 * alpha)
+        .fillRoundedRect(x - this.cell * 0.44 + dx, y - this.cell * 0.44, this.cell * 0.88, this.cell * 0.88, 8);
+      this.invalidG.lineStyle(Math.max(3, this.cell * 0.07), 0xff5a47, alpha)
+        .lineBetween(x - d + dx, y - d, x + d + dx, y + d)
+        .lineBetween(x + d + dx, y - d, x - d + dx, y + d);
+    };
+    const t0 = performance.now();
+    const tick = () => {
+      const k = (performance.now() - t0) / 620;
+      if (k >= 1) { this.invalidG.clear(); return; }
+      draw(Math.sin(k * Math.PI * 5) * this.cell * 0.07 * (1 - k), 1 - k * 0.55);
+      requestAnimationFrame(tick);
+    };
+    tick();
   }
   private drawRangePreview(): void {
     if (!this.rangeG) return;
@@ -1083,7 +1197,7 @@ export class GameScene extends Phaser.Scene {
     for (const v of this.enemyViews.values()) v.c.destroy();
     for (const v of this.projViews.values()) { v.img.destroy(); v.halo.destroy(); v.shadow?.destroy(); v.reticle?.destroy(); }
     this.towerViews.clear(); this.enemyViews.clear(); this.projViews.clear();
-    this.selectedCell = null; this.rangePreview = null; this.focusShiftY = 0;
+    this.selectedCell = null; this.rangePreview = null; this.focusShiftY = 0; this.focusShiftX = 0;
     this.drawRangePreview(); this.drawSelection();
   }
 
@@ -1207,7 +1321,7 @@ export class GameScene extends Phaser.Scene {
     let want = Math.max(1, Math.round(n * this.fxScale));
     if (want > budget) { this.clampedBursts++; want = budget; }
     if (want <= 0) return;
-    em.explode(want, this.ox + x, this.oy + this.focusShiftY + y);
+    em.explode(want, this.ox + this.focusShiftX + x, this.oy + this.focusShiftY + y);
     if (alive + want > this.peakAlive) this.peakAlive = alive + want;
   }
 
@@ -1255,7 +1369,7 @@ export class GameScene extends Phaser.Scene {
     }
     f.text.setText(text).setColor(color).setStroke('#2a1503', size >= 30 ? 8 : size >= 22 ? 6 : 4)
       .setFontSize(Math.max(12, size * (this.cell / 64)))
-      .setPosition(this.ox + x, this.oy + this.focusShiftY + y).setAlpha(1).setVisible(true)
+      .setPosition(this.ox + this.focusShiftX + x, this.oy + this.focusShiftY + y).setAlpha(1).setVisible(true)
       .setScale(1 + (opts.pop ?? 0));
     f.until = now + (opts.life ?? 850);
     f.vy = size >= 30 ? -78 : -58;
@@ -1358,7 +1472,7 @@ export class GameScene extends Phaser.Scene {
   private coinFly(x: number, y: number): void {
     if (this.coinCount >= 10) return; // 连杀时金币雨封顶，赏金飘字照常
     this.coinCount++;
-    const coin = this.add.image(this.ox + x, this.oy + this.focusShiftY + y, 'icon-coin').setDisplaySize(22, 22)
+    const coin = this.add.image(this.ox + this.focusShiftX + x, this.oy + this.focusShiftY + y, 'icon-coin').setDisplaySize(22, 22)
       .setDisplaySize(26, 26).setDepth(65);
     this.screenC.add(coin);
     const target = this.hooks.getGoldScreenPos();

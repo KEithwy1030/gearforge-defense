@@ -5,7 +5,7 @@ import {
   ANTI_AIR_MULT, BASE_EVENT_POOL, CORE_PLATING_CAP, CORE_PLATING_HP, DEFAULT_BALANCE, DT,
   EVENT_WAVES, FIRST_RUN_CORE_BONUS, FIRST_RUN_GOLD_BONUS, FIRST_RUN_SUPPLY_GOLD,
   FIRST_RUN_EARLY_BOUNTY_MULT, FIRST_RUN_EARLY_SUPPLY, FIRST_RUN_EARLY_WAVES,
-  FIRST_RUN_OVERLOAD_CD_MULT, FIRST_WAVE_PREP_SECONDS, WAVE1_HEAD_START_CELLS,
+  FIRST_RUN_OVERLOAD_CD_MULT, FIRST_RUN_GATE_TRIAL_WAVE, FIRST_WAVE_PREP_SECONDS, WAVE1_HEAD_START_CELLS,
   FIRST_RUN_SUPPLY_WAVES, GRID_COLS, GRID_ROWS, OVERLOAD_BRANCH_COST,
   OVERLOAD_BRANCH_DURATION_BONUS, OVERLOAD_BRANCH_RAPID_CD_MULT, STARTER_TOWERS,
   WAGER_BOUNTY_MULT, WAGER_COST, WAGER_HP_MULT, corePlatingCost, firstRunHpFactor,
@@ -1383,7 +1383,10 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
         if (state.gatesDisabled[action.gate]) return reject(action, 'gate permanently closed');
         if (state.gates.cooldownLeft > 0) return reject(action, 'gate cooldown');
         const opening = !state.gates[action.gate];
-        if (opening && !gatePaid[action.gate]) {
+        // r17 甲门首局试开：首局前3波首次开甲门免费，试开不记已付（第4波起再开收费）
+        const gateTrial = opening && action.gate === 'A' && firstRun
+          && state.wave <= FIRST_RUN_GATE_TRIAL_WAVE && !gatePaid.A;
+        if (opening && !gatePaid[action.gate] && !gateTrial) {
           const fee = balance.gateOpenCost[action.gate];
           if (state.gold < fee) return reject(action, 'not enough gold to open gate');
           state.gold = round2(state.gold - fee);

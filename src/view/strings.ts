@@ -84,8 +84,9 @@ const en = {
 to upgrade.
 • Call waves early for bonus gold.
 Saved gold earns interest.
-• Gates cost 190g / 280g to open.
-Locked = still closed. More bounty,
+• Gate Jia 190g / Yi 280g.
+First run: Jia trial-opens free
+in waves 1-3. More bounty,
 enemies shortcut. Closing is free.
 • Furnace Surge: fire 150% faster, 10s.
 Resonance card: +80% damage, 12s.
@@ -219,7 +220,7 @@ export type ViewKey = keyof typeof en;
 const zh: Record<ViewKey, string> = {
   loadingAssets: '备战中 · 已备{n}%',
   tapPadHint: '点发光塔影建塔（霹雳炮加连弩），建好再召唤。第1波布防不倒计时。',
-  buildHere: '在此营造',
+  buildHere: '在此建塔',
   notEnoughGold: '金币不够',
   lockedAfterRuns: '打满{n}局启封',
   lockedSkill: '雷符还没启封：打满3局启封，或枢币铺子90枢币提前买',
@@ -299,6 +300,7 @@ const zh: Record<ViewKey, string> = {
 • 提前召唤得赏金。
 留金生利：100金+2，至多+10。
 • 甲门190金，乙门280金。
+首局前3波甲门免费试开。
 带锁=还没开，开门赏金更多，
 怪抄近道。关门免费。
 • 绝技牌随时放。
@@ -371,7 +373,7 @@ const zh: Record<ViewKey, string> = {
   shareClaim: '已邀友，领补给150金',
   shareCancel: '暂不',
   firstKillHint: '不错。第 2 波前进阶或建第2座塔。',
-  cryoHint: '疾行傀儡来了！冰符塔能拖慢它们。',
+  cryoHint: '疾行傀儡来了！补1座冰符塔拖慢它们，或开炉火疾驰。',
   workshopBtn: '工坊',
   workshopTitle: '工坊 · 富余金币花在这里',
   platingName: '机关枢护甲',
@@ -392,7 +394,7 @@ const zh: Record<ViewKey, string> = {
   firstRunHint: '首局：前3波怪潮加密、机关枢+5、开局多40金、第1座绝学25%价、炉火疾驰转得快。第1波布防不倒计时。',
   firstRunSupplyMsg: '首局补给 +{n} 金！',
   dockBuild: '建塔',
-  dockUpgrade: '进阶塔',
+  dockUpgrade: '进阶',
   dockSkill: '绝技牌',
   dockBuildSub: '点空位',
   dockUpgradeSub: '{name} {n}→{n2}级',
@@ -447,7 +449,8 @@ const KEEP_PHRASES = [
   '进工坊', '机关枢', '枢币', '守住', '漏敌',
 ];
 export function keepPhrasesHtml(text: string): string {
-  let s = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  let s = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/(还差\d+局|打满\d+局|再打满\d+局)/g, '<span class="keep">$1</span>');
   for (const ph of KEEP_PHRASES) s = s.split(ph).join(`<span class="keep">${ph}</span>`);
   return s;
 }

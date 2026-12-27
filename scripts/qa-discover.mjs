@@ -530,7 +530,7 @@ async function main() {
       && /进阶/.test(await text(page, '#dock-upgrade-btn'))
       && /绝技/.test(await text(page, '#dock-skill-btn')),
       `${await text(page, '#dock-build-btn')} | ${await text(page, '#dock-upgrade-btn')} | ${await text(page, '#dock-skill-btn')}`);
-    check('gold chip says what gold buys', /金币能买/.test(await text(page, '#gold-canbuy')),
+    check('gold chip says what gold buys', /金币去处/.test(await text(page, '#gold-canbuy')),
       await text(page, '#gold-canbuy'));
     check('codex hud progress 0/35', /收藏 0\/35/.test(await text(page, '#codex-hud-btn')),
       await text(page, '#codex-hud-btn'));

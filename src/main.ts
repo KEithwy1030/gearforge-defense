@@ -1,4 +1,4 @@
-// 入口组装点：Phaser 场景（战场预览/战斗）+ DOM HUD + 存档/启封/埋点/告示邀友/音频。
+// 入口组装点：Phaser 场景（战场预览/战斗）+ DOM HUD + 存档/启封/埋点/告示递帖请人/音频。
 import Phaser from 'phaser';
 import { getLanguage, onLanguageChange, setLanguage, t, toggleLanguage, type I18nKey } from './i18n';
 import { GameScene } from './scenes/GameScene';
@@ -60,7 +60,7 @@ function toast(msg: string): void {
   const urgent = !!document.getElementById('hud')?.classList.contains('sheet-open')
     || !!document.querySelector('.overlay.on:not(#title-overlay)');
   const hintOn = document.getElementById('hint-bar')?.classList.contains('on');
-  if ((toastShowing && !urgent) || bannerOn || (hintOn && !urgent)) {
+  if (!urgent && (toastShowing || bannerOn || hintOn)) { // k34r17重写 锁定说明置顶不被横幅/机缘藏
     if (!toastQueue.includes(msg) && toastQueue.length < 3) toastQueue.push(msg);
     if (!toastShowing && (bannerOn || hintOn)) {
       window.clearTimeout(toastTimer);
@@ -255,15 +255,15 @@ function refreshTexts(): void {
 }
 
 function refreshSoundButtons(): void {
+  // k34r17重写 静音改喇叭表意：有声/静音两态+aria
   $('mute-btn').innerHTML = `<span class="gf-ic ${audio.muted ? 'gf-ic-mute' : 'gf-ic-speaker'}" aria-hidden="true"></span>`;
-  $('mute-btn').classList.toggle('muted', audio.muted); // k34r17 静音用喇叭表意，不再用铃铛猜
+  $('mute-btn').classList.toggle('muted', audio.muted);
   $('mute-btn').setAttribute('aria-label', getLanguage() === 'zh'
-    ? (audio.muted ? '已静音，点开声音' : '声音开着，点静音') : (audio.muted ? 'Muted, tap for sound' : 'Sound on, tap to mute'));
-  $('mute-btn').title = $('mute-btn').getAttribute('aria-label') || '';
+    ? (audio.muted ? '已静音，点开声音' : '有声，点静音')
+    : (audio.muted ? 'Muted, tap for sound' : 'Sound on, tap to mute'));
   $('pause-btn').innerHTML = '<span class="gf-ic gf-ic-pause" aria-hidden="true"></span>'; // k34r16 暂停换木牌
   $('pause-btn').setAttribute('aria-label', getLanguage() === 'zh' ? '暂歇' : 'Pause');
-  $('speed-btn').setAttribute('aria-label', getLanguage() === 'zh' ? '倍速，点切换1倍速2倍速3倍速' : 'Speed, tap to cycle 1x 2x 3x');
-  $('speed-btn').title = $('speed-btn').getAttribute('aria-label') || '';
+  $('speed-btn').setAttribute('aria-label', getLanguage() === 'zh' ? '疾缓' : 'Speed');
   $('settings-sound-btn').textContent = audio.muted ? t('off') : t('on');
 }
 
@@ -512,25 +512,46 @@ function handleRunEnd(won: boolean, state: SimState): void {
   const mins = Math.floor(stats.durationTicks / 1800);
   const secs = Math.floor((stats.durationTicks / 30) % 60);
   const leaked = hud.leakedSummary(state);
+  // k34r17重写 新启封卡补本物图：塔图/遗物/功名/舆图逐件对应贴图横排
+  const unlockImg = (id: string): string => {
+    if (id.startsWith('tower:')) {
+      const td = TOWERS.find((x) => x.kind === id.slice(6));
+      return td ? `<div class="gf-unlock-img" style="background-image:url(assets/${td.asset}.png)"></div>` : '';
+    }
+    const IMG: Record<string, string> = {
+      'relic:relicGold': 'svg:ingot', 'relic:relicInterest': 'svg:coinup', 'relic:relicGate': 'svg:gate',
+      'relic:relicCooldown': 'svg:clock', 'relic:relicSell': 'icon-coin', 'relic:relicCore': 'svg:heartshield',
+      'relic:relicSpec': 'svg:scroll', 'relic:relicSlow': 'svg:wind', 'relic:relicDesperate': 'svg:flamebell',
+      'relic:relicEvolution': 'svg:crystal',
+      'achievement:flawless': 'svg:shield', 'achievement:gateGreed': 'svg:gatecoin',
+      'achievement:interest': 'svg:abacus', 'achievement:fiveSpecs': 'svg:banner',
+      'achievement:bossEarlyKill': 'svg:sword', 'achievement:endless30': 'svg:infinity',
+      'achievement:desperateComeback': 'svg:flame', 'achievement:firstEvolution': 'upgrade-halo',
+      'achievement:richEnd': 'svg:coinbag', 'achievement:lastStand': 'core-heart',
+      'skill:arcStrike': 'svg:talisman', 'map:twinFoundry': 'tower-furnace', 'map:ringworks': 'svg:map',
+      'difficulty:hard': 'enemy-tank', 'difficulty:endless': 'enemy-drone', 'difficulty:overdrive': 'boss-rustking',
+      'mode:dailySeed': 'svg:sun', 'affix:affixSwift': 'enemy-wheel', 'affix:affixElite': 'enemy-juggernaut',
+      'event:blackMarket': 'decor-crates', 'event:doubleShift': 'svg:flame', 'event:kingsGaze': 'boss-rustking',
+    };
+    const img = IMG[id] ?? 'svg:scroll';
+    return img.startsWith('svg:')
+      ? `<div class="gf-unlock-img gf-ic gf-ic-${img.slice(4)}"></div>`
+      : `<div class="gf-unlock-img" style="background-image:url(assets/${img}.png)"></div>`;
+  };
   const newUnlockHtml = outcome.newUnlocks.length
     ? `<div style="background:linear-gradient(180deg,rgba(200,64,42,.22),rgba(90,42,18,.28));border:2px solid var(--brass-hi);border-radius:14px;padding:9px 12px;margin:7px 0;box-shadow:0 0 24px rgba(255,180,80,.35)">`
       + `<div style="font-family:var(--display);font-size:20px;color:var(--brass-hi)">${v('unlockShowcase')}</div>`
       + outcome.newUnlocks.map((id) => {
           const m = metaItem(id);
           const isRelic = id.startsWith('relic:');
-          const tower = id.startsWith('tower:') ? TOWERS.find((x) => x.kind === id.slice(6)) : undefined;
-          const unlockImg = tower
-            ? `<div class="gf-unlock-img" style="background-image:url(assets/${tower.asset}.png)"></div>`
-            : `<span class="gf-unlock-ic gf-ic gf-ic-${isRelic ? 'ingot' : id.startsWith('achievement:') ? 'trophy' : id.startsWith('map:') ? 'map' : 'star'}"></span>`;
-          return `<div class="gf-unlock-row">${unlockImg}<div class="gf-unlock-txt">`
+          return `<div class="gf-unlock-row">${unlockImg(id)}<div>`
             + `<div style="font-size:17px;font-weight:900">${unlockLabel(id)}</div>`
-            + (m ? `<div>${L(m.desc)}</div>` : '')
+            + (m ? `<div>${L(m.desc)}</div>` : '') + `</div></div>`
             + (id.startsWith('achievement:') ? `<div style="font-size:13px;opacity:.85">${t('featDone')}</div>`
             : `<button class="ghost-btn" data-use-unlock="${id}" style="margin:5px 0 2px;padding:8px 16px;font-size:14px">`
             + `${getLanguage() === 'zh'
               ? (isRelic ? `佩带${unlockLabel(id)}·再来一局` : `用${unlockLabel(id)}再来一局`)
-              : (isRelic ? t('equipAndRestart') : t('tryItRestart'))}</button>`)
-            + `</div></div>`;
+              : (isRelic ? t('equipAndRestart') : t('tryItRestart'))}</button>`);
         }).join('')
       + `</div>`
     : '';
@@ -548,7 +569,7 @@ function handleRunEnd(won: boolean, state: SimState): void {
       <span>${v('statTime')}<b>${mins}:${String(secs).padStart(2, '0')}</b></span>
       <span>${getLanguage() === 'zh' ? '到达波次' : 'Wave reached'}<b>${wave}</b></span>
     </div>
-    ${leaked ? `<div class="leaked-line">${v('leakedWhat')}${getLanguage() === 'zh' ? '：' : ': '}${leaked}</div>` : ''}
+    ${leaked ? `<div>${v('leakedWhat')}${getLanguage() === 'zh' ? '：' : ': '}${leaked}</div>` : ''}
     <div class="cores-line">${t('coresBreakdown', {
       a: battleCores, g: leftoverGold, b: goldCores, cap: LEFTOVER_CORE_CAP,
       ach: achievementCores > 0 ? t('coresAchPart', { n: achievementCores }) : '',
@@ -584,7 +605,7 @@ function handleRunEnd(won: boolean, state: SimState): void {
     : t('restart');
   $('double-btn').style.display = '';
   $('double-btn').textContent = getLanguage() === 'zh'
-    ? `看短片或邀友·再得${coresEarnedThisRun}枢币` // k34r16 收局明示条件
+    ? `看告示或递帖·再得${coresEarnedThisRun}枢币` // k34r16 收局明示条件
     : `Double coins · +${coresEarnedThisRun} more`;
   // 通关庆祝先播，收局牌面晚 1.5 秒（DESIGN 第 9 节）
   window.setTimeout(() => {
@@ -647,11 +668,11 @@ function trackEvents(events: SimEvent[], state: SimState): void {
   }
 }
 
-// ---------- 告示/邀友发奖（真闭环，成功才发） ----------
+// ---------- 告示/递帖请人发奖（真闭环，成功才发） ----------
 async function rewardFlow(kind: 'revive' | 'double' | 'airdrop', shareText: string): Promise<boolean> {
   telemetry.track('ad_offer', { kind });
-  // 真门槛（第四轮）：有告示看完才发；无 SDK 走邀友弹窗——原生邀友完成才发，
-  // 复制链接后须等 3 秒再点领取；取消/直接关弹窗一律不发（治剪贴板秒发免费金）。
+  // 真门槛（第四轮）：有告示看完才发；无 SDK 走递帖请人弹窗——原生递帖请人完成才发，
+  // 复制链接后须等 3 秒再点领取；取消/直接关弹窗一律不发（治剪贴板秒发不收金金）。
   let rewarded = false;
   let via = 'cancelled';
   if (adsAvailable()) {
@@ -676,17 +697,17 @@ function shareModal(shareText: string, kind: 'revive' | 'double' | 'airdrop' = '
     const cancelBtn = $('share-cancel-btn') as HTMLButtonElement;
     const zhShare = getLanguage() === 'zh';
     $('share-title').textContent = kind === 'revive'
-      ? (zhShare ? '请人援手 · 邀友续命' : 'Share to revive')
+      ? (zhShare ? '请人援手 · 递帖请人续命' : 'Share to revive')
       : kind === 'double'
-        ? (zhShare ? '邀友领双枢币' : 'Share to double coins')
+        ? (zhShare ? '递帖请人领双枢币' : 'Share to double coins')
         : v('shareTitle');
     $('share-body').textContent = kind === 'revive'
       ? (zhShare
-        ? '请人援手：邀朋友同守，邀友完成后机关枢回8点、场上傀儡荡平、再补100金。取消邀友，不续命。'
+        ? '请人援手：请同守人来援，请援完成后机关枢回8点、场上傀儡荡平、再补100金。取消请援，不续命。'
         : 'Share the game with a friend. On completion the core returns to 8, the field clears, and you gain 100 gold. Cancelling gives no revive.')
       : kind === 'double'
         ? (zhShare
-          ? `请人援手：看完一则短片或邀朋友同守，完成后本局枢币再得一份（共 ${coresEarnedThisRun} 枢币，等于翻倍）。没看完或取消邀友，不发放。`
+          ? `请人援手：看完一则工坊告示或请同守人来援，完成后本局枢币再得一份（共 ${coresEarnedThisRun} 枢币，等于翻倍）。没看完或取消请援，不发放。`
           : `Share the game with a friend to gain another ${coresEarnedThisRun} forge coins (double). Cancelling gives nothing.`)
         : v('shareBody');
     nowBtn.textContent = v('shareNow');

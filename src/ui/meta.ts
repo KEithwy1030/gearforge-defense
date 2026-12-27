@@ -1,4 +1,4 @@
-// 局外经济目录（复玩轮+绝境轮扩容）：35 项收集的唯一 UI 口径——名称/说明/免费启封条件/枢币提前价。
+// 局外经济目录（复玩轮+绝境轮扩容）：35 项收集的唯一 UI 口径——名称/说明/工坊自出条件/枢币提前价。
 // sim 的 UNLOCK_CATALOG 决定 id 集合；本表只管展示与铺子定价，购买=把 id 写进存档 unlocks，
 // deriveRunAvailability / 局式 / 舆图判定都读同一份 unlocks，所以买完下一局立刻能用。
 import {
@@ -13,7 +13,7 @@ export interface MetaItem {
   kind: 'tower' | 'skill' | 'map' | 'difficulty' | 'relic' | 'event' | 'achievement' | 'mode' | 'affix';
   name: BiText;
   desc: BiText; // 买了/启封了变什么（启封即用说明）
-  how: BiText; // 免费启封条件
+  how: BiText; // 工坊自出条件
   price: number | null; // 枢币提前价；null = 不可买（功名册只能打出来）
 }
 
@@ -31,8 +31,8 @@ const relic = (id: string) => RELICS.find((r) => r.id === id)!;
 const event = (id: string) => EVENT_CARDS.find((e) => e.id === id)!;
 const ach = (id: string) => ACHIEVEMENTS.find((a) => a.id === id)!;
 const afterRuns = (n: number): BiText => ({
-  en: `Free after finishing ${n} run(s) — or buy early in the Coin Shop`,
-  zh: `打满${n}局免费\n或枢币铺子提前买`,
+  en: `Earned after finishing ${n} run(s) — or buy early in the Coin Shop`,
+  zh: `守完${n}局工坊自出\n或枢币铺子提前买`,
 });
 
 function towerItem(kind: 'sniper' | 'furnace' | 'beacon', price: number): MetaItem {
@@ -91,33 +91,33 @@ export const META_CATALOG: MetaItem[] = [
     id: 'map:twinFoundry', kind: 'map',
     name: { en: 'Twin Foundry map', zh: '双熔炉舆图' },
     desc: { en: 'Second map, selectable in Mode & Map right away.', zh: '第2幅舆图，在局式里选。' },
-    how: { en: 'Free: win once, reach wave 15, or finish 8 runs — or buy early', zh: '免费：守满20波\n或到15波，或打满8局' },
+    how: { en: 'Earned: win once, reach wave 15, or finish 8 runs — or buy early', zh: '工坊自出：守满20波\n或到15波，或守完8局' },
     price: 180,
   },
   {
     id: 'map:ringworks', kind: 'map',
     name: { en: 'Ringworks map', zh: '环形工坊舆图' },
     desc: { en: 'Third map, selectable in Mode & Map right away.', zh: '第3幅舆图，在局式里选。' },
-    how: { en: 'Free: win Hard, win twice, or reach wave 20 — or buy early', zh: '免费：困难守满\n或守满2次，或到20波' },
+    how: { en: 'Earned: win Hard, win twice, or reach wave 20 — or buy early', zh: '工坊自出：困难守满\n或守满2次，或到20波' },
     price: 300,
   },
   {
     id: 'difficulty:hard', kind: 'difficulty',
     name: { en: 'Hard difficulty', zh: '困难险级' },
     desc: { en: 'Tougher foes, richer bounty. Selectable in Mode & Map.', zh: '敌人更硬、赏金更肥。' },
-    how: { en: 'Free: win once — or buy early', zh: '免费：守满20波1次' }, price: 120,
+    how: { en: 'Earned: win once — or buy early', zh: '工坊自出：守满20波1次' }, price: 120,
   },
   {
     id: 'difficulty:endless', kind: 'difficulty',
     name: { en: 'Endless mode', zh: '无尽局式' },
     desc: { en: 'Past wave 20, how long can the Heartgear turn?', zh: '守过20波后能撑多久？' },
-    how: { en: 'Free: reach wave 20 — or buy early', zh: '免费：打到第20波' }, price: 150,
+    how: { en: 'Earned: reach wave 20 — or buy early', zh: '工坊自出：打到第20波' }, price: 150,
   },
   {
     id: 'difficulty:overdrive', kind: 'difficulty',
     name: { en: 'Overdrive difficulty', zh: '险境险级' },
     desc: { en: 'The forge at redline: hardest foes, richest bounty.', zh: '最硬的怪、最肥的赏金。' },
-    how: { en: 'Free: win Hard — or buy early', zh: '免费：困难守满' }, price: 250,
+    how: { en: 'Earned: win Hard — or buy early', zh: '工坊自出：困难守满' }, price: 250,
   },
   relicItem('relicGold', 70),
   relicItem('relicInterest', 90),

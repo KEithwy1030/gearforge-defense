@@ -20,7 +20,7 @@ const en = {
   range: 'Range {n}',
   dps: 'DPS {n}',
   prepIn: 'Wave {n} in {s}s',
-  callWave: 'Call Wave {n} now',
+  callWave: 'Open the gate — Wave {n}',
   callEarlyBonus: '+{n}g early bonus',
   waveIncoming: 'Wave {n} incoming!',
   waveCleared: 'Wave {n} cleared! +{g}g',
@@ -111,7 +111,7 @@ Build first, call when ready.`,
   comebackWave: 'The Juggernaut comes — show it your finished build!',
   bossPhase2: 'The Rust King raises its shield!',
   bossPhase3: 'The Rust King disables your towers!',
-  eventTitle: 'Choose one',
+  eventTitle: 'A turn of fortune — choose one',
   eventGain: 'Gain',
   eventCost: 'Cost',
   settlementWin: 'Victory — the forge endures!',
@@ -139,7 +139,7 @@ Build first, call when ready.`,
   furnaceCap: 'Furnace limit reached (3)',
   eliteIncoming: 'Elite spotted!',
   secondTowerHint: 'Gold is enough — build a second tower on the other glowing pad!',
-  resonanceChip: '⚡ Resonance {n}s · +80% dmg',
+  resonanceChip: 'Resonance {n}s · +80% dmg',
   specResonanceNote: 'First spec 75% off + Resonance card! Spec one tower by wave 5-6, play the card when pressed!',
   shareTitle: 'Share to claim +150 gold',
   shareBody: 'Share the game with a friend, then claim your supply drop. Cancelling the share gives no gold.',
@@ -164,7 +164,7 @@ Build first, call when ready.`,
   wagerDesc: 'Prep only: pay 90g, next wave enemies +22% HP but bounty x1.55.',
   wagerPlacedMsg: 'Wager on wave {n} (90g): +22% enemy HP, bounty x1.55!',
   wagerActive: 'Wager active',
-  resonanceArmedChip: '⚡ Resonance card ready — tap to play (12s)',
+  resonanceArmedChip: 'Resonance card ready — tap to play (12s)',
   resonanceArmed: 'Resonance card in hand! Tap it: +80% damage for 12s + 35% field slow. Save it for deep pressure!',
   firstRunHint: 'First run: dense first waves, core +5, +40 gold, first spec 75% off, Furnace Surge recharges fast. Wave 1 prep has no countdown.',
   firstRunSupplyMsg: 'First-run supply +{n}g!',
@@ -203,7 +203,7 @@ Build first, call when ready.`,
   buildSheetGoldNote: 'Gold also upgrades towers — tap a built tower to upgrade, specialize, then ascend to level 5',
   unlockShowcase: 'New unlock!',
   sinkHint: 'Surplus gold — ascend a specialized tower (560g) or open the Workshop: wager 90g / plating from 190g / surge branch 160g.',
-  evolveBtn: '⬆ Ascend to level 5 · {n}g',
+  evolveBtn: 'Ascend to level 5 · {n}g',
   evolveTag: 'ASCENDED · LEVEL 5',
   evolveCapReached: 'Ascension cap reached (2 per run)',
   evolveNeedGold: 'Save {n} more gold to evolve',
@@ -219,11 +219,11 @@ export type ViewKey = keyof typeof en;
 
 const zh: Record<ViewKey, string> = {
   loadingAssets: '备战中 · 已备{n}%',
-  tapPadHint: '点发光塔影建塔（霹雳炮加连弩），建好再召唤。第1波布防不倒计时。',
+  tapPadHint: '先建两座塔（霹雳炮加连弩），再开闸迎第1波。布防无时限。',
   buildHere: '在此建塔',
   notEnoughGold: '金币不够',
-  lockedAfterRuns: '打满{n}局启封',
-  lockedSkill: '雷符还没启封：打满3局启封，或枢币铺子90枢币提前买',
+  lockedAfterRuns: '守完{n}局启封',
+  lockedSkill: '雷符还没启封：守完3局启封，或枢币铺子90枢币提前买',
   level: '{n} 级',
   upgradeTo: '进阶 · {n} 金',
   chooseSpec: '择定绝学 · {n} 金',
@@ -236,8 +236,8 @@ const zh: Record<ViewKey, string> = {
   range: '及远{n}',
   dps: '每息杀伤 {n}',
   prepIn: '第 {n} 波 {s} 秒后到',
-  callWave: '召唤第 {n} 波',
-  callEarlyBonus: '提前奖 +{n} 金',
+  callWave: '开闸迎第 {n} 波',
+  callEarlyBonus: '早迎赏 +{n} 金',
   waveIncoming: '第 {n} 波来袭！',
   waveCleared: '第 {n} 波守住！+{g} 金',
   interestPaid: '利钱 +{n} 金',
@@ -260,19 +260,19 @@ const zh: Record<ViewKey, string> = {
   resonanceActive: '共鸣牌！杀伤+80% · 12秒 · 怪慢35%',
   globalOcName: '全塔淬火',
   globalOcCost: '{n}金 · {n2}层',
-  recommendedTag: '掌柜荐',
+  recommendedTag: '荐',
   globalOcBought: '全塔淬火：全塔杀伤再涨10%，叠到第 {n} 层！',
   enemiesLeft: '剩余 {n}',
   bossHp: '首领',
   leakMsg: '机关枢受了 {n} 点杀伤！',
   reviveTitle: '机关枢要停了！',
-  reviveBody: '请人援手续命1次：看完一则短片，或邀朋友同守，机关枢回8点、场上傀儡荡平、再补100金。没看完或取消邀友，不续命。',
+  reviveBody: '请人援手续命1次：看完一则工坊告示，或请同守人来援，机关枢回8点、场上傀儡荡平、再补100金。没看完或取消请援，不续命。',
   reviveBtn: '请人援手续命',
   declineBtn: '作罢',
   revivedMsg: '工坊重新轰鸣！',
   airdrop: '天降补给150金',
   airdropBtn: '补给150金 · 余{n}回',
-  airdropTitle: '每局2次请人援手：看完一则短片，或邀朋友同守，得150金（没看完/取消不发）',
+  airdropTitle: '每局2次请人援手：看完一则工坊告示，或请同守人来援，得150金（没看完/取消不发）',
   overchargeBtn: '单塔淬锋 · {n} 金',
   overchargeDesc: '每层+20%，最多6层<br>已涨{n}%',
   heatZone: '旺火地 · 杀伤涨20%',
@@ -280,7 +280,7 @@ const zh: Record<ViewKey, string> = {
   gateSealedMsg: '捷径塌方——这扇门本局封死了',
   airdropUsed: '补给本局已用完',
   airdropGot: '补给150金送达！',
-  doubleBtn: '看短片或邀友·本局枢币翻倍',
+  doubleBtn: '看告示或递帖·本局枢币翻倍',
   doubledMsg: '本局枢币已翻倍到账！',
   coresEarned: '获得枢币：{n}',
   cores: '枢币',
@@ -296,13 +296,13 @@ const zh: Record<ViewKey, string> = {
   equipped: '已佩带',
   noRelic: '未佩带遗物',
   howtoBody: `守住右下机关枢，撑满20波。
-• 点空位建塔，点塔进阶。
-• 提前召唤得赏金。
+• 点石台建塔，点塔进阶。
+• 早开闸迎敌，得赏金。
 留金生利：100金+2，至多+10。
 • 甲门190金，乙门280金。
-首局前3波甲门免费试开。
+首局前3波甲门不收金试开。
 带锁=还没开，开门赏金更多，
-怪抄近道。关门免费。
+怪抄近道。关门不收金。
 • 绝技牌随时放。
 炉火疾驰：出手快150%，持续10秒。
 绝学：塔到3级选的专精。
@@ -323,20 +323,20 @@ const zh: Record<ViewKey, string> = {
 • 绝学塔560金升格5级，
 每局至多2座，打法也会变。
 • 补给150金·余2回：
-每局2次，点它看短片或邀友，
+每局2次，点它看告示或递帖，
 得150金。没看完/取消不发。
 • 雷符前3波可试锋，
 点哪打哪；第4波起要启封：
-打满3局，或枢币铺子90枢币。
+守完3局，或枢币铺子90枢币。
 • 第1波布防不倒计时。
-建好再点召唤。`,
+建满两塔再开闸。`,
   pauseTitle: '暂歇中',
   speedBtn: '{n}×',
   storySkip: '点按续看',
   comebackWave: '机关巨兽来了——让它见识成型的构筑！',
   bossPhase2: '锈甲王张开了护身罡！',
   bossPhase3: '锈甲王在瘫痪你的塔！',
-  eventTitle: '2选1',
+  eventTitle: '机缘临门 · 择一',
   eventGain: '收益',
   eventCost: '代价',
   settlementWin: '胜利——工坊屹立不倒！',
@@ -366,14 +366,14 @@ const zh: Record<ViewKey, string> = {
   secondTowerHint: '金币够了——在另一个发光位建第2座塔！',
   resonanceChip: '共鸣 {n}秒 · 杀伤涨80%',
   specResonanceNote: '第1座绝学只收25%价，还发共鸣牌！第5、6波成1座绝学，被压时自己打牌！',
-  shareTitle: '请人援手 · 邀友得补给150金',
-  shareBody: '请人援手：邀朋友同守，邀友完成后领150金补给。取消邀友，不发金。',
-  shareNow: '邀朋友同守',
-  shareCopy: '抄下邀友帖',
-  shareClaim: '已邀友，领补给150金',
+  shareTitle: '请人援手 · 请援得补给150金',
+  shareBody: '请人援手：请同守人来援，请援完成后领150金补给。取消请援，不发金。',
+  shareNow: '请同守人来援',
+  shareCopy: '抄下请援帖',
+  shareClaim: '已递帖，领补给150金',
   shareCancel: '暂不',
   firstKillHint: '不错。第 2 波前进阶或建第2座塔。',
-  cryoHint: '疾行傀儡来了！补1座冰符塔拖慢它们，或开炉火疾驰。',
+  cryoHint: '疾行傀儡来了！冰符塔能拖慢它们。',
   workshopBtn: '工坊',
   workshopTitle: '工坊 · 富余金币花在这里',
   platingName: '机关枢护甲',
@@ -394,18 +394,18 @@ const zh: Record<ViewKey, string> = {
   firstRunHint: '首局：前3波怪潮加密、机关枢+5、开局多40金、第1座绝学25%价、炉火疾驰转得快。第1波布防不倒计时。',
   firstRunSupplyMsg: '首局补给 +{n} 金！',
   dockBuild: '建塔',
-  dockUpgrade: '进阶',
+  dockUpgrade: '进阶塔',
   dockSkill: '绝技牌',
-  dockBuildSub: '点空位',
+  dockBuildSub: '点石台',
   dockUpgradeSub: '{name} {n}→{n2}级',
   dockSpecSub: '{name} 绝学',
   dockUpgradeNone: '先建1座塔',
   dockUpgradeMaxed: '已满级——升格绝学塔/开工坊花金币',
-  dockNeedGold: '还差{n}金',
+  dockNeedGold: '尚缺{n}金',
   dockSkillReady: '绝技已备 · 出手快150%',
   dockSkillCd: '{n}秒后 · 出手快150%',
   dockSkillPrep: '战斗中放 · 出手快150%',
-  goldCanBuy: '金币能买：{list}',
+  goldCanBuy: '金币去处：{list}',
   goldBuyBuild: '建塔{n}金',
   goldBuyUpgrade: '进阶{n}金',
   goldBuySpec: '绝学{n}金',
@@ -419,7 +419,7 @@ const zh: Record<ViewKey, string> = {
   coachSkillBody: '炉火疾驰：全塔出手快150%，持续10秒，现在开。',
   coachGoSkill: '开疾驰',
   coachSpecTitle: '绝学启封！',
-  coachSpecBody: '{name}到3级了：绝学2选1，选定不改。',
+  coachSpecBody: '{name}到3级了：绝学择一，选定不改。',
   coachGoSpec: '去择绝学',
   codexProgress: '{a}/{b} 塔',
   codexNext: '还有{n}样没启封 · 下一个：{name}（再打{r}局）',
@@ -428,11 +428,11 @@ const zh: Record<ViewKey, string> = {
   buildSheetGoldNote: '金币还能进阶：点已建的塔可进阶、择绝学、再升格到5级',
   unlockShowcase: '新启封！',
   sinkHint: '金币有富余——升格1座绝学塔（560金），或进工坊：押注90金、护甲190金起、炉火岔路160金。',
-  evolveBtn: '⬆ 升格5级 · {n} 金',
+  evolveBtn: '升格5级 · {n} 金',
   evolveTag: '已升格5级',
   evolveCapReached: '本局升格名额已用完（至多2座）',
   evolveNeedGold: '再积 {n} 金就能升格',
-  evolveSaveGoal: '攒钱目标：升格{name} {cost}金 · 还差 {n}',
+  evolveSaveGoal: '攒钱目标：升格{name} {cost}金 · 尚缺 {n}',
   evolveReady: '可以升格了：{name} {cost}金——点我！',
   towerEvolvedMsg: '{name}升格到5级！',
   goldBuyEvolve: '升格{n}金',
@@ -443,15 +443,22 @@ const zh: Record<ViewKey, string> = {
 
 /** r9 跳行清零：关键短语整词成行，禁在词组中间断行（toast/提示/须知共用）。 */
 const KEEP_PHRASES = [
-  '持续10秒', '持续12秒', '取消邀友', '不续命', '召唤第 1 波', '召唤第1波', '枢币铺子',
+  '持续10秒', '持续12秒', '取消请援', '不续命', '开闸迎第 1 波', '开闸迎第1波', '枢币铺子',
   '一掷300金', '补给150金', '续命补100金', '再补100金', '领双枢币', '共鸣牌', '绝技牌',
-  '绝境反杀', '下一件启封', '金币能买什么', '提前启封', '免费启封', '打满', '提前买',
+  '绝境反杀', '下一件启封', '金币去处', '提前启封', '工坊自出', '守完', '提前买',
   '进工坊', '机关枢', '枢币', '守住', '漏敌',
 ];
 export function keepPhrasesHtml(text: string): string {
-  let s = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/(还差\d+局|打满\d+局|再打满\d+局)/g, '<span class="keep">$1</span>');
-  for (const ph of KEEP_PHRASES) s = s.split(ph).join(`<span class="keep">${ph}</span>`);
+  let s = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // k34r17重写 孤行修：还差N金/枢币、守完N局整词保护，不许断在数字与单位之间
+  s = s.replace(/还差\s*\d+\s*(?:金|枢币)?/g, (m) => `<span class="keep">${m}</span>`)
+    .replace(/守完\s*\d+\s*局/g, (m) => `<span class="keep">${m}</span>`)
+    .replace(/再打\s*\d+\s*局/g, (m) => `<span class="keep">${m}</span>`);
+  for (const ph of KEEP_PHRASES) {
+    // 已被整词 span 包住的片段不再二次包裹（守完已在上面处理）
+    if (ph === '守完') continue;
+    s = s.split(ph).join(`<span class="keep">${ph}</span>`);
+  }
   return s;
 }
 

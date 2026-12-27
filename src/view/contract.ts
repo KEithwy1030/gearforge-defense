@@ -150,7 +150,7 @@ export type PlayerAction =
   | { type: 'grantAirdrop' }
   | { type: 'overcharge'; towerId: number }
   | { type: 'overchargeAll' }
-  /** 工坊出口：机关枢护甲（上限+4/回复+3，上限 8 层）/ 炉火岔路2选1 / 赏金押注。 */
+  /** 工坊出口：机关枢护甲（上限+4/回复+3，上限 8 层）/ 炉火岔路择一 / 赏金押注。 */
   | { type: 'buyCorePlating' }
   | { type: 'chooseOverloadBranch'; branch: 'duration' | 'rapid' }
   | { type: 'placeWager' }
@@ -255,7 +255,7 @@ export const TOWERS: TowerDisplay[] = [
     specADesc: { en: 'Hits two targets — swarm clear.', zh: '同时打2个目标，清群。' },
     specBDesc: { en: 'Ignores armor, 20% crit ×3 — anti-armor.', zh: '无视护甲，每5发1次会心、3倍杀伤，打重甲。' } },
   { kind: 'mortar', asset: 'tower-mortar', costs: [100, 48, 88, 160, 160], range: [3.4, 3.5, 3.6, 3.6], unlockRun: 0,
-    name: { en: 'Mortar', zh: '霹雳炮' }, desc: { en: 'Splash damage. Cannot hit flyers; fast runners often slip the blast.', zh: '溅射一片\n打不到飞禽·疾行常躲开' },
+    name: { en: 'Mortar', zh: '霹雳炮' }, desc: { en: 'Splash. Cannot hit flyers.', zh: '溅射一片\n不打飞禽' },
     specA: { en: 'Cluster Shells', zh: '子母弹' }, specB: { en: 'Concussion', zh: '震天雷' },
     specADesc: { en: 'Four sub-shells — swarm coverage.', zh: '4枚子弹散布，清群覆盖。' },
     specBDesc: { en: 'Hits stun for 1.0s — control when behind.', zh: '命中昏厥1秒，落后保命。' } },
@@ -327,7 +327,7 @@ export const EVOLUTION_COMMON = {
 export interface EnemyDisplay { asset: string; size: number; name: { en: string; zh: string }; desc: { en: string; zh: string } }
 export const ENEMIES: Record<EnemyKind, EnemyDisplay> = {
   scrapper: { asset: 'enemy-scrap', size: 56, name: { en: 'Scrapper', zh: '铁甲傀儡' }, desc: { en: 'Basic ground puppet.', zh: '基础地面兵。' } },
-  runner: { asset: 'enemy-wheel', size: 64, name: { en: 'Runner', zh: '疾行傀儡' }, desc: { en: 'Fast and fragile — often slips mortar splash (mortars cannot hit flyers at all).', zh: '疾行而气血薄，常躲开霹雳炮溅射；霹雳炮本就打不到飞禽。' } },
+  runner: { asset: 'enemy-wheel', size: 64, name: { en: 'Runner', zh: '疾行傀儡' }, desc: { en: 'Fast and fragile; often dodges mortar splash.', zh: '疾行气血薄，常躲开霹雳炮溅射。' } },
   plated: { asset: 'enemy-tank', size: 88, name: { en: 'Plated Brute', zh: '重甲傀儡' }, desc: { en: 'Armor: -3 damage per hit (min 1). Elite armored: +6 more. Piercing ignores it.', zh: '护甲：每发少受3点杀伤（至少1点）；精锐重甲再少受6点。破甲矢无视护甲。' } },
   wasp: { asset: 'enemy-drone', size: 64, name: { en: 'Wasp Puppet', zh: '飞蜂傀儡' }, desc: { en: 'Flies straight at the core.', zh: '贴空直冲机关枢。' } },
   splitter: { asset: 'enemy-splitter', size: 72, name: { en: 'Splitter', zh: '分裂陶罐' }, desc: { en: 'Splits into 3 scrappers on death.', zh: '死后裂作3只小傀儡。' } },
@@ -343,12 +343,12 @@ export const ENEMIES: Record<EnemyKind, EnemyDisplay> = {
 export interface EventCard { id: string; unlockRun: number; name: { en: string; zh: string }; gain: { en: string; zh: string }; cost: { en: string; zh: string } }
 export const EVENT_CARDS: EventCard[] = [
   { id: 'scrapAuction', unlockRun: 0, name: { en: 'Scrap Auction', zh: '破损机件拍卖' }, gain: { en: '+150 gold now', zh: '立得150金' }, cost: { en: 'Next wave +15% HP', zh: '下波怪气血多15%' } },
-  { id: 'apprentice', unlockRun: 0, name: { en: 'Apprentice', zh: '学徒工' }, gain: { en: 'Random tower +1 level free', zh: '随机1塔免费升1级' }, cost: { en: 'Core -3 HP', zh: '机关枢气血-3' } },
+  { id: 'apprentice', unlockRun: 0, name: { en: 'Apprentice', zh: '学徒工' }, gain: { en: 'Random tower +1 level free', zh: '随机1塔不收金升1级' }, cost: { en: 'Core -3 HP', zh: '机关枢气血-3' } },
   { id: 'overchargedGrid', unlockRun: 0, name: { en: 'Thunder Array', zh: '雷符阵' }, gain: { en: 'Skill cooldowns -30% this run', zh: '本局绝技回气快30%' }, cost: { en: '2 random towers disabled 10s', zh: '随机2塔瘫痪10秒' } },
   { id: 'rustInfighting', unlockRun: 0, name: { en: 'Rust Infighting', zh: '锈甲潮内讧' }, gain: { en: 'Next wave enemies hurt each other', zh: '下一波敌人互相攻击' }, cost: { en: 'Next wave bounty -50%', zh: '下波赏金少50%' } },
   { id: 'shortcutCollapse', unlockRun: 0, name: { en: 'Shortcut Collapse', zh: '捷径塌方' }, gain: { en: '+200 gold now', zh: '立得200金' }, cost: { en: 'One shortcut gate seals forever', zh: '一扇门永久封死' } },
   { id: 'heartgearResonance', unlockRun: 0, name: { en: 'Heartgear Resonance', zh: '机关枢共鸣' }, gain: { en: 'Core +3 HP', zh: '机关枢气血+3' }, cost: { en: 'Next wave +6 Runners', zh: '下波多6只疾行傀儡' } },
-  { id: 'blackMarket', unlockRun: 6, name: { en: 'Black-Market Parts', zh: '黑市机件' }, gain: { en: 'Next specialization is free', zh: '下座绝学免费' }, cost: { en: 'Sell refund drops to 40%', zh: '卖塔只返40%' } },
+  { id: 'blackMarket', unlockRun: 6, name: { en: 'Black-Market Parts', zh: '黑市机件' }, gain: { en: 'Next specialization is free', zh: '下座绝学不收金' }, cost: { en: 'Sell refund drops to 40%', zh: '卖塔只返40%' } },
   { id: 'doubleShift', unlockRun: 9, name: { en: 'Double Furnace', zh: '炉火双倍' }, gain: { en: 'Furnace output ×2', zh: '熔炉产出翻倍' }, cost: { en: 'Prep time drops to 8s', zh: '布防时间缩到8秒' } },
   { id: 'kingsGaze', unlockRun: 12, name: { en: "The King's Gaze", zh: '锈甲王的注视' }, gain: { en: 'Bounty +20% this run', zh: '本局赏金多20%' }, cost: { en: 'Elites start next wave', zh: '精锐自下波现身' } },
 ];

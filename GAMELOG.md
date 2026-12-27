@@ -195,3 +195,4 @@
 - 首局减负：第一波布防不倒计时（prepUnlimited，召唤钮「建好再召唤·不倒计时」，全站删15秒自动召唤文案）；新系统逐波引入（波2门+全塔淬火、波2战斗雷符+工坊、波3布防共鸣、波3战斗补给、波4布防图鉴）；催发三类改名区分：炉火疾驰（限时绝技）/全塔淬火（全塔永久）/单塔淬锋（单塔永久），炉火岔路/绝境疾驰同步，dist「催发」计数0，术语首现只用正式名。
 - 卡高压缩：图鉴/工坊卡图标行高压缩，调理按钮等宽网格、收起钮正常高，工坊卡等宽两列/桌面三列。
 - 验证：npm run build 过（dist/index 67.35kB、JS 1525.13kB/gzip 421.21kB，仅 chunk 警告）；npm run test:sim 自测全部达标（首局通关29.5%、认真胜率54.0%，与改前一致，数值玩法未动）；Playwright 手机390×844 DSF2+桌面1280×800 截图49张 shots/fix-k34r11-*.png（scripts/fix-k34r11-shots.mjs，终版关键屏由 fix-k34r11-mini.mjs 重拍），亲眼看加载/标题/局式分区/图鉴铺子收藏塔敌人遗物功名/须知展开滚底/调理/布防无倒计时/乙门/点塔影开牌面/建塔四塔/塔牌面射程/战斗血条/波2波3波4底栏/金币条/教学卡/工坊/续命/收局短账/桌面图鉴底栏/英文，0 pageerror。游戏名未改，不自报盲判过关，等独立盲判复打；CrazyGames 单文件包未重打。
+- 部署：Cloudflare SUCCESS（56文件）https://kaimo-gearforge-defense.pages.dev/?lang=zh ，线上 index/JS/两字体与 dist 逐字节一致（sha256 核对），新词炉火疾驰/全塔淬火/单塔淬锋/不倒计时在；GitHub main bb0f5f94f0、gh-pages 384cbd4275，https://keithwy1030.github.io/gearforge-defense/ 验活56文件逐字节一致（GAMELOG 补部署行后复推）。

@@ -27,6 +27,7 @@ import {
   HEARTGEAR_OVERCLOCK_COST, HEARTGEAR_OVERCLOCK_MULT,
   SCORE_PER_WAVE, SCORE_PER_KILL, SCORE_PER_CORE_HP, SCORE_WIN_BONUS,
   SCORE_PER_COMEBACK, SCORE_PER_END_GOLD,
+  NEAR_SAVE_PROGRESS, NEAR_SAVE_GOLD, NEAR_SAVE_CAP_PER_WAVE,
 } from './balance';
 import { Rng } from './rng';
 import type {
@@ -317,6 +318,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
   let nextId = 1;
   let spawnCounter = 0;
   let spawnQueue: SpawnEntry[] = [];
+  let nearSavesThisWave = 0; // r13 险守计数（每波封顶）
   let spawnTimer = 0;
   let spawnInterval = 0.9;
   let spawnTotal = 0; // 本波计划生成数（尾部泄压进度口径）
@@ -875,6 +877,13 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
           }
         }
         state.gold = round2(state.gold + e.bounty + e.gateBonus + desperateBonus);
+        // r13 险守：冲到路径80%后才被斩杀，+3金（每波封顶5次）+事件报字
+        if (e.pathProgress >= NEAR_SAVE_PROGRESS && nearSavesThisWave < NEAR_SAVE_CAP_PER_WAVE
+          && state.phase === 'combat') {
+          nearSavesThisWave++;
+          state.gold = round2(state.gold + NEAR_SAVE_GOLD);
+          events.push({ type: 'nearSave', enemyId: e.id, x: e.x, y: e.y, gold: NEAR_SAVE_GOLD, countThisWave: nearSavesThisWave });
+        }
         state.stats.goldFromBounty = round2(state.stats.goldFromBounty + e.bounty);
         state.stats.goldFromGateBonus = round2(state.stats.goldFromGateBonus + e.gateBonus);
         { // 过载充能：击杀 -0.15s，真被压时 ×2 加速（电弧 -0.2s 同倍率）
@@ -1027,6 +1036,7 @@ export function createSim(config: RunConfig, seed: Seed): Sim {
     spawnTotal = comp.entries.length;
     spawnDone = 0;
     state.leakDamageThisWave = 0;
+    nearSavesThisWave = 0;
     state.leakCapThisWave = leakCapForWave(state.coreHpMax);
     { // 逐波指标开账（续命重开同波覆盖重记）
       delete state.stats.waveMetrics[state.wave];

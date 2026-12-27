@@ -406,7 +406,7 @@ export class Hud {
       #hud[data-stage="1"] #skill-btns,#hud[data-stage="1"] #airdrop-btn,
       #hud[data-stage="1"] #codex-hud-btn,#hud[data-stage="1"] #spend-rail,
       #hud[data-stage="2"] #gate-btns,#hud[data-stage="2"] #global-oc-btn,
-      #hud[data-stage="2"] #skill-arc-btn,#hud[data-stage="2"] #workshop-btn,
+      #hud[data-stage="2"] #workshop-btn,
       #hud[data-stage="2"] #resonance-btn,#hud[data-stage="2"] #airdrop-btn,
       #hud[data-stage="2"] #codex-hud-btn{display:none!important}
       #hud[data-stage="0"] #bottom-bar,#hud[data-stage="1"] #bottom-bar{justify-content:center}
@@ -1096,8 +1096,10 @@ export class Hud {
     });
     $('skill-arc-btn').addEventListener('click', () => {
       this.deps.audio.unlock();
-      if (!this.deps.arcUnlocked()) { this.deps.toast(v('lockedSkill')); return; }
-      const s = this.deps.getState();
+      const s0 = this.deps.getState();
+      // r13 雷符试锋：未启封也能在前3波亲手打（爽点进战场），第4波起恢复启封门槛
+      if (!this.deps.arcUnlocked() && !(s0 && s0.wave <= 3)) { this.deps.toast(v('lockedSkill')); return; }
+      const s = s0;
       if (!s || s.skillCooldowns.arcStrike > 0 || s.phase !== 'combat') {
         this.deps.dispatch({ type: 'useArcStrike', x: 6, y: 4 }); // 触发拒绝提示
         return;
@@ -1596,7 +1598,10 @@ export class Hud {
         v('coachGoUpgrade'));
       return;
     }
-    if (s.phase === 'combat' && s.wave <= 3 && !coachSuppressed('skill') && s.enemies.length >= 3
+    // r13 绝技提示改险情触发：怪真压过半程才喊出手，不在顺风时教学
+    const pressed = s.enemies.filter((e) => e.pathProgress >= 0.5).length;
+    if (s.phase === 'combat' && s.wave <= 3 && !coachSuppressed('skill')
+      && (pressed >= 2 || s.enemies.length >= 8)
       && s.skillCooldowns.overload <= 0 && !this.coachDone.skill) {
       this.showCoach('skill', v('coachSkillTitle'), v('coachSkillBody'), v('coachGoSkill'));
       return;
@@ -2548,8 +2553,9 @@ export class Hud {
     // 绝技
     this.renderSkill('skill-overload-btn', s.skillCooldowns.overload, (s.overloadLeft ?? 0) > 0);
     const arcBtn = $('skill-arc-btn') as HTMLButtonElement;
-    arcBtn.classList.toggle('locked', !this.deps.arcUnlocked());
-    arcBtn.disabled = false; arcBtn.setAttribute('aria-disabled', String(!this.deps.arcUnlocked())); // r11 锁定可点说明，不吞点击
+    const arcTrial = !this.deps.arcUnlocked() && s.wave <= 3; // r13 试锋期不灰
+    arcBtn.classList.toggle('locked', !this.deps.arcUnlocked() && !arcTrial);
+    arcBtn.disabled = false; arcBtn.setAttribute('aria-disabled', String(!this.deps.arcUnlocked() && !arcTrial)); // r11 锁定可点说明，不吞点击
     this.renderSkill('skill-arc-btn', s.skillCooldowns.arcStrike, false);
     this.airdropsLeft = s.airdropsLeft ?? this.airdropsLeft;
     // 保留斜杠：英文 ad/share 不能被清洗成 adshare
@@ -2563,7 +2569,8 @@ export class Hud {
     ($('airdrop-btn') as HTMLButtonElement).disabled = this.airdropsLeft <= 0;
     $('airdrop-btn').title = v('airdropTitle');
     $('skill-overload-name').textContent = v('overload');
-    $('skill-arc-name').textContent = v('arcShort');
+    $('skill-arc-name').textContent = arcTrial
+      ? (getLanguage() === 'zh' ? '雷符·试锋' : 'Lightning·Trial') : v('arcShort');
     const ocStacks = s.globalOvercharge ?? 0;
     const ocCost = globalOverchargeCost(ocStacks);
     const ocCapped = ocStacks >= GLOBAL_OVERCHARGE_CAP;

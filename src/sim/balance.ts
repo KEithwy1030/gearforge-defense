@@ -242,9 +242,9 @@ export const DEFAULT_BALANCE: BalanceTable = {
   },
   // 20 波写死（DESIGN 4.3）。组内顺序即生成顺序。
   waves: [
-    { interval: 0.9, groups: [{ kind: 'scrapper', count: 8 }] },
-    { interval: 0.85, groups: [{ kind: 'scrapper', count: 12 }] },
-    { interval: 0.72, groups: [{ kind: 'scrapper', count: 10 }, { kind: 'runner', count: 9 }] }, // 2026-12-24 前期加压
+    { interval: 0.55, groups: [{ kind: 'scrapper', count: 8 }, { kind: 'runner', count: 3 }] }, // r13 前三波险情：疾行尾袭追上大部队，1倍速也要盯战场
+    { interval: 0.5, groups: [{ kind: 'scrapper', count: 10 }, { kind: 'runner', count: 6 }] }, // r13
+    { interval: 0.45, groups: [{ kind: 'scrapper', count: 8 }, { kind: 'runner', count: 10 }, { kind: 'splitter', count: 2 }] }, // r13 分裂提前+疾行潮
     { interval: 0.60, groups: [{ kind: 'scrapper', count: 14 }, { kind: 'runner', count: 12 }, { kind: 'wasp', count: 8 }] }, // r8: wasps chip no-gate builds
     { interval: 0.75, groups: [{ kind: 'plated', count: 4 }, { kind: 'scrapper', count: 14 }, { kind: 'wasp', count: 8 }] }, // r8
     { interval: 0.42, groups: [{ kind: 'runner', count: 26 }, { kind: 'wasp', count: 9 }, { kind: 'scrapper', count: 4 }] }, // r9: 疾行潮摊平，次优构筑不死在第6波
@@ -402,7 +402,7 @@ export function isHeatCell(col: number, row: number): boolean {
 
 /** 前期压迫曲线（2026-12-24 好玩轮）：1–9 波 HP 额外倍率，认真构筑前期也要漏几只、
  * 核心掉到 15 上下，第 10 波翻盘才有反差；10 波起回落到 1，翻盘点成型。下标=波次-1。 */
-export const EARLY_PRESSURE = [1, 1.06, 1.38, 1.62, 1.82, 1.88, 1.86, 1.58, 1.48, 1.08, 1.05, 1.02]; // v13前期小危险回+11-12泄压 // v10压力从10波挪回9波：Boss前被压、清10不崩 // 压迫轮：8-10顶峰、11-12泄压 // 3-7波前期小危险（次优真人1-6波漏怪中位须≥1） // 翻盘结构轮：8/9/12波更密稍脆（1.66/1.58/1.38->1.50/1.40/1.20）
+export const EARLY_PRESSURE = [1, 1.14, 1.42, 1.62, 1.82, 1.88, 1.86, 1.58, 1.48, 1.08, 1.05, 1.02]; // v13前期小危险回+11-12泄压 // v10压力从10波挪回9波：Boss前被压、清10不崩 // 压迫轮：8-10顶峰、11-12泄压 // 3-7波前期小危险（次优真人1-6波漏怪中位须≥1） // 翻盘结构轮：8/9/12波更密稍脆（1.66/1.58/1.38->1.50/1.40/1.20）
 
 /** 后期压力（r9）：中段摊平的难度挪到 16 波后，认真构筑胜率带不破、次优真人能活到中后期。
  * 首局在 firstRunHpFactor 内等比抵消，首局曲线不变。 */
@@ -440,17 +440,18 @@ export const FIRST_RUN_OVERLOAD_CD_MULT = 0.67;
 /** 前三波加密怪的赏金打折：场面拉满但不雪崩经济（否则首局胜率 trivial 化）。 */
 export const FIRST_RUN_EARLY_BOUNTY_MULT = 0.65; // 第六轮：首分钟金币爆发可感（原0.45太 stingy），雪崩靠后期曲线回收
 export const FIRST_RUN_EARLY_WAVES: Record<number, WaveBalance> = {
-  1: { interval: 0.36, groups: [
-    { kind: 'scrapper', count: 10 },
+  1: { interval: 0.3, groups: [ // r13 节奏收紧+疾行尾袭：按引导建塔也会被追到弯道口
+    { kind: 'scrapper', count: 8 },
+    { kind: 'runner', count: 4 },
     { kind: 'scrapper', count: 1, eliteCount: 1 }, // 小精锐压阵，首分钟就有大目标
-    { kind: 'scrapper', count: 5 },
+    { kind: 'scrapper', count: 3 },
   ] },
-  2: { interval: 0.42, groups: [
-    { kind: 'scrapper', count: 14 }, { kind: 'runner', count: 8 },
+  2: { interval: 0.34, groups: [
+    { kind: 'scrapper', count: 12 }, { kind: 'runner', count: 10 },
   ] },
-  3: { interval: 0.5, groups: [
+  3: { interval: 0.4, groups: [
     { kind: 'splitter', count: 4 }, // 分裂提前：死亡爆三只，溅射/连锁爽感提前兑现
-    { kind: 'scrapper', count: 12 }, { kind: 'runner', count: 6 },
+    { kind: 'scrapper', count: 10 }, { kind: 'runner', count: 10, eliteCount: 1 }, // r13 精锐疾行压阵
   ] },
 };
 export function firstRunHpFactor(wave: number, kind: EnemyKind): number {
@@ -519,6 +520,12 @@ export const DESPERATE_COMEBACK_HEAL_CAP = 5; // 首局全程回血上限5（试
  * 所有伤害无视护甲（穿甲）+ 全塔伤害/熔炉产出 ×1.2。 */
 export const HEARTGEAR_OVERCLOCK_COST = 1200;
 export const HEARTGEAR_OVERCLOCK_MULT = 1.2;
+
+/** 险守（r13）：敌已冲到路径 80% 后才被斩杀 = 险守，赏金外 +3 金、每波至多 5 次。
+ * 把「差点漏了」从无声零漏变成战场上的报字与真金，爽点从菜单挪回战场；封顶防刷钱。 */
+export const NEAR_SAVE_PROGRESS = 0.8;
+export const NEAR_SAVE_GOLD = 3;
+export const NEAR_SAVE_CAP_PER_WAVE = 5;
 
 /** 结算分数（本轮）：剩余金币 1:1 转分数，囤金不再是浪费、贪钱有结算回报。
  * score = (清波×100 + 击杀×2 + 核心剩余×25 + 通关 1000 + 绝境反杀×150 + 剩余金) × 铭纹倍率。 */

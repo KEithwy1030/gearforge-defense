@@ -305,4 +305,4 @@
 - P2 棋盘：外圈石板外沿+木框双层过渡（木纹刻线+四角铜钉）；障碍装饰只在不可建格并加石座叉记明示不可建；发光塔影更亮（alpha .82/.62、光晕 .78）。
 - P2 文案：看广告/分享全站换说法（看短片/邀友/邀朋友同守，条件句保留没看完/取消不发）；收局按钮明示条件「看短片或邀友·再得N枢币」；调理言语显示当前+切换目标（当前中文·切到 English）。
 - 验证：隔离副本 npm run build 过；npm run test:sim 单元77过/2失败（2项为并发 r16 新断言对 r15 旧数值的预期不配，非本轮引入），分布认真胜率62.0%/新人4.0% 与 r15 一致，全量末段因与并发 sim 抢 CPU 超时未跑完（诚实记，不冒充全绿）；Playwright 手机390×844 DSF2+桌面1280×800 截图13张 shots/fix-k34r16-*.png（scripts/fix-k34r16-shots.mjs，GF_DIST 隔离 dist），亲眼看标题/局式补满/调理言语/图鉴塔卡价格居中与滚底页脚/布防塔影/建塔图标/波2教练门行炉火/战斗/桌面标题布防战斗，0 pageerror。锁定 toast 探针实测 opacity1 z130 置顶（截图因1.9秒停留+截图慢曾错过，已延长2.8秒）。
-- 部署：只部署 GitHub Pages（隔离副本 deploy.py），Cloudflare 本轮未部署未重试。不自报盲判过关，等独立盲判复打；CrazyGames 单文件包未重打。
+- 部署：只部署 GitHub Pages（隔离副本 deploy.py），main 9204340033、gh-pages 7170649887，https://keithwy1030.github.io/gearforge-defense/ 验活58文件逐字节一致（GAMELOG 补记后复推）。Cloudflare 本轮未部署未重试，CF 仍为 r15 前三波版（无本轮 UI），盲判须指明打哪个链接。不自报盲判过关，等独立盲判复打；CrazyGames 单文件包未重打。
